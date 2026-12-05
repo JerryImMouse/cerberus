@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use serde::Serialize;
 use sqlx::{Row, SqlitePool};
 
@@ -76,13 +78,18 @@ pub async fn list_recent(pool: &SqlitePool, key: &str, limit: i64) -> DResult<Ve
     Ok(out)
 }
 
-pub async fn count(pool: &SqlitePool, key: &str, kind: Kind) -> DResult<u64> {
-    let row =
-        sqlx::query("SELECT COUNT(*) AS n FROM incidents WHERE instance_key = ? AND kind = ?")
-            .bind(key)
-            .bind(kind.as_str())
-            .fetch_one(pool)
-            .await?;
-    let n: i64 = row.try_get("n")?;
-    Ok(n.max(0) as u64)
+// incidents of each kind for one instance, in one pass over its rows
+pub async fn counts_by_kind(pool: &SqlitePool, key: &str) -> DResult<HashMap<String, u64>> {
+    let rows = sqlx::query(
+        "SELECT kind, COUNT(*) AS n FROM incidents WHERE instance_key = ? GROUP BY kind",
+    )
+    .bind(key)
+    .fetch_all(pool)
+    .await?;
+    let mut out = HashMap::with_capacity(rows.len());
+    for r in rows {
+        let n: i64 = r.try_get("n")?;
+        out.insert(r.try_get("kind")?, n.max(0) as u64);
+    }
+    Ok(out)
 }
