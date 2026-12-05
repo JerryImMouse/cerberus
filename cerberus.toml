@@ -2,7 +2,11 @@
 file = "./data/db.sqlite"
 
 [admin]
+# 0.0.0.0 is needed in Docker. On a bare host where only local game servers
+# and the CLI talk to cerberus, use "127.0.0.1:5000". Anything reachable from
+# the network should sit behind a TLS reverse proxy.
 bind = "0.0.0.0:5000"
+# Replace this. Generate one with `openssl rand -hex 32`.
 token = "change-me-admin-token"
 
 [logging]

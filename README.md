@@ -175,6 +175,14 @@ cerberus restart mymain             # uses default = "prod"
 
 Admin routes take `Authorization: Bearer <admin.token>`.
 
+The API is plain HTTP. If it's reachable from the network, anyone who can see the traffic gets the admin token:
+
+- On a bare host where only local game servers and the CLI use it, bind `127.0.0.1:5000`.
+- For a remote CLI, or Robust.Cdn on another host, put it behind a TLS reverse proxy.
+- Use a random token: `openssl rand -hex 32`.
+
+Cerberus logs a warning at startup when the API listens on a non-loopback address, or when the admin token is an example value or shorter than 16 characters.
+
 ```
 GET  /health                                    (no auth)
 GET  /metrics                                   (no auth, Prometheus format)
