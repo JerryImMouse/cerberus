@@ -12,6 +12,12 @@ Anything that can stop a working setup from working after an upgrade:
 - database: any migration, because an older cerberus can't open the migrated DB
 - the game server protocol (`/server_api`, `/shutdown`, `/update`)
 
+`tests/compat_v1.rs` checks all of the above against what 1.0.0 shipped and
+runs in CI. When it fails, the change is breaking: keep the old behaviour next
+to the new one, or label the PR `breaking` and hold it for the next major.
+Within 1.x, only ever add to its expectations. For 2.0, copy it to
+`compat_v2.rs` pinned to 2.0.0.
+
 ## While merging
 
 Label each PR: `breaking`, `enhancement` or `bug`. The label decides the
