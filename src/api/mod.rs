@@ -90,10 +90,48 @@ pub async fn serve(
     if state.admin_token.is_none() {
         tracing::warn!("no [admin].token set; admin API will refuse every request");
     }
+    for warning in exposure_warnings(addr, state.admin_token.as_deref()) {
+        tracing::warn!("{warning}");
+    }
 
     axum::serve(listener, router(state))
         .with_graceful_shutdown(async move { shutdown.cancelled().await })
         .await
+}
+
+// tokens shipped in cerberus.toml and the README
+const PLACEHOLDER_TOKENS: &[&str] = &["change-me-admin-token", "some-random-string"];
+const MIN_TOKEN_LEN: usize = 16;
+
+// Startup warnings for an admin API that is easier to reach than it looks.
+// Only warnings: binding to the network is legitimate (Docker, a remote CLI,
+// Robust.Cdn on another host), and the 1.x default stays 0.0.0.0:5000.
+fn exposure_warnings(addr: SocketAddr, token: Option<&str>) -> Vec<String> {
+    let mut out = Vec::new();
+    if !addr.ip().is_loopback() {
+        out.push(format!(
+            "admin API listens on {addr}, reachable from the network over plain HTTP, \
+             so the admin token crosses it unencrypted. If only local game servers and \
+             the CLI use it, set [admin].bind = \"127.0.0.1:{}\"; otherwise put it behind \
+             a TLS reverse proxy",
+            addr.port()
+        ));
+    }
+    if let Some(token) = token {
+        if PLACEHOLDER_TOKENS.contains(&token) {
+            out.push(
+                "[admin].token is the example value from the docs; anyone who knows it \
+                 controls every server. Generate one with `openssl rand -hex 32`"
+                    .to_string(),
+            );
+        } else if token.len() < MIN_TOKEN_LEN {
+            out.push(format!(
+                "[admin].token is shorter than {MIN_TOKEN_LEN} characters and easy to guess. \
+                 Generate one with `openssl rand -hex 32`"
+            ));
+        }
+    }
+    out
 }
 
 async fn health() -> &'static str {
@@ -629,4 +667,45 @@ fn sup_err(e: SupervisorError) -> Response {
         SupervisorError::NoApiPort => StatusCode::CONFLICT,
     };
     (status, e.to_string()).into_response()
+}
+
+#[cfg(test)]
+mod test {
+    use super::*;
+
+    const GOOD: &str = "4f1c9e0b7d2a6e83c5b1f0a9d8e7c6b5";
+
+    fn warnings(bind: &str, token: Option<&str>) -> Vec<String> {
+        exposure_warnings(bind.parse().unwrap(), token)
+    }
+
+    #[test]
+    fn loopback_with_strong_token_is_quiet() {
+        assert!(warnings("127.0.0.1:5000", Some(GOOD)).is_empty());
+        assert!(warnings("[::1]:5000", Some(GOOD)).is_empty());
+    }
+
+    #[test]
+    fn network_bind_warns_and_suggests_loopback() {
+        for bind in ["0.0.0.0:5000", "[::]:5000", "192.168.1.10:5000"] {
+            let w = warnings(bind, Some(GOOD));
+            assert_eq!(w.len(), 1, "{bind}: {w:?}");
+            assert!(w[0].contains("127.0.0.1:5000"), "{w:?}");
+        }
+    }
+
+    #[test]
+    fn placeholder_and_short_tokens_warn_on_any_bind() {
+        for token in ["change-me-admin-token", "some-random-string", "hunter2"] {
+            let w = warnings("127.0.0.1:5000", Some(token));
+            assert_eq!(w.len(), 1, "{token}: {w:?}");
+            assert!(w[0].contains("openssl rand"), "{w:?}");
+        }
+    }
+
+    #[test]
+    fn missing_token_adds_nothing_here() {
+        // serve() already says a missing token refuses every request
+        assert!(warnings("127.0.0.1:5000", None).is_empty());
+    }
 }
