@@ -39,7 +39,7 @@ Full example is `cerberus.toml` in the repo. Minimal:
 
 ```toml
 [database]
-file = "./db.sqlite"
+file = "./data/db.sqlite"
 
 [admin]
 bind = "0.0.0.0:5000"

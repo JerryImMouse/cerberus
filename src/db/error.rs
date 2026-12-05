@@ -6,4 +6,6 @@ pub enum DatabaseError {
     Sqlx(#[from] sqlx::Error),
     #[error("sqlx migrate error: {0}")]
     Migrate(#[from] sqlx::migrate::MigrateError),
+    #[error("io error: {0}")]
+    Io(#[from] std::io::Error),
 }
