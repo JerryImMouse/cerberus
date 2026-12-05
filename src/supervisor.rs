@@ -555,17 +555,10 @@ async fn apply_command_while_stopped(inner: &Arc<Inner>, cmd: Command) -> Option
         Command::Update(rtx) => {
             record_admin(inner, "update").await;
             let outcome = handle_update_stopped(inner).await;
-            let applied = matches!(outcome, UpdateOutcome::Applied);
             let _ = rtx.send(outcome);
-            if !applied {
-                None
-            } else if inner.server().autostart {
-                Some(Desired::Running)
-            } else {
-                // an on-demand server must not be brought up by a CDN update notification
-                set_state(inner, InternalState::Stopped).await;
-                None
-            }
+            // an update never decides whether the server runs: a stopped
+            // server stays stopped, a failed or backing-off one keeps retrying
+            None
         }
         Command::Shutdown(rtx) => {
             record_admin(inner, "shutdown").await;
@@ -1519,6 +1512,22 @@ mod test {
         assert_eq!(h.installed().await.as_deref(), Some("v1"));
         assert!(harness::stopped(&h.sup.status().await));
         assert_eq!(h.spawns(), 0);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn update_does_not_start_operator_stopped_server() {
+        let h = harness::Harness::new("", Some("v1")).await;
+        h.wait_for("running", harness::running).await;
+        h.sup.stop().await.unwrap();
+        h.updater.set_latest("v2");
+        let outcome = h.sup.update().await.unwrap();
+        assert!(matches!(outcome, UpdateOutcome::Applied), "{outcome:?}");
+        assert_eq!(h.installed().await.as_deref(), Some("v2"));
+        // give a wrongly-restarted supervisor time to spawn
+        sleep(Duration::from_millis(100)).await;
+        assert!(harness::stopped(&h.sup.status().await));
+        assert_eq!(h.spawns(), 1);
     }
 
     #[cfg(unix)]
