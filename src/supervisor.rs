@@ -6,7 +6,7 @@ use std::{
     process::ExitStatus,
     sync::{
         Arc, RwLock as StdRwLock,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
     },
     time::{Duration, Instant},
 };
@@ -20,7 +20,7 @@ use tokio::{
 
 use crate::{
     config::{ServerConfig, SharedWatchdogConfig, UpdateType, WatchdogConfig},
-    db,
+    db::{self, incidents::Kind},
     instances::{
         InstanceHandle, InstanceProvider, InstanceSpec, LogBus, ProcessInstanceProvider,
         SilenceRegistry, new_log_broadcaster,
@@ -102,6 +102,28 @@ struct Inner {
     pending_update: AtomicBool,
     // for POST /shutdown and /update on the game server
     game_client: reqwest::Client,
+    // behind the *_total metrics; loaded from the db on first use
+    totals: tokio::sync::OnceCell<Totals>,
+}
+
+#[derive(Default)]
+struct Totals {
+    starts: AtomicU64,
+    crashes: AtomicU64,
+    clean_exits: AtomicU64,
+    heartbeat_lost: AtomicU64,
+}
+
+impl Totals {
+    fn slot(&self, kind: Kind) -> Option<&AtomicU64> {
+        match kind {
+            Kind::Start => Some(&self.starts),
+            Kind::Crashed => Some(&self.crashes),
+            Kind::CleanExit => Some(&self.clean_exits),
+            Kind::HeartbeatLost => Some(&self.heartbeat_lost),
+            Kind::Admin | Kind::SpawnFailed => None,
+        }
+    }
 }
 
 enum InternalState {
@@ -136,6 +158,48 @@ impl Inner {
 
     fn updater(&self) -> Arc<dyn UpdateProvider> {
         self.updater.read().expect("updater lock poisoned").clone()
+    }
+
+    // counts every kind in one query the first time; after that, record()
+    // keeps the totals current without touching the db. A failed load is
+    // retried on the next call.
+    async fn totals(&self) -> Result<&Totals, db::DatabaseError> {
+        self.totals
+            .get_or_try_init(|| async {
+                let counts = db::incidents::counts_by_kind(&self.db, &self.key).await?;
+                let totals = Totals::default();
+                for kind in [
+                    Kind::Start,
+                    Kind::Crashed,
+                    Kind::CleanExit,
+                    Kind::HeartbeatLost,
+                ] {
+                    let n = counts.get(kind.as_str()).copied().unwrap_or(0);
+                    totals
+                        .slot(kind)
+                        .expect("tracked kind")
+                        .store(n, Ordering::Relaxed);
+                }
+                Ok(totals)
+            })
+            .await
+    }
+
+    async fn record(&self, kind: Kind, detail: Option<&str>) {
+        // load before inserting, so the new row isn't counted by the load and the bump
+        let totals = self.totals().await;
+        db::incidents::record(&self.db, &self.key, kind, detail).await;
+        match totals {
+            Ok(t) => {
+                if let Some(slot) = t.slot(kind) {
+                    slot.fetch_add(1, Ordering::Relaxed);
+                }
+            }
+            // not loaded yet; the row is in the db, so the next load counts it
+            Err(e) => {
+                tracing::warn!(instance = %self.key, error = %e, "incident totals unavailable")
+            }
+        }
     }
 }
 
@@ -210,6 +274,7 @@ impl Supervisor {
             log_bus,
             pending_update: AtomicBool::new(false),
             game_client,
+            totals: tokio::sync::OnceCell::new(),
         });
 
         let (tx, rx) = mpsc::channel(16);
@@ -267,6 +332,14 @@ impl Supervisor {
             .read()
             .map(|s| s.contains(&self.inner.key))
             .unwrap_or(false)
+    }
+
+    /// All-time count of `kind` for this instance, as shown by the *_total
+    /// metrics. Only start, crashed, clean_exit and heartbeat_lost are kept;
+    /// other kinds return None, as does a database error.
+    pub async fn incident_total(&self, kind: Kind) -> Option<u64> {
+        let totals = self.inner.totals().await.ok()?;
+        Some(totals.slot(kind)?.load(Ordering::Relaxed))
     }
 
     pub async fn record_ping(&self) {
@@ -548,13 +621,7 @@ async fn apply_command_while_stopped(inner: &Arc<Inner>, cmd: Command) -> Option
 }
 
 async fn record_admin(inner: &Arc<Inner>, action: &str) {
-    db::incidents::record(
-        &inner.db,
-        &inner.key,
-        db::incidents::Kind::Admin,
-        Some(action),
-    )
-    .await;
+    inner.record(Kind::Admin, Some(action)).await;
 }
 
 // how long we let the server exit cleanly after POST /shutdown before SIGKILL
@@ -755,13 +822,7 @@ async fn run_once(inner: &Arc<Inner>, rx: &mut mpsc::Receiver<Command>) -> RunOu
         Ok(h) => h,
         Err(e) => {
             let reason = e.to_string();
-            db::incidents::record(
-                &inner.db,
-                &inner.key,
-                db::incidents::Kind::SpawnFailed,
-                Some(&reason),
-            )
-            .await;
+            inner.record(Kind::SpawnFailed, Some(&reason)).await;
             return RunOutcome::SpawnFailed(reason);
         }
     };
@@ -777,13 +838,9 @@ async fn run_once(inner: &Arc<Inner>, rx: &mut mpsc::Receiver<Command>) -> RunOu
         },
     )
     .await;
-    db::incidents::record(
-        &inner.db,
-        &inner.key,
-        db::incidents::Kind::Start,
-        Some(&format!("pid={pid} version={version}")),
-    )
-    .await;
+    inner
+        .record(Kind::Start, Some(&format!("pid={pid} version={version}")))
+        .await;
 
     // snapshot heartbeat_timeout: a mid-run reload never shifts the goalposts on a running process
     let timeout_secs = inner.server().heartbeat_timeout;
@@ -891,8 +948,8 @@ async fn run_once(inner: &Arc<Inner>, rx: &mut mpsc::Receiver<Command>) -> RunOu
                     Some(s) => format!("status={s} uptime_s={}", uptime.as_secs()),
                     None => format!("io_error uptime_s={}", uptime.as_secs()),
                 };
-                let kind = if clean { db::incidents::Kind::CleanExit } else { db::incidents::Kind::Crashed };
-                db::incidents::record(&inner.db, &inner.key, kind, Some(&detail)).await;
+                let kind = if clean { Kind::CleanExit } else { Kind::Crashed };
+                inner.record(kind, Some(&detail)).await;
                 if clean {
                     return RunOutcome::CleanExit { uptime };
                 }
@@ -915,12 +972,7 @@ async fn run_once(inner: &Arc<Inner>, rx: &mut mpsc::Receiver<Command>) -> RunOu
                 };
                 if missed {
                     let uptime = started_at.elapsed();
-                    db::incidents::record(
-                        &inner.db,
-                        &inner.key,
-                        db::incidents::Kind::HeartbeatLost,
-                        Some(&format!("uptime_s={}", uptime.as_secs())),
-                    ).await;
+                    inner.record(Kind::HeartbeatLost, Some(&format!("uptime_s={}", uptime.as_secs()))).await;
                     set_state(inner, InternalState::Stopping).await;
                     kill.cancel();
                     let _ = (&mut wait).await;
@@ -1650,6 +1702,40 @@ mod test {
         h.instances.broken.store(false, Ordering::SeqCst);
         h.wait_for("running without operator help", harness::running)
             .await;
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn incident_totals_include_history_and_track_new_incidents() {
+        let h = harness::Harness::new("autostart = false", Some("v1")).await;
+        // history from before this daemon started
+        for kind in [Kind::Start, Kind::Crashed, Kind::Crashed] {
+            db::incidents::record(h.sup.db(), "test", kind, None).await;
+        }
+        assert_eq!(h.sup.incident_total(Kind::Start).await, Some(1));
+        assert_eq!(h.sup.incident_total(Kind::Crashed).await, Some(2));
+        assert_eq!(h.sup.incident_total(Kind::Admin).await, None);
+
+        h.sup.restart(None).await.unwrap();
+        h.wait_for("running", harness::running).await;
+        h.instances.crash();
+        h.wait_for("backoff", harness::backing_off).await;
+        assert_eq!(h.sup.incident_total(Kind::Start).await, Some(2));
+        assert_eq!(h.sup.incident_total(Kind::Crashed).await, Some(3));
+
+        // same numbers the old per-scrape COUNT(*) gave
+        let counts = db::incidents::counts_by_kind(h.sup.db(), "test")
+            .await
+            .unwrap();
+        assert_eq!(counts["start"], 2);
+        assert_eq!(counts["crashed"], 3);
+
+        // and they come from memory, not the db
+        sqlx::query("DELETE FROM incidents")
+            .execute(h.sup.db())
+            .await
+            .unwrap();
+        assert_eq!(h.sup.incident_total(Kind::Crashed).await, Some(3));
     }
 
     #[cfg(unix)]

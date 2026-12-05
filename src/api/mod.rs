@@ -139,7 +139,7 @@ async fn health() -> &'static str {
 }
 
 async fn metrics(State(state): State<AppState>) -> impl IntoResponse {
-    use crate::db::incidents::{Kind, count};
+    use crate::db::incidents::Kind;
     use crate::supervisor::Status;
     use std::fmt::Write as _;
 
@@ -251,10 +251,11 @@ async fn metrics(State(state): State<AppState>) -> impl IntoResponse {
             if sup.is_silent() { 1 } else { 0 }
         );
 
-        let starts = count(sup.db(), key, Kind::Start).await.unwrap_or(0);
-        let crashes = count(sup.db(), key, Kind::Crashed).await.unwrap_or(0);
-        let clean_exits = count(sup.db(), key, Kind::CleanExit).await.unwrap_or(0);
-        let hb_lost = count(sup.db(), key, Kind::HeartbeatLost).await.unwrap_or(0);
+        let total = |kind| async move { sup.incident_total(kind).await.unwrap_or(0) };
+        let starts = total(Kind::Start).await;
+        let crashes = total(Kind::Crashed).await;
+        let clean_exits = total(Kind::CleanExit).await;
+        let hb_lost = total(Kind::HeartbeatLost).await;
         let _ = writeln!(buf, "cerberus_instance_starts_total{{{label}}} {starts}");
         let _ = writeln!(buf, "cerberus_instance_crashes_total{{{label}}} {crashes}");
         let _ = writeln!(
