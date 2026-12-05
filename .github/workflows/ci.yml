@@ -21,6 +21,11 @@ jobs:
               - '**/*.rs'
               - '**/Cargo.toml'
               - '**/Cargo.lock'
+              # covered by the compat tests
+              - 'migrations/**'
+              - 'tests/**'
+              - 'cerberus.toml'
+              - '.sqlx/**'
 
   fmt:
     needs: changes
@@ -54,3 +59,14 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: cargo build --workspace --all-targets --all-features
+
+  test:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      # includes tests/compat_v1.rs: a failure there means the change is breaking
+      - run: cargo test --workspace --all-features
