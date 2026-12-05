@@ -8,6 +8,13 @@ pub mod manifest;
 
 #[async_trait::async_trait]
 pub trait UpdateProvider: Send + Sync {
-    async fn check_for_updates(&self, current_version: Option<String>) -> bool;
-    async fn run_update(&self, current_version: Option<String>, path: PathBuf) -> Option<String>;
+    /// Whether the newest build differs from `current_version`.
+    async fn check_for_updates(&self, current_version: Option<String>) -> UResult<bool>;
+    /// Installs the newest build into `path`. `Ok(None)` means there was
+    /// nothing newer to install; any failure is an `Err`.
+    async fn run_update(
+        &self,
+        current_version: Option<String>,
+        path: PathBuf,
+    ) -> UResult<Option<String>>;
 }

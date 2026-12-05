@@ -616,9 +616,10 @@ async fn handle_update_running(inner: &Arc<Inner>) -> UpdateOutcome {
         Ok(v) => v,
         Err(e) => return UpdateOutcome::Failed { reason: e },
     };
-    let updater = inner.updater();
-    if !updater.check_for_updates(current.clone()).await {
-        return UpdateOutcome::NoUpdate;
+    match inner.updater().check_for_updates(current).await {
+        Ok(true) => {}
+        Ok(false) => return UpdateOutcome::NoUpdate,
+        Err(e) => return update_check_failed(inner, e),
     }
     inner.pending_update.store(true, Ordering::SeqCst);
     let sent = send_update_notification(inner).await;
@@ -632,14 +633,30 @@ async fn handle_update_stopped(inner: &Arc<Inner>) -> UpdateOutcome {
         Ok(v) => v,
         Err(e) => return UpdateOutcome::Failed { reason: e },
     };
-    let updater = inner.updater();
-    if !updater.check_for_updates(current.clone()).await {
-        return UpdateOutcome::NoUpdate;
+    match inner.updater().check_for_updates(current).await {
+        Ok(true) => {}
+        Ok(false) => return UpdateOutcome::NoUpdate,
+        Err(e) => return update_check_failed(inner, e),
     }
-    set_state(inner, InternalState::Updating).await;
-    match run_update(inner).await {
-        Ok(()) => UpdateOutcome::Applied,
-        Err(e) => UpdateOutcome::Failed { reason: e },
+    let prev = std::mem::replace(&mut *inner.state.lock().await, InternalState::Updating);
+    let outcome = match run_update(inner).await {
+        Ok(true) => UpdateOutcome::Applied,
+        // the manifest changed between the check and the download
+        Ok(false) => UpdateOutcome::NoUpdate,
+        Err(e) => {
+            tracing::error!(instance = %inner.key, error = %e, "update failed");
+            UpdateOutcome::Failed { reason: e }
+        }
+    };
+    // leave Updating; the caller decides whether the server comes back up
+    set_state(inner, prev).await;
+    outcome
+}
+
+fn update_check_failed(inner: &Arc<Inner>, e: crate::updates::UpdateError) -> UpdateOutcome {
+    tracing::error!(instance = %inner.key, error = %e, "update check failed");
+    UpdateOutcome::Failed {
+        reason: format!("update check failed: {e}"),
     }
 }
 
@@ -995,34 +1012,36 @@ async fn current_version(inner: &Arc<Inner>) -> Result<Option<String>, String> {
 async fn ensure_version(inner: &Arc<Inner>) -> Result<(), String> {
     match current_version(inner).await? {
         Some(_) => Ok(()),
-        None => run_update(inner).await,
+        None => run_update(inner).await.map(|_| ()),
     }
 }
 
-async fn run_update(inner: &Arc<Inner>) -> Result<(), String> {
+// Ok(true) when a new version was installed, Ok(false) when already current
+async fn run_update(inner: &Arc<Inner>) -> Result<bool, String> {
     let current = current_version(inner).await?;
     // the provider creates the instance dir along with its staging dir
     let path = instance_bin_dir(&inner.key);
-    match inner.updater().run_update(current.clone(), path).await {
-        Some(new_version) => {
-            let db = &inner.db;
-            let res = if current.is_some() {
-                db::server::update_version(db, &inner.key, &new_version).await
-            } else {
-                db::server::create(db, &inner.key, &new_version)
-                    .await
-                    .map(|_| ())
-            };
-            res.map_err(|e| e.to_string())
-        }
-        None => {
-            if current.is_none() {
-                Err("no version installed and update produced none".to_string())
-            } else {
-                Ok(())
-            }
-        }
-    }
+    let installed = inner
+        .updater()
+        .run_update(current.clone(), path)
+        .await
+        .map_err(|e| e.to_string())?;
+    let Some(new_version) = installed else {
+        return match current {
+            Some(_) => Ok(false),
+            None => Err("no version installed and the manifest has no builds".to_string()),
+        };
+    };
+    let db = &inner.db;
+    let res = if current.is_some() {
+        db::server::update_version(db, &inner.key, &new_version).await
+    } else {
+        db::server::create(db, &inner.key, &new_version)
+            .await
+            .map(|_| ())
+    };
+    res.map_err(|e| e.to_string())?;
+    Ok(true)
 }
 
 fn build_spec(inner: &Arc<Inner>, version: &str) -> InstanceSpec {
@@ -1311,7 +1330,10 @@ mod test {
         };
 
         use super::*;
-        use crate::instances::IResult;
+        use crate::{
+            instances::IResult,
+            updates::{UResult, UpdateError},
+        };
 
         // a process that runs until it is stopped or killed
         #[derive(Default)]
@@ -1347,23 +1369,42 @@ mod test {
         #[derive(Default)]
         pub struct FakeUpdater {
             pub latest: StdMutex<Option<String>>,
+            pub manifest_down: AtomicBool,
+            pub download_broken: AtomicBool,
         }
 
         impl FakeUpdater {
             pub fn set_latest(&self, v: &str) {
                 *self.latest.lock().unwrap() = Some(v.to_string());
             }
+
+            fn manifest(&self) -> UResult<Option<String>> {
+                if self.manifest_down.load(Ordering::SeqCst) {
+                    return Err(UpdateError::NoRid);
+                }
+                Ok(self.latest.lock().unwrap().clone())
+            }
         }
 
         #[async_trait::async_trait]
         impl UpdateProvider for FakeUpdater {
-            async fn check_for_updates(&self, current: Option<String>) -> bool {
-                let latest = self.latest.lock().unwrap().clone();
-                latest.is_some() && latest != current
+            async fn check_for_updates(&self, current: Option<String>) -> UResult<bool> {
+                let latest = self.manifest()?;
+                Ok(latest.is_some() && latest != current)
             }
-            async fn run_update(&self, current: Option<String>, _path: PathBuf) -> Option<String> {
-                let latest = self.latest.lock().unwrap().clone();
-                latest.filter(|l| Some(l) != current.as_ref())
+            async fn run_update(
+                &self,
+                current: Option<String>,
+                _path: PathBuf,
+            ) -> UResult<Option<String>> {
+                let latest = self.manifest()?.filter(|l| Some(l) != current.as_ref());
+                if latest.is_some() && self.download_broken.load(Ordering::SeqCst) {
+                    return Err(UpdateError::HashMismatch {
+                        expected: "a".into(),
+                        got: "b".into(),
+                    });
+                }
+                Ok(latest)
             }
         }
 
@@ -1462,6 +1503,39 @@ mod test {
         assert_eq!(h.installed().await.as_deref(), Some("v2"));
         assert!(harness::stopped(&h.sup.status().await));
         assert_eq!(h.spawns(), 0);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn failed_download_is_reported_as_failed() {
+        let h = harness::Harness::new("autostart = false", Some("v1")).await;
+        h.updater.set_latest("v2");
+        h.updater.download_broken.store(true, Ordering::SeqCst);
+        let outcome = h.sup.update().await.unwrap();
+        assert!(
+            matches!(outcome, UpdateOutcome::Failed { .. }),
+            "{outcome:?}"
+        );
+        assert_eq!(h.installed().await.as_deref(), Some("v1"));
+        assert!(harness::stopped(&h.sup.status().await));
+        assert_eq!(h.spawns(), 0);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn unreachable_manifest_is_reported_as_failed() {
+        for extra in ["autostart = false", ""] {
+            let h = harness::Harness::new(extra, Some("v1")).await;
+            if extra.is_empty() {
+                h.wait_for("running", harness::running).await;
+            }
+            h.updater.manifest_down.store(true, Ordering::SeqCst);
+            let outcome = h.sup.update().await.unwrap();
+            assert!(
+                matches!(outcome, UpdateOutcome::Failed { .. }),
+                "{extra:?}: {outcome:?}"
+            );
+        }
     }
 
     async fn stub_game_server(body: &'static str) -> u16 {
