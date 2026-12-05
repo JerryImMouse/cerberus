@@ -228,6 +228,45 @@ mod test {
     };
 
     #[tokio::test]
+    async fn stop_sends_sigterm_and_lets_the_process_exit_itself() {
+        let dir = tempfile::tempdir().unwrap();
+        // exits 0 only through its TERM handler
+        std::fs::write(
+            dir.path().join("run.sh"),
+            "#!/bin/sh\ntrap 'exit 0' TERM\nwhile :; do sleep 0.05; done\n",
+        )
+        .unwrap();
+        let provider = ProcessInstanceProvider::new(
+            Arc::new(RwLock::new(HashSet::new())),
+            Arc::new(RwLock::new(HashMap::new())),
+        );
+        let handle = provider
+            .spawn(super::super::InstanceSpec {
+                id: "t".into(),
+                version: "v".into(),
+                cwd: dir.path().to_path_buf(),
+                program: "run.sh".into(),
+                args: vec![],
+                env: HashMap::new(),
+                cpus: None,
+            })
+            .await
+            .unwrap();
+        // let the shell install its trap
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        handle.stop.cancel();
+        let status = tokio::time::timeout(Duration::from_secs(5), handle.wait)
+            .await
+            .expect("exited well within the grace period")
+            .unwrap()
+            .unwrap();
+        assert!(
+            status.success(),
+            "exited through its TERM handler: {status}"
+        );
+    }
+
+    #[tokio::test]
     async fn child_starts_pinned() {
         let allowed = sched_getaffinity(Pid::from_raw(0)).unwrap();
         let cpu = (0..CpuSet::count())
