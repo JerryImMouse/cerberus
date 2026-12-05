@@ -16,7 +16,6 @@ use sqlx::SqlitePool;
 use tokio::{
     sync::{Mutex, broadcast, mpsc, oneshot},
     task::JoinHandle,
-    time::sleep,
 };
 
 use crate::{
@@ -447,54 +446,24 @@ async fn run(inner: Arc<Inner>, mut rx: mpsc::Receiver<Command>) {
                         failures = 0;
                     }
                     RunOutcome::Crashed { uptime, status } => {
-                        let cfg = inner.server();
-                        if uptime >= Duration::from_secs(cfg.healthy_after_secs) {
-                            failures = 0;
-                        }
-                        failures = failures.saturating_add(1);
-                        let wait = backoff(cfg.restart_min_secs, cfg.restart_max_secs, failures);
+                        let wait = next_backoff(&inner, &mut failures, uptime);
                         tracing::warn!(
                             instance = %key, uptime_secs = uptime.as_secs(),
                             failures, wait_secs = wait.as_secs(),
                             ?status, "instance down; backing off"
                         );
-                        set_state(
-                            &inner,
-                            InternalState::Backoff {
-                                until: Instant::now() + wait,
-                                failures,
-                            },
-                        )
-                        .await;
-                        if let Some(cmd) = wait_or_command(wait, &mut rx).await
-                            && let Some(d) = apply_command_while_stopped(&inner, cmd).await
-                        {
+                        if let Some(d) = back_off(&inner, wait, failures, &mut rx).await {
                             desired = d;
                         }
                     }
                     RunOutcome::HeartbeatLost { uptime } => {
-                        let cfg = inner.server();
-                        if uptime >= Duration::from_secs(cfg.healthy_after_secs) {
-                            failures = 0;
-                        }
-                        failures = failures.saturating_add(1);
-                        let wait = backoff(cfg.restart_min_secs, cfg.restart_max_secs, failures);
+                        let wait = next_backoff(&inner, &mut failures, uptime);
                         tracing::error!(
                             instance = %key, uptime_secs = uptime.as_secs(),
                             failures, wait_secs = wait.as_secs(),
                             "heartbeat lost; force-restarting after backoff"
                         );
-                        set_state(
-                            &inner,
-                            InternalState::Backoff {
-                                until: Instant::now() + wait,
-                                failures,
-                            },
-                        )
-                        .await;
-                        if let Some(cmd) = wait_or_command(wait, &mut rx).await
-                            && let Some(d) = apply_command_while_stopped(&inner, cmd).await
-                        {
+                        if let Some(d) = back_off(&inner, wait, failures, &mut rx).await {
                             desired = d;
                         }
                     }
@@ -708,10 +677,48 @@ async fn send_update_notification(inner: &Arc<Inner>) -> bool {
     }
 }
 
-async fn wait_or_command(d: Duration, rx: &mut mpsc::Receiver<Command>) -> Option<Command> {
-    tokio::select! {
-        _ = sleep(d) => None,
-        cmd = rx.recv() => cmd,
+// bumps the failure count, starting over if the last run lasted long enough to count as healthy
+fn next_backoff(inner: &Arc<Inner>, failures: &mut u32, uptime: Duration) -> Duration {
+    let cfg = inner.server();
+    if uptime >= Duration::from_secs(cfg.healthy_after_secs) {
+        *failures = 0;
+    }
+    *failures = failures.saturating_add(1);
+    backoff(cfg.restart_min_secs, cfg.restart_max_secs, *failures)
+}
+
+async fn back_off(
+    inner: &Arc<Inner>,
+    wait: Duration,
+    failures: u32,
+    rx: &mut mpsc::Receiver<Command>,
+) -> Option<Desired> {
+    let until = Instant::now() + wait;
+    set_state(inner, InternalState::Backoff { until, failures }).await;
+    wait_until(inner, until, rx).await
+}
+
+// handles commands until `until`. Only a command that changes the desired
+// state ends the wait early; anything else (an update check, a status
+// change that doesn't apply) leaves the remaining wait intact.
+async fn wait_until(
+    inner: &Arc<Inner>,
+    until: Instant,
+    rx: &mut mpsc::Receiver<Command>,
+) -> Option<Desired> {
+    let deadline = tokio::time::Instant::from_std(until);
+    loop {
+        tokio::select! {
+            _ = tokio::time::sleep_until(deadline) => return None,
+            cmd = rx.recv() => {
+                let Some(cmd) = cmd else {
+                    return Some(Desired::Shutdown);
+                };
+                if let Some(d) = apply_command_while_stopped(inner, cmd).await {
+                    return Some(d);
+                }
+            }
+        }
     }
 }
 
@@ -1280,6 +1287,7 @@ fn clone_server_cfg(s: &ServerConfig) -> ServerConfig {
 #[cfg(test)]
 mod test {
     use super::*;
+    use tokio::time::sleep;
 
     #[test]
     fn round_over_in_lobby_or_when_empty() {
@@ -1328,10 +1336,23 @@ mod test {
             updates::{UResult, UpdateError},
         };
 
-        // a process that runs until it is stopped or killed
+        // a process that runs until it is stopped, killed or crashed
         #[derive(Default)]
         pub struct FakeInstances {
             pub spawns: AtomicUsize,
+            crash: StdMutex<Option<tokio_util::sync::CancellationToken>>,
+        }
+
+        impl FakeInstances {
+            // makes the running process exit with status 1
+            pub fn crash(&self) {
+                self.crash
+                    .lock()
+                    .unwrap()
+                    .take()
+                    .expect("nothing running")
+                    .cancel();
+            }
         }
 
         #[async_trait::async_trait]
@@ -1340,13 +1361,15 @@ mod test {
                 let n = self.spawns.fetch_add(1, Ordering::SeqCst);
                 let stop = tokio_util::sync::CancellationToken::new();
                 let kill = tokio_util::sync::CancellationToken::new();
+                let crash = tokio_util::sync::CancellationToken::new();
+                *self.crash.lock().unwrap() = Some(crash.clone());
                 let (s, k) = (stop.clone(), kill.clone());
                 let wait = tokio::spawn(async move {
                     tokio::select! {
-                        _ = s.cancelled() => {}
-                        _ = k.cancelled() => {}
+                        _ = s.cancelled() => Ok(ExitStatus::from_raw(9)),
+                        _ = k.cancelled() => Ok(ExitStatus::from_raw(9)),
+                        _ = crash.cancelled() => Ok(ExitStatus::from_raw(1 << 8)),
                     }
-                    Ok(ExitStatus::from_raw(9))
                 });
                 Ok(InstanceHandle {
                     id: spec.id,
@@ -1474,6 +1497,10 @@ mod test {
         pub fn stopped(s: &Status) -> bool {
             matches!(s, Status::Stopped)
         }
+
+        pub fn backing_off(s: &Status) -> bool {
+            matches!(s, Status::Backoff { .. })
+        }
     }
 
     #[cfg(unix)]
@@ -1528,6 +1555,40 @@ mod test {
         sleep(Duration::from_millis(100)).await;
         assert!(harness::stopped(&h.sup.status().await));
         assert_eq!(h.spawns(), 1);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn commands_do_not_cut_backoff_short() {
+        let h =
+            harness::Harness::new("restart_min_secs = 2\nrestart_max_secs = 2", Some("v1")).await;
+        h.wait_for("running", harness::running).await;
+        h.instances.crash();
+        h.wait_for("backoff", harness::backing_off).await;
+
+        // neither of these changes whether the server should run
+        let outcome = h.sup.update().await.unwrap();
+        assert!(matches!(outcome, UpdateOutcome::NoUpdate), "{outcome:?}");
+        assert!(!h.sup.cancel_restart().await.unwrap());
+
+        sleep(Duration::from_millis(200)).await;
+        assert!(harness::backing_off(&h.sup.status().await));
+        assert_eq!(h.spawns(), 1);
+        h.wait_for("restart after backoff", harness::running).await;
+        assert_eq!(h.spawns(), 2);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn restart_during_backoff_starts_now() {
+        let h =
+            harness::Harness::new("restart_min_secs = 30\nrestart_max_secs = 30", Some("v1")).await;
+        h.wait_for("running", harness::running).await;
+        h.instances.crash();
+        h.wait_for("backoff", harness::backing_off).await;
+        h.sup.restart(None).await.unwrap();
+        h.wait_for("running", harness::running).await;
+        assert_eq!(h.spawns(), 2);
     }
 
     #[cfg(unix)]
