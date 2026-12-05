@@ -33,6 +33,22 @@ Then:
 docker compose exec cerberus cerberus list
 ```
 
+## Versions
+
+Images are published to `ghcr.io/jerryimmouse/cerberus`. Cerberus follows [semver](https://semver.org): a breaking change (config keys, HTTP API or status JSON, CLI, metric names, database schema) only ever ships in a new major version.
+
+| Tag | What you get |
+|---|---|
+| `:1` | Latest 1.x. Fixes and features, never a breaking change. **Use this one.** |
+| `:1.2` | Latest 1.2.x. Fixes only. |
+| `:1.2.3` | Exactly that release. |
+| `:latest` | Latest release, including a new major version. Avoid in production. |
+| `:edge` | Current `master`, unreleased. For testing. |
+
+To use the published image instead of building, replace `build:` in `docker-compose.yml` with `image: ghcr.io/jerryimmouse/cerberus:1`.
+
+Before moving to a new major version, read the "Breaking changes" section of its [release notes](https://github.com/JerryImMouse/cerberus/releases). Downgrading is not supported once a newer version has migrated the database: keep a copy of `data/db.sqlite` if you want to be able to go back.
+
 ## Configuration
 
 Full example is `cerberus.toml` in the repo. Minimal:
