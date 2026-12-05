@@ -15,7 +15,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl \
 
 WORKDIR /app
 RUN useradd --system --home-dir /app --shell /usr/sbin/nologin cerberus && \
-    mkdir -p /app/instances && chown -R cerberus:cerberus /app
+    mkdir -p /app/instances /app/data && chown -R cerberus:cerberus /app
 
 COPY --from=builder /src/target/release/cerberus /usr/local/bin/cerberus
 
