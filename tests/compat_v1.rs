@@ -266,36 +266,135 @@ fn v1_incident_kinds_are_unchanged() {
 
 // --- database -------------------------------------------------------------
 
-#[test]
-fn v1_migrations_are_unchanged() {
-    // a 1.x binary refuses a database that has migrations it doesn't know,
-    // so adding one makes downgrading within 1.x impossible
-    // name and sha256 as released in 1.0.0
-    let v1 = [
-        (
-            "20260924121206_init.sql",
-            "c1587594c733f154f4482c16f4b1b111fb8f489d851c90c5accf28017e60d848",
-        ),
-        (
-            "20260924190000_incidents.sql",
-            "7cde61e825a198a8da436d5c630db625c8f7331445ac0956ed54db69f60585e2",
-        ),
-    ];
-    let mut now: Vec<String> = std::fs::read_dir("migrations")
+// Migrations in a released version: name and sha256. Never edit or remove
+// an entry; when cutting a release that adds migrations, append them here.
+const RELEASED_MIGRATIONS: &[(&str, &str)] = &[
+    // 1.0.0
+    (
+        "20260924121206_init.sql",
+        "c1587594c733f154f4482c16f4b1b111fb8f489d851c90c5accf28017e60d848",
+    ),
+    (
+        "20260924190000_incidents.sql",
+        "7cde61e825a198a8da436d5c630db625c8f7331445ac0956ed54db69f60585e2",
+    ),
+];
+
+fn migration_files() -> Vec<String> {
+    let mut files: Vec<String> = std::fs::read_dir("migrations")
         .unwrap()
         .map(|e| e.unwrap().file_name().into_string().unwrap())
         .collect();
-    now.sort();
-    let names: Vec<&str> = v1.iter().map(|(n, _)| *n).collect();
-    assert_eq!(
-        now, names,
-        "{BREAKING}: migrations changed. A 1.x binary can't open a database migrated by a newer one"
-    );
-    for (name, sha) in v1 {
+    files.sort();
+    files
+}
+
+#[test]
+fn v1_released_migrations_are_unchanged() {
+    let files = migration_files();
+    for (name, sha) in RELEASED_MIGRATIONS {
+        assert!(
+            files.iter().any(|f| f == name),
+            "{BREAKING}: released migration {name} was removed or renamed"
+        );
         let sql = std::fs::read(Path::new("migrations").join(name)).unwrap();
         let got = hex::encode(sha2::Sha256::digest(&sql));
-        assert_eq!(got, sha, "{BREAKING}: released migration {name} was edited");
+        assert_eq!(
+            got, *sha,
+            "{BREAKING}: released migration {name} was edited"
+        );
     }
+    // sqlx applies in version order; an older-dated file would run out of order
+    let last_released = RELEASED_MIGRATIONS.last().unwrap().0;
+    for file in &files {
+        let released = RELEASED_MIGRATIONS.iter().any(|(n, _)| n == file);
+        assert!(
+            released || file.as_str() > last_released,
+            "new migration {file} must sort after the last released one, {last_released}"
+        );
+    }
+}
+
+// Since 1.1 a build skips migrations it doesn't know (db::setup), so an older
+// 1.x keeps working on a newer schema as long as the change only adds things.
+#[test]
+fn v1_new_migrations_are_additive() {
+    for file in migration_files() {
+        if RELEASED_MIGRATIONS.iter().any(|(n, _)| *n == file) {
+            continue;
+        }
+        let sql = std::fs::read_to_string(Path::new("migrations").join(&file)).unwrap();
+        for stmt in statements(&sql) {
+            if let Some(why) = not_additive(&stmt) {
+                panic!(
+                    "{BREAKING}: {file} is not additive, an older 1.x can't use the result \
+                     ({why}): {stmt}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn additive_check_tells_safe_from_breaking() {
+    for ok in [
+        "CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT)",
+        "create table if not exists notes (id integer)",
+        "CREATE INDEX idx_incidents_kind ON incidents (instance_key, kind)",
+        "ALTER TABLE servers ADD COLUMN pinned TEXT",
+        "ALTER TABLE servers ADD COLUMN autostart INTEGER NOT NULL DEFAULT 1",
+    ] {
+        assert_eq!(not_additive(&normalize(ok)), None, "{ok}");
+    }
+    for bad in [
+        "DROP TABLE incidents",
+        "DROP INDEX idx_incidents_key_ts",
+        "ALTER TABLE servers RENAME TO server",
+        "ALTER TABLE servers RENAME COLUMN version TO build",
+        "ALTER TABLE servers DROP COLUMN version",
+        "ALTER TABLE servers ADD COLUMN owner TEXT NOT NULL",
+        "CREATE UNIQUE INDEX u ON incidents (ts)",
+        "UPDATE incidents SET kind = 'crash'",
+        "DELETE FROM incidents",
+    ] {
+        assert!(not_additive(&normalize(bad)).is_some(), "{bad}");
+    }
+}
+
+fn normalize(stmt: &str) -> String {
+    stmt.split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_uppercase()
+}
+
+fn statements(sql: &str) -> Vec<String> {
+    let without_comments: String = sql
+        .lines()
+        .map(|l| l.split("--").next().unwrap())
+        .collect::<Vec<_>>()
+        .join("\n");
+    without_comments
+        .split(';')
+        .map(normalize)
+        .filter(|s| !s.is_empty())
+        .collect()
+}
+
+fn not_additive(stmt: &str) -> Option<&'static str> {
+    if stmt.starts_with("CREATE TABLE ") || stmt.starts_with("CREATE INDEX ") {
+        return None;
+    }
+    if stmt.starts_with("CREATE UNIQUE INDEX ") {
+        return Some("a unique index can reject rows an older version inserts");
+    }
+    if stmt.starts_with("ALTER TABLE ") && stmt.contains(" ADD COLUMN ") {
+        if stmt.contains(" NOT NULL") && !stmt.contains(" DEFAULT ") {
+            return Some("NOT NULL without DEFAULT breaks an older version's inserts");
+        }
+        return None;
+    }
+    Some("only CREATE TABLE, CREATE INDEX and ALTER TABLE ... ADD COLUMN are additive")
 }
 
 // --- HTTP API -------------------------------------------------------------
