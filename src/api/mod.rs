@@ -134,7 +134,7 @@ async fn metrics(State(state): State<AppState>) -> impl IntoResponse {
     let _ = writeln!(buf, "# TYPE cerberus_instance_last_ping_seconds gauge");
     let _ = writeln!(
         buf,
-        "# HELP cerberus_instance_backoff_seconds Seconds remaining in the current backoff wait; 0 outside backoff."
+        "# HELP cerberus_instance_backoff_seconds Seconds until the next start attempt after a crash or failed start; 0 otherwise."
     );
     let _ = writeln!(buf, "# TYPE cerberus_instance_backoff_seconds gauge");
     let _ = writeln!(
@@ -187,8 +187,13 @@ async fn metrics(State(state): State<AppState>) -> impl IntoResponse {
                 wait_secs,
                 failures,
             } => (0, 0, -1, *wait_secs as i64, *failures as i64),
+            Status::Failed {
+                retry_in_secs,
+                failures,
+                ..
+            } => (0, 0, -1, *retry_in_secs as i64, *failures as i64),
             Status::Starting | Status::Updating | Status::Stopping => (0, 0, -1, 0, 0),
-            Status::Stopped | Status::Failed { .. } => (0, 0, -1, 0, 0),
+            Status::Stopped => (0, 0, -1, 0, 0),
         };
 
         let _ = writeln!(buf, "cerberus_instance_up{{{label}}} {up}");

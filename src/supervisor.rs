@@ -57,8 +57,11 @@ pub enum Status {
     },
     Stopping,
     Updating,
+    // could not install or spawn; tried again after a backoff
     Failed {
         reason: String,
+        retry_in_secs: u64,
+        failures: u32,
     },
 }
 
@@ -118,6 +121,8 @@ enum InternalState {
     Updating,
     Failed {
         reason: String,
+        retry_at: Instant,
+        failures: u32,
     },
 }
 
@@ -355,8 +360,14 @@ fn snapshot(s: &InternalState, last_ping: Option<Instant>) -> Status {
         },
         InternalState::Stopping => Status::Stopping,
         InternalState::Updating => Status::Updating,
-        InternalState::Failed { reason } => Status::Failed {
+        InternalState::Failed {
+            reason,
+            retry_at,
+            failures,
+        } => Status::Failed {
             reason: reason.clone(),
+            retry_in_secs: retry_at.saturating_duration_since(Instant::now()).as_secs(),
+            failures: *failures,
         },
     }
 }
@@ -423,21 +434,11 @@ async fn run(inner: Arc<Inner>, mut rx: mpsc::Receiver<Command>) {
                         tracing::error!(instance = %key, error = %e, "queued update failed");
                     }
                 }
-                if let Err(e) = ensure_version(&inner).await {
-                    tracing::error!(instance = %key, error = %e, "cannot install initial version");
-                    set_state(&inner, InternalState::Failed { reason: e.clone() }).await;
-                    match rx.recv().await {
-                        Some(cmd) => {
-                            if let Some(d) = apply_command_while_stopped(&inner, cmd).await {
-                                desired = d;
-                            }
-                        }
-                        None => break,
-                    }
-                    continue;
-                }
-
-                match run_once(&inner, &mut rx).await {
+                let outcome = match ensure_version(&inner).await {
+                    Ok(()) => run_once(&inner, &mut rx).await,
+                    Err(e) => RunOutcome::SpawnFailed(format!("cannot install a version: {e}")),
+                };
+                match outcome {
                     RunOutcome::Shutdown => desired = Desired::Shutdown,
                     RunOutcome::StoppedByCommand => desired = Desired::Stopped,
                     RunOutcome::Restart | RunOutcome::ForceRestart => failures = 0,
@@ -468,15 +469,24 @@ async fn run(inner: Arc<Inner>, mut rx: mpsc::Receiver<Command>) {
                         }
                     }
                     RunOutcome::SpawnFailed(reason) => {
-                        tracing::error!(instance = %key, %reason, "failed to spawn");
-                        set_state(&inner, InternalState::Failed { reason }).await;
-                        match rx.recv().await {
-                            Some(cmd) => {
-                                if let Some(d) = apply_command_while_stopped(&inner, cmd).await {
-                                    desired = d;
-                                }
-                            }
-                            None => break,
+                        // nothing ran, so this never counts as a healthy run
+                        let wait = next_backoff(&inner, &mut failures, Duration::ZERO);
+                        tracing::error!(
+                            instance = %key, %reason, failures, wait_secs = wait.as_secs(),
+                            "cannot start; retrying after backoff"
+                        );
+                        let retry_at = Instant::now() + wait;
+                        set_state(
+                            &inner,
+                            InternalState::Failed {
+                                reason,
+                                retry_at,
+                                failures,
+                            },
+                        )
+                        .await;
+                        if let Some(d) = wait_until(&inner, retry_at, &mut rx).await {
+                            desired = d;
                         }
                     }
                 }
@@ -1340,6 +1350,7 @@ mod test {
         #[derive(Default)]
         pub struct FakeInstances {
             pub spawns: AtomicUsize,
+            pub broken: AtomicBool,
             crash: StdMutex<Option<tokio_util::sync::CancellationToken>>,
         }
 
@@ -1358,6 +1369,9 @@ mod test {
         #[async_trait::async_trait]
         impl InstanceProvider for FakeInstances {
             async fn spawn(&self, spec: InstanceSpec) -> IResult<InstanceHandle> {
+                if self.broken.load(Ordering::SeqCst) {
+                    return Err(std::io::Error::other("binary is broken").into());
+                }
                 let n = self.spawns.fetch_add(1, Ordering::SeqCst);
                 let stop = tokio_util::sync::CancellationToken::new();
                 let kill = tokio_util::sync::CancellationToken::new();
@@ -1434,6 +1448,15 @@ mod test {
         impl Harness {
             // `installed` seeds the db as if that version were already downloaded
             pub async fn new(extra_cfg: &str, installed: Option<&str>) -> Self {
+                Self::with(extra_cfg, installed, |_, _| {}).await
+            }
+
+            // `prepare` runs on the fakes before the supervisor starts
+            pub async fn with(
+                extra_cfg: &str,
+                installed: Option<&str>,
+                prepare: impl FnOnce(&FakeInstances, &FakeUpdater),
+            ) -> Self {
                 let dir = tempfile::tempdir().unwrap();
                 let db = db::setup(dir.path().join("db.sqlite")).await.unwrap();
                 if let Some(v) = installed {
@@ -1446,6 +1469,7 @@ mod test {
                 .unwrap();
                 let instances = Arc::new(FakeInstances::default());
                 let updater = Arc::new(FakeUpdater::default());
+                prepare(&instances, &updater);
                 let sup = Supervisor::spawn_with(
                     "test".into(),
                     Arc::new(server),
@@ -1500,6 +1524,10 @@ mod test {
 
         pub fn backing_off(s: &Status) -> bool {
             matches!(s, Status::Backoff { .. })
+        }
+
+        pub fn failed(s: &Status) -> bool {
+            matches!(s, Status::Failed { .. })
         }
     }
 
@@ -1589,6 +1617,39 @@ mod test {
         h.sup.restart(None).await.unwrap();
         h.wait_for("running", harness::running).await;
         assert_eq!(h.spawns(), 2);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn failed_install_retries_on_its_own() {
+        // fresh server, CDN unreachable at boot
+        let h = harness::Harness::with("", None, |_, u| {
+            u.manifest_down.store(true, Ordering::SeqCst);
+        })
+        .await;
+        h.wait_for("failed", harness::failed).await;
+        h.updater.set_latest("v1");
+        h.updater.manifest_down.store(false, Ordering::SeqCst);
+        h.wait_for("running without operator help", harness::running)
+            .await;
+        assert_eq!(h.installed().await.as_deref(), Some("v1"));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn failed_spawn_retries_on_its_own() {
+        let h = harness::Harness::with("", Some("v1"), |i, _| {
+            i.broken.store(true, Ordering::SeqCst);
+        })
+        .await;
+        h.wait_for("failed", harness::failed).await;
+        let Status::Failed { failures, .. } = h.sup.status().await else {
+            unreachable!()
+        };
+        assert_eq!(failures, 1);
+        h.instances.broken.store(false, Ordering::SeqCst);
+        h.wait_for("running without operator help", harness::running)
+            .await;
     }
 
     #[cfg(unix)]
