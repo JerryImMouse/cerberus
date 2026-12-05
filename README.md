@@ -49,7 +49,7 @@ To use the published image instead of building, replace `build:` in `docker-comp
 
 Game servers run on the .NET runtime inside the image. The tags above ship .NET 10 (LTS). For .NET 11, add `-dotnet11` to any of them: `:1-dotnet11`, `:1.2.3-dotnet11`, `:latest-dotnet11`, `:edge-dotnet11`. Pick the runtime your server build targets.
 
-Before moving to a new major version, read the "Breaking changes" section of its [release notes](https://github.com/JerryImMouse/cerberus/releases). Downgrading is not supported once a newer version has migrated the database: keep a copy of `data/db.sqlite` if you want to be able to go back.
+Before moving to a new major version, read the "Breaking changes" section of its [release notes](https://github.com/JerryImMouse/cerberus/releases). Within a major version you can go back to an earlier release (as far back as 1.1): database changes inside a major only ever add things. Going back to an older major isn't supported once the newer one has migrated the database, so keep a copy of `data/db.sqlite` before a major upgrade.
 
 ## Configuration
 
