@@ -47,6 +47,8 @@ Images are published to `ghcr.io/jerryimmouse/cerberus`. Cerberus follows [semve
 
 To use the published image instead of building, replace `build:` in `docker-compose.yml` with `image: ghcr.io/jerryimmouse/cerberus:1`.
 
+Game servers run on the .NET runtime inside the image. The tags above ship .NET 10 (LTS). For .NET 11, add `-dotnet11` to any of them: `:1-dotnet11`, `:1.2.3-dotnet11`, `:latest-dotnet11`, `:edge-dotnet11`. Pick the runtime your server build targets.
+
 Before moving to a new major version, read the "Breaking changes" section of its [release notes](https://github.com/JerryImMouse/cerberus/releases). Downgrading is not supported once a newer version has migrated the database: keep a copy of `data/db.sqlite` if you want to be able to go back.
 
 ## Configuration
@@ -222,11 +224,15 @@ Crash counter only bumps on non-zero exits and signal deaths. When someone shuts
 
 ## .NET version
 
-The Dockerfile defaults to .NET 10 on noble. When you want .NET 11/12, etc.:
+Published images cover .NET 10 (LTS, plain tags) and .NET 11 (STS, `-dotnet11` tags), see [Versions](#versions).
+
+Building yourself, the Dockerfile defaults to .NET 10 on noble. For another runtime, pass any tag of `mcr.microsoft.com/dotnet/runtime`:
 
 ```bash
-docker compose build --build-arg DOTNET_TAG=<TAG>
+docker compose build --build-arg DOTNET_TAG=11.0-resolute
 ```
+
+.NET 11 images are only built on Ubuntu 26.04 (`resolute`); there is no `11.0-noble`.
 
 ## Building without Docker
 

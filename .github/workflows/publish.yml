@@ -1,7 +1,10 @@
 name: Publish
 
-# vX.Y.Z tag -> :X.Y.Z, :X.Y, :X, :latest and a GitHub release
-# vX.Y.Z-rc.N -> :X.Y.Z-rc.N only, and a pre-release
+# Every image is built once per .NET runtime. .NET 10 (LTS) gets the plain
+# tags; .NET 11 (STS) gets the same tags with a -dotnet11 suffix.
+#
+# vX.Y.Z tag     -> :X.Y.Z, :X.Y, :X, :latest and a GitHub release
+# vX.Y.Z-rc.N    -> :X.Y.Z-rc.N only, and a pre-release
 # push to master -> :edge and :sha-<short>
 on:
   push:
@@ -20,22 +23,36 @@ env:
   REGISTRY: ghcr.io
 
 jobs:
-  publish:
+  check-version:
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
-    permissions:
-      contents: write # GitHub release
-      packages: write
     steps:
       - uses: actions/checkout@v7
-
       - name: Check the tag matches Cargo.toml
-        if: github.ref_type == 'tag'
         run: |
           crate=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n1)
           if [ "${GITHUB_REF_NAME#v}" != "$crate" ]; then
             echo "::error::tag $GITHUB_REF_NAME does not match Cargo.toml version $crate"
             exit 1
           fi
+
+  image:
+    needs: check-version
+    # check-version is skipped on master pushes; run anyway, but not after it failed
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - dotnet: "10.0-noble" # LTS, the default image
+            suffix: ""
+          - dotnet: "11.0-resolute" # STS; there is no noble build of 11
+            suffix: "-dotnet11"
+    steps:
+      - uses: actions/checkout@v7
 
       # GHCR refuses upper-case image names
       - name: Image name
@@ -53,7 +70,9 @@ jobs:
         uses: docker/metadata-action@9ec57ed1fcdbf14dcef7dfbe97b2010124a938b7
         with:
           images: ${{ env.IMAGE }}
-          flavor: latest=false
+          flavor: |
+            latest=false
+            suffix=${{ matrix.suffix }}
           # {{major}}.{{minor}} and {{major}} are skipped for pre-releases
           tags: |
             type=semver,pattern={{version}}
@@ -68,12 +87,20 @@ jobs:
         with:
           context: .
           push: true
+          build-args: DOTNET_TAG=${{ matrix.dotnet }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
 
-      # only after the image is up, so a release never points at a missing image
+  # once, after every image is up, so a release never points at a missing image
+  release:
+    needs: image
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
       - name: Create GitHub release
-        if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
