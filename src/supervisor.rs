@@ -627,16 +627,20 @@ async fn record_admin(inner: &Arc<Inner>, action: &str) {
 // how long we let the server exit cleanly after POST /shutdown before SIGKILL
 const SHUTDOWN_GRACE: Duration = Duration::from_secs(15);
 
-// try POST /shutdown, if it fails or the server doesn't exit in time, SIGKILL.
+// Ask the server to shut down over HTTP and SIGKILL it if it doesn't exit in
+// time. Without a working /shutdown (no api.port, or the call failed), send
+// SIGTERM instead: the instance provider waits its own grace period and only
+// then SIGKILLs.
 async fn graceful_or_kill(
     inner: &Arc<Inner>,
     wait: &mut std::pin::Pin<&mut tokio::task::JoinHandle<std::io::Result<ExitStatus>>>,
+    stop: &tokio_util::sync::CancellationToken,
     kill: &tokio_util::sync::CancellationToken,
     reason: &str,
 ) {
     if !send_shutdown_notification(inner, reason).await {
-        tracing::warn!(instance = %inner.key, "graceful /shutdown failed; killing");
-        kill.cancel();
+        tracing::info!(instance = %inner.key, "no graceful /shutdown; sending SIGTERM");
+        stop.cancel();
         let _ = wait.as_mut().await;
         return;
     }
@@ -846,12 +850,8 @@ async fn run_once(inner: &Arc<Inner>, rx: &mut mpsc::Receiver<Command>) -> RunOu
     let timeout_secs = inner.server().heartbeat_timeout;
     let mut ticker = tokio::time::interval(Duration::from_secs(5));
     ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
-    // stop token (SIGTERM) is intentionally unused - graceful path is HTTP + SIGKILL
     let InstanceHandle {
-        wait,
-        stop: _,
-        kill,
-        ..
+        wait, stop, kill, ..
     } = handle;
     tokio::pin!(wait);
 
@@ -861,14 +861,14 @@ async fn run_once(inner: &Arc<Inner>, rx: &mut mpsc::Receiver<Command>) -> RunOu
             cmd = rx.recv() => {
                 let Some(cmd) = cmd else {
                     set_state(inner, InternalState::Stopping).await;
-                    graceful_or_kill(inner, &mut wait, &kill, "Watchdog shutting down").await;
+                    graceful_or_kill(inner, &mut wait, &stop, &kill, "Watchdog shutting down").await;
                     return RunOutcome::Shutdown;
                 };
                 match cmd {
                     Command::Stop(rtx) => {
                         record_admin(inner, "stop").await;
                         set_state(inner, InternalState::Stopping).await;
-                        graceful_or_kill(inner, &mut wait, &kill, "Stop requested by operator").await;
+                        graceful_or_kill(inner, &mut wait, &stop, &kill, "Stop requested by operator").await;
                         set_state(inner, InternalState::Stopped).await;
                         let _ = rtx.send(());
                         return RunOutcome::StoppedByCommand;
@@ -885,14 +885,14 @@ async fn run_once(inner: &Arc<Inner>, rx: &mut mpsc::Receiver<Command>) -> RunOu
                     Command::Restart(reason, rtx) => {
                         record_admin(inner, "restart").await;
                         set_state(inner, InternalState::Stopping).await;
-                        graceful_or_kill(inner, &mut wait, &kill, &reason).await;
+                        graceful_or_kill(inner, &mut wait, &stop, &kill, &reason).await;
                         let _ = rtx.send(());
                         return RunOutcome::Restart;
                     }
                     Command::RestartAtRoundEnd(reason, rtx) => {
                         record_admin(inner, "restart_at_round_end").await;
                         set_restart_at_round_end(inner, Some(reason)).await;
-                        let restarted = restart_if_round_over(inner, &mut wait, &kill).await;
+                        let restarted = restart_if_round_over(inner, &mut wait, &stop, &kill).await;
                         let _ = rtx.send(());
                         if restarted {
                             return RunOutcome::Restart;
@@ -924,7 +924,7 @@ async fn run_once(inner: &Arc<Inner>, rx: &mut mpsc::Receiver<Command>) -> RunOu
                     Command::Shutdown(rtx) => {
                         record_admin(inner, "shutdown").await;
                         set_state(inner, InternalState::Stopping).await;
-                        graceful_or_kill(inner, &mut wait, &kill, "Watchdog shutting down").await;
+                        graceful_or_kill(inner, &mut wait, &stop, &kill, "Watchdog shutting down").await;
                         let _ = rtx.send(());
                         return RunOutcome::Shutdown;
                     }
@@ -956,7 +956,7 @@ async fn run_once(inner: &Arc<Inner>, rx: &mut mpsc::Receiver<Command>) -> RunOu
                 return RunOutcome::Crashed { uptime, status };
             }
             _ = ticker.tick() => {
-                if restart_if_round_over(inner, &mut wait, &kill).await {
+                if restart_if_round_over(inner, &mut wait, &stop, &kill).await {
                     return RunOutcome::Restart;
                 }
                 if timeout_secs == 0 { continue; }
@@ -986,6 +986,7 @@ async fn run_once(inner: &Arc<Inner>, rx: &mut mpsc::Receiver<Command>) -> RunOu
 async fn restart_if_round_over(
     inner: &Arc<Inner>,
     wait: &mut std::pin::Pin<&mut tokio::task::JoinHandle<std::io::Result<ExitStatus>>>,
+    stop: &tokio_util::sync::CancellationToken,
     kill: &tokio_util::sync::CancellationToken,
 ) -> bool {
     let Some(reason) = pending_restart_at_round_end(inner).await else {
@@ -996,7 +997,7 @@ async fn restart_if_round_over(
     }
     tracing::info!(instance = %inner.key, %reason, "round over; restarting");
     set_state(inner, InternalState::Stopping).await;
-    graceful_or_kill(inner, wait, kill, &reason).await;
+    graceful_or_kill(inner, wait, stop, kill, &reason).await;
     true
 }
 
@@ -1403,6 +1404,8 @@ mod test {
         pub struct FakeInstances {
             pub spawns: AtomicUsize,
             pub broken: AtomicBool,
+            // how each process ended: "sigterm", "sigkill" or "crash"
+            pub ended_by: Arc<StdMutex<Vec<&'static str>>>,
             crash: StdMutex<Option<tokio_util::sync::CancellationToken>>,
         }
 
@@ -1430,12 +1433,16 @@ mod test {
                 let crash = tokio_util::sync::CancellationToken::new();
                 *self.crash.lock().unwrap() = Some(crash.clone());
                 let (s, k) = (stop.clone(), kill.clone());
+                let ended_by = self.ended_by.clone();
                 let wait = tokio::spawn(async move {
-                    tokio::select! {
-                        _ = s.cancelled() => Ok(ExitStatus::from_raw(9)),
-                        _ = k.cancelled() => Ok(ExitStatus::from_raw(9)),
-                        _ = crash.cancelled() => Ok(ExitStatus::from_raw(1 << 8)),
-                    }
+                    let (how, status) = tokio::select! {
+                        biased;
+                        _ = k.cancelled() => ("sigkill", ExitStatus::from_raw(9)),
+                        _ = s.cancelled() => ("sigterm", ExitStatus::from_raw(15)),
+                        _ = crash.cancelled() => ("crash", ExitStatus::from_raw(1 << 8)),
+                    };
+                    ended_by.lock().unwrap().push(how);
+                    Ok(status)
                 });
                 Ok(InstanceHandle {
                     id: spec.id,
@@ -1540,6 +1547,10 @@ mod test {
                     updater,
                     _dir: dir,
                 }
+            }
+
+            pub fn ended_by(&self) -> Vec<&'static str> {
+                self.instances.ended_by.lock().unwrap().clone()
             }
 
             pub fn spawns(&self) -> usize {
@@ -1736,6 +1747,29 @@ mod test {
             .await
             .unwrap();
         assert_eq!(h.sup.incident_total(Kind::Crashed).await, Some(3));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn without_api_port_stop_and_restart_send_sigterm() {
+        // the harness config has no api.port, so there is no /shutdown to call
+        let h = harness::Harness::new("", Some("v1")).await;
+        h.wait_for("running", harness::running).await;
+        h.sup.restart(None).await.unwrap();
+        h.wait_for("running again", harness::running).await;
+        h.sup.stop().await.unwrap();
+        assert_eq!(h.ended_by(), ["sigterm", "sigterm"]);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn kill_and_force_restart_still_sigkill() {
+        let h = harness::Harness::new("", Some("v1")).await;
+        h.wait_for("running", harness::running).await;
+        h.sup.force_restart().await.unwrap();
+        h.wait_for("running again", harness::running).await;
+        h.sup.kill().await.unwrap();
+        assert_eq!(h.ended_by(), ["sigkill", "sigkill"]);
     }
 
     #[cfg(unix)]
