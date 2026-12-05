@@ -176,54 +176,37 @@ fn latest_version(manifest: &ManifestInfo) -> Option<&str> {
 
 #[async_trait::async_trait]
 impl UpdateProvider for ManifestUpdateProvider {
-    async fn check_for_updates(&self, current_version: Option<String>) -> bool {
-        let manifest = match self.fetch_manifest().await {
-            Ok(manifest) => manifest,
-            Err(e) => {
-                tracing::error!(error = ?e, "error fetching manifest");
-                return false;
-            }
-        };
-
-        match latest_version(&manifest) {
+    async fn check_for_updates(&self, current_version: Option<String>) -> UResult<bool> {
+        let manifest = self.fetch_manifest().await?;
+        Ok(match latest_version(&manifest) {
             Some(latest) => current_version.as_deref() != Some(latest),
             None => false,
-        }
+        })
     }
 
-    async fn run_update(&self, current_version: Option<String>, path: PathBuf) -> Option<String> {
-        let manifest = match self.fetch_manifest().await {
-            Ok(manifest) => manifest,
-            Err(e) => {
-                tracing::error!(error = ?e, "error fetching manifest");
-                // its kinda silly, but we can't let it stop the whole watchdog
-                return None;
-            }
-        };
+    async fn run_update(
+        &self,
+        current_version: Option<String>,
+        path: PathBuf,
+    ) -> UResult<Option<String>> {
+        let manifest = self.fetch_manifest().await?;
 
         let Some(latest) = latest_version(&manifest) else {
             tracing::info!("no versions found, no updates");
-            return None;
+            return Ok(None);
         };
 
         if current_version.as_deref() == Some(latest) {
             tracing::info!(%latest, "already up to date");
-            return None;
+            return Ok(None);
         }
 
         tracing::info!(%latest, current_version = ?current_version, "updating");
 
         let info = &manifest.builds[latest];
-        match self.download_and_install(latest, info, path).await {
-            Ok(v) => {
-                tracing::info!(version = %v, previous = ?current_version, "update installed");
-                Some(v.to_string())
-            }
-            Err(e) => {
-                tracing::error!(error = ?e, %latest, "update failed");
-                None
-            }
-        }
+        let v = self.download_and_install(latest, info, path).await?;
+        tracing::info!(version = %v, previous = ?current_version, "update installed");
+        Ok(Some(v.to_string()))
     }
 }
 

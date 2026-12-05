@@ -146,6 +146,11 @@ fn build_updater(server: &ServerConfig) -> Arc<dyn UpdateProvider> {
 
 const RESTART_REASON: &str = "Restart requested by operator";
 
+struct Providers {
+    instance: Arc<dyn InstanceProvider>,
+    update: Arc<dyn UpdateProvider>,
+}
+
 impl Supervisor {
     pub fn spawn(
         key: String,
@@ -155,8 +160,33 @@ impl Supervisor {
         silenced: SilenceRegistry,
         log_bus: LogBus,
     ) -> Self {
-        let updater = build_updater(&server);
+        let providers = Providers {
+            instance: Arc::new(ProcessInstanceProvider::new(
+                silenced.clone(),
+                log_bus.clone(),
+            )),
+            update: build_updater(&server),
+        };
+        Self::spawn_with(
+            key,
+            server,
+            db,
+            admin_base_url,
+            silenced,
+            log_bus,
+            providers,
+        )
+    }
 
+    fn spawn_with(
+        key: String,
+        server: Arc<ServerConfig>,
+        db: SqlitePool,
+        admin_base_url: String,
+        silenced: SilenceRegistry,
+        log_bus: LogBus,
+        providers: Providers,
+    ) -> Self {
         let game_client = reqwest::Client::builder()
             .connect_timeout(Duration::from_secs(2))
             .timeout(Duration::from_secs(5))
@@ -169,11 +199,8 @@ impl Supervisor {
             state: Mutex::new(InternalState::Stopped),
             last_ping: Mutex::new(None),
             db,
-            provider: Arc::new(ProcessInstanceProvider::new(
-                silenced.clone(),
-                log_bus.clone(),
-            )),
-            updater: StdRwLock::new(updater),
+            provider: providers.instance,
+            updater: StdRwLock::new(providers.update),
             admin_base_url,
             silenced,
             log_bus,
@@ -528,17 +555,10 @@ async fn apply_command_while_stopped(inner: &Arc<Inner>, cmd: Command) -> Option
         Command::Update(rtx) => {
             record_admin(inner, "update").await;
             let outcome = handle_update_stopped(inner).await;
-            let applied = matches!(outcome, UpdateOutcome::Applied);
             let _ = rtx.send(outcome);
-            if !applied {
-                None
-            } else if inner.server().autostart {
-                Some(Desired::Running)
-            } else {
-                // an on-demand server must not be brought up by a CDN update notification
-                set_state(inner, InternalState::Stopped).await;
-                None
-            }
+            // an update never decides whether the server runs: a stopped
+            // server stays stopped, a failed or backing-off one keeps retrying
+            None
         }
         Command::Shutdown(rtx) => {
             record_admin(inner, "shutdown").await;
@@ -589,9 +609,10 @@ async fn handle_update_running(inner: &Arc<Inner>) -> UpdateOutcome {
         Ok(v) => v,
         Err(e) => return UpdateOutcome::Failed { reason: e },
     };
-    let updater = inner.updater();
-    if !updater.check_for_updates(current.clone()).await {
-        return UpdateOutcome::NoUpdate;
+    match inner.updater().check_for_updates(current).await {
+        Ok(true) => {}
+        Ok(false) => return UpdateOutcome::NoUpdate,
+        Err(e) => return update_check_failed(inner, e),
     }
     inner.pending_update.store(true, Ordering::SeqCst);
     let sent = send_update_notification(inner).await;
@@ -605,14 +626,30 @@ async fn handle_update_stopped(inner: &Arc<Inner>) -> UpdateOutcome {
         Ok(v) => v,
         Err(e) => return UpdateOutcome::Failed { reason: e },
     };
-    let updater = inner.updater();
-    if !updater.check_for_updates(current.clone()).await {
-        return UpdateOutcome::NoUpdate;
+    match inner.updater().check_for_updates(current).await {
+        Ok(true) => {}
+        Ok(false) => return UpdateOutcome::NoUpdate,
+        Err(e) => return update_check_failed(inner, e),
     }
-    set_state(inner, InternalState::Updating).await;
-    match run_update(inner).await {
-        Ok(()) => UpdateOutcome::Applied,
-        Err(e) => UpdateOutcome::Failed { reason: e },
+    let prev = std::mem::replace(&mut *inner.state.lock().await, InternalState::Updating);
+    let outcome = match run_update(inner).await {
+        Ok(true) => UpdateOutcome::Applied,
+        // the manifest changed between the check and the download
+        Ok(false) => UpdateOutcome::NoUpdate,
+        Err(e) => {
+            tracing::error!(instance = %inner.key, error = %e, "update failed");
+            UpdateOutcome::Failed { reason: e }
+        }
+    };
+    // leave Updating; the caller decides whether the server comes back up
+    set_state(inner, prev).await;
+    outcome
+}
+
+fn update_check_failed(inner: &Arc<Inner>, e: crate::updates::UpdateError) -> UpdateOutcome {
+    tracing::error!(instance = %inner.key, error = %e, "update check failed");
+    UpdateOutcome::Failed {
+        reason: format!("update check failed: {e}"),
     }
 }
 
@@ -968,38 +1005,36 @@ async fn current_version(inner: &Arc<Inner>) -> Result<Option<String>, String> {
 async fn ensure_version(inner: &Arc<Inner>) -> Result<(), String> {
     match current_version(inner).await? {
         Some(_) => Ok(()),
-        None => run_update(inner).await,
+        None => run_update(inner).await.map(|_| ()),
     }
 }
 
-async fn run_update(inner: &Arc<Inner>) -> Result<(), String> {
+// Ok(true) when a new version was installed, Ok(false) when already current
+async fn run_update(inner: &Arc<Inner>) -> Result<bool, String> {
     let current = current_version(inner).await?;
+    // the provider creates the instance dir along with its staging dir
     let path = instance_bin_dir(&inner.key);
-    if let Some(parent) = path.parent()
-        && let Err(e) = tokio::fs::create_dir_all(parent).await
-    {
-        return Err(format!("create instance dir: {e}"));
-    }
-    match inner.updater().run_update(current.clone(), path).await {
-        Some(new_version) => {
-            let db = &inner.db;
-            let res = if current.is_some() {
-                db::server::update_version(db, &inner.key, &new_version).await
-            } else {
-                db::server::create(db, &inner.key, &new_version)
-                    .await
-                    .map(|_| ())
-            };
-            res.map_err(|e| e.to_string())
-        }
-        None => {
-            if current.is_none() {
-                Err("no version installed and update produced none".to_string())
-            } else {
-                Ok(())
-            }
-        }
-    }
+    let installed = inner
+        .updater()
+        .run_update(current.clone(), path)
+        .await
+        .map_err(|e| e.to_string())?;
+    let Some(new_version) = installed else {
+        return match current {
+            Some(_) => Ok(false),
+            None => Err("no version installed and the manifest has no builds".to_string()),
+        };
+    };
+    let db = &inner.db;
+    let res = if current.is_some() {
+        db::server::update_version(db, &inner.key, &new_version).await
+    } else {
+        db::server::create(db, &inner.key, &new_version)
+            .await
+            .map(|_| ())
+    };
+    res.map_err(|e| e.to_string())?;
+    Ok(true)
 }
 
 fn build_spec(inner: &Arc<Inner>, version: &str) -> InstanceSpec {
@@ -1275,6 +1310,241 @@ mod test {
         );
         let garbage = stub_game_server("not json").await;
         assert!(fetch_game_status(&client, garbage).await.is_err());
+    }
+
+    #[cfg(unix)]
+    mod harness {
+        use std::{
+            os::unix::process::ExitStatusExt,
+            sync::{
+                Mutex as StdMutex,
+                atomic::{AtomicUsize, Ordering},
+            },
+        };
+
+        use super::*;
+        use crate::{
+            instances::IResult,
+            updates::{UResult, UpdateError},
+        };
+
+        // a process that runs until it is stopped or killed
+        #[derive(Default)]
+        pub struct FakeInstances {
+            pub spawns: AtomicUsize,
+        }
+
+        #[async_trait::async_trait]
+        impl InstanceProvider for FakeInstances {
+            async fn spawn(&self, spec: InstanceSpec) -> IResult<InstanceHandle> {
+                let n = self.spawns.fetch_add(1, Ordering::SeqCst);
+                let stop = tokio_util::sync::CancellationToken::new();
+                let kill = tokio_util::sync::CancellationToken::new();
+                let (s, k) = (stop.clone(), kill.clone());
+                let wait = tokio::spawn(async move {
+                    tokio::select! {
+                        _ = s.cancelled() => {}
+                        _ = k.cancelled() => {}
+                    }
+                    Ok(ExitStatus::from_raw(9))
+                });
+                Ok(InstanceHandle {
+                    id: spec.id,
+                    version: spec.version,
+                    pid: 1000 + n as u32,
+                    wait,
+                    stop,
+                    kill,
+                })
+            }
+        }
+
+        #[derive(Default)]
+        pub struct FakeUpdater {
+            pub latest: StdMutex<Option<String>>,
+            pub manifest_down: AtomicBool,
+            pub download_broken: AtomicBool,
+        }
+
+        impl FakeUpdater {
+            pub fn set_latest(&self, v: &str) {
+                *self.latest.lock().unwrap() = Some(v.to_string());
+            }
+
+            fn manifest(&self) -> UResult<Option<String>> {
+                if self.manifest_down.load(Ordering::SeqCst) {
+                    return Err(UpdateError::NoRid);
+                }
+                Ok(self.latest.lock().unwrap().clone())
+            }
+        }
+
+        #[async_trait::async_trait]
+        impl UpdateProvider for FakeUpdater {
+            async fn check_for_updates(&self, current: Option<String>) -> UResult<bool> {
+                let latest = self.manifest()?;
+                Ok(latest.is_some() && latest != current)
+            }
+            async fn run_update(
+                &self,
+                current: Option<String>,
+                _path: PathBuf,
+            ) -> UResult<Option<String>> {
+                let latest = self.manifest()?.filter(|l| Some(l) != current.as_ref());
+                if latest.is_some() && self.download_broken.load(Ordering::SeqCst) {
+                    return Err(UpdateError::HashMismatch {
+                        expected: "a".into(),
+                        got: "b".into(),
+                    });
+                }
+                Ok(latest)
+            }
+        }
+
+        pub struct Harness {
+            pub sup: Supervisor,
+            pub instances: Arc<FakeInstances>,
+            pub updater: Arc<FakeUpdater>,
+            _dir: tempfile::TempDir,
+        }
+
+        impl Harness {
+            // `installed` seeds the db as if that version were already downloaded
+            pub async fn new(extra_cfg: &str, installed: Option<&str>) -> Self {
+                let dir = tempfile::tempdir().unwrap();
+                let db = db::setup(dir.path().join("db.sqlite")).await.unwrap();
+                if let Some(v) = installed {
+                    db::server::create(&db, "test", v).await.unwrap();
+                }
+                let server: ServerConfig = toml::from_str(&format!(
+                    "name = \"x\"\napi.token = \"t\"\nupdate.type = \"manifest\"\n\
+                     update.manifest_url = \"https://example.com/manifest\"\n{extra_cfg}"
+                ))
+                .unwrap();
+                let instances = Arc::new(FakeInstances::default());
+                let updater = Arc::new(FakeUpdater::default());
+                let sup = Supervisor::spawn_with(
+                    "test".into(),
+                    Arc::new(server),
+                    db,
+                    "http://127.0.0.1:5000".into(),
+                    Arc::new(StdRwLock::new(HashSet::new())),
+                    Arc::new(StdRwLock::new(HashMap::new())),
+                    Providers {
+                        instance: instances.clone(),
+                        update: updater.clone(),
+                    },
+                );
+                Self {
+                    sup,
+                    instances,
+                    updater,
+                    _dir: dir,
+                }
+            }
+
+            pub fn spawns(&self) -> usize {
+                self.instances.spawns.load(Ordering::SeqCst)
+            }
+
+            pub async fn installed(&self) -> Option<String> {
+                current_version(&self.sup.inner).await.unwrap()
+            }
+
+            pub async fn wait_for(&self, what: &str, pred: impl Fn(&Status) -> bool) {
+                let deadline = Instant::now() + Duration::from_secs(5);
+                loop {
+                    let status = self.sup.status().await;
+                    if pred(&status) {
+                        return;
+                    }
+                    assert!(
+                        Instant::now() < deadline,
+                        "timed out waiting for {what}; last status {status:?}"
+                    );
+                    sleep(Duration::from_millis(10)).await;
+                }
+            }
+        }
+
+        pub fn running(s: &Status) -> bool {
+            matches!(s, Status::Running { .. })
+        }
+
+        pub fn stopped(s: &Status) -> bool {
+            matches!(s, Status::Stopped)
+        }
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn autostart_runs_and_stop_stops() {
+        let h = harness::Harness::new("", Some("v1")).await;
+        h.wait_for("running", harness::running).await;
+        h.sup.stop().await.unwrap();
+        assert!(harness::stopped(&h.sup.status().await));
+        assert_eq!(h.spawns(), 1);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn update_installs_on_demand_server_without_starting_it() {
+        let h = harness::Harness::new("autostart = false", Some("v1")).await;
+        h.updater.set_latest("v2");
+        let outcome = h.sup.update().await.unwrap();
+        assert!(matches!(outcome, UpdateOutcome::Applied), "{outcome:?}");
+        assert_eq!(h.installed().await.as_deref(), Some("v2"));
+        assert!(harness::stopped(&h.sup.status().await));
+        assert_eq!(h.spawns(), 0);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn failed_download_is_reported_as_failed() {
+        let h = harness::Harness::new("autostart = false", Some("v1")).await;
+        h.updater.set_latest("v2");
+        h.updater.download_broken.store(true, Ordering::SeqCst);
+        let outcome = h.sup.update().await.unwrap();
+        assert!(
+            matches!(outcome, UpdateOutcome::Failed { .. }),
+            "{outcome:?}"
+        );
+        assert_eq!(h.installed().await.as_deref(), Some("v1"));
+        assert!(harness::stopped(&h.sup.status().await));
+        assert_eq!(h.spawns(), 0);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn update_does_not_start_operator_stopped_server() {
+        let h = harness::Harness::new("", Some("v1")).await;
+        h.wait_for("running", harness::running).await;
+        h.sup.stop().await.unwrap();
+        h.updater.set_latest("v2");
+        let outcome = h.sup.update().await.unwrap();
+        assert!(matches!(outcome, UpdateOutcome::Applied), "{outcome:?}");
+        assert_eq!(h.installed().await.as_deref(), Some("v2"));
+        // give a wrongly-restarted supervisor time to spawn
+        sleep(Duration::from_millis(100)).await;
+        assert!(harness::stopped(&h.sup.status().await));
+        assert_eq!(h.spawns(), 1);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn unreachable_manifest_is_reported_as_failed() {
+        for extra in ["autostart = false", ""] {
+            let h = harness::Harness::new(extra, Some("v1")).await;
+            if extra.is_empty() {
+                h.wait_for("running", harness::running).await;
+            }
+            h.updater.manifest_down.store(true, Ordering::SeqCst);
+            let outcome = h.sup.update().await.unwrap();
+            assert!(
+                matches!(outcome, UpdateOutcome::Failed { .. }),
+                "{extra:?}: {outcome:?}"
+            );
+        }
     }
 
     async fn stub_game_server(body: &'static str) -> u16 {
