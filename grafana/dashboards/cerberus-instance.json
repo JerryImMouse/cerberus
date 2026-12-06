@@ -1,0 +1,935 @@
+{
+  "uid": "cerberus-instance",
+  "title": "Cerberus instance",
+  "description": "One server in detail, with its logs from Loki next to the numbers.",
+  "tags": [
+    "cerberus"
+  ],
+  "editable": true,
+  "graphTooltip": 1,
+  "schemaVersion": 41,
+  "version": 1,
+  "refresh": "30s",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "timepicker": {},
+  "timezone": "browser",
+  "weekStart": "",
+  "fiscalYearStartMonth": 0,
+  "liveNow": false,
+  "links": [
+    {
+      "type": "dashboards",
+      "tags": [
+        "cerberus"
+      ],
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": true,
+      "title": "Cerberus",
+      "icon": "external link",
+      "targetBlank": false,
+      "tooltip": "",
+      "url": ""
+    }
+  ],
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      },
+      {
+        "name": "Rollbacks",
+        "enable": true,
+        "hide": false,
+        "iconColor": "orange",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "target": {
+          "refId": "Anno",
+          "expr": "sum by (key) (changes(cerberus_instance_rollbacks_total{key=\"$instance\"}[2m])) > 0"
+        },
+        "step": "60s",
+        "titleFormat": "Rollback",
+        "textFormat": "{{key}} rolled back",
+        "tagKeys": "key",
+        "useValueForTime": false
+      }
+    ]
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "datasource",
+        "label": "Prometheus",
+        "type": "datasource",
+        "query": "prometheus",
+        "current": {},
+        "hide": 0,
+        "refresh": 1,
+        "regex": "",
+        "options": []
+      },
+      {
+        "name": "loki",
+        "label": "Loki",
+        "type": "datasource",
+        "query": "loki",
+        "current": {},
+        "hide": 0,
+        "refresh": 1,
+        "regex": "",
+        "options": []
+      },
+      {
+        "name": "instance",
+        "label": "Server",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "query": {
+          "query": "label_values(cerberus_instance_info, key)",
+          "refId": "keys",
+          "qryType": 1
+        },
+        "definition": "label_values(cerberus_instance_info, key)",
+        "refresh": 2,
+        "sort": 1,
+        "multi": false,
+        "includeAll": false,
+        "current": {},
+        "hide": 0,
+        "options": []
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "State",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (key) (cerberus_instance_state{key=\"$instance\", state=\"running\"})\n+ 2 * sum by (key) (cerberus_instance_state{key=\"$instance\", state=\"starting\"})\n+ 3 * sum by (key) (cerberus_instance_state{key=\"$instance\", state=\"updating\"})\n+ 4 * sum by (key) (cerberus_instance_state{key=\"$instance\", state=\"stopping\"})\n+ 5 * sum by (key) (cerberus_instance_state{key=\"$instance\", state=\"stopped\"})\n+ 6 * sum by (key) (cerberus_instance_state{key=\"$instance\", state=\"backoff\"})\n+ 7 * sum by (key) (cerberus_instance_state{key=\"$instance\", state=\"failed\"})",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "1": {
+                  "text": "running",
+                  "color": "green",
+                  "index": 0
+                },
+                "2": {
+                  "text": "starting",
+                  "color": "blue",
+                  "index": 1
+                },
+                "3": {
+                  "text": "updating",
+                  "color": "purple",
+                  "index": 2
+                },
+                "4": {
+                  "text": "stopping",
+                  "color": "yellow",
+                  "index": 3
+                },
+                "5": {
+                  "text": "stopped",
+                  "color": "text",
+                  "index": 4
+                },
+                "6": {
+                  "text": "backoff",
+                  "color": "orange",
+                  "index": 5
+                },
+                "7": {
+                  "text": "failed",
+                  "color": "red",
+                  "index": 6
+                }
+              }
+            }
+          ],
+          "noValue": "\u2013"
+        },
+        "overrides": []
+      },
+      "pluginVersion": "12.0.0"
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Version",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "cerberus_instance_info{key=\"$instance\"}",
+          "refId": "A",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/^version$/",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "noValue": "\u2013"
+        },
+        "overrides": []
+      },
+      "pluginVersion": "12.0.0"
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Uptime",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "cerberus_instance_uptime_seconds{key=\"$instance\"}",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "noValue": "\u2013",
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "pluginVersion": "12.0.0"
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Last heartbeat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "cerberus_instance_last_ping_seconds{key=\"$instance\"}",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "text": "never",
+                  "index": 0
+                }
+              }
+            }
+          ],
+          "noValue": "\u2013",
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "description": "Seconds since the server last pinged cerberus.",
+      "pluginVersion": "12.0.0"
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Failures in a row",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "cerberus_instance_failures{key=\"$instance\"}",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 3
+              }
+            ]
+          },
+          "mappings": [],
+          "noValue": "\u2013"
+        },
+        "overrides": []
+      },
+      "pluginVersion": "12.0.0"
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Output",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "cerberus_instance_silenced{key=\"$instance\"}",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "logged",
+                  "index": 0
+                },
+                "1": {
+                  "text": "silenced",
+                  "index": 1
+                }
+              }
+            }
+          ],
+          "noValue": "\u2013"
+        },
+        "overrides": []
+      },
+      "description": "Silenced servers keep running; their stdout and stderr just stay out of the logs.",
+      "pluginVersion": "12.0.0"
+    },
+    {
+      "id": 7,
+      "type": "state-timeline",
+      "title": "State",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "What cerberus was doing with each server. Gaps mean cerberus itself wasn't scraped.",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (key) (cerberus_instance_state{key=\"$instance\", state=\"running\"})\n+ 2 * sum by (key) (cerberus_instance_state{key=\"$instance\", state=\"starting\"})\n+ 3 * sum by (key) (cerberus_instance_state{key=\"$instance\", state=\"updating\"})\n+ 4 * sum by (key) (cerberus_instance_state{key=\"$instance\", state=\"stopping\"})\n+ 5 * sum by (key) (cerberus_instance_state{key=\"$instance\", state=\"stopped\"})\n+ 6 * sum by (key) (cerberus_instance_state{key=\"$instance\", state=\"backoff\"})\n+ 7 * sum by (key) (cerberus_instance_state{key=\"$instance\", state=\"failed\"})",
+          "refId": "A",
+          "range": true,
+          "instant": false,
+          "legendFormat": "{{key}}"
+        }
+      ],
+      "options": {
+        "showValue": "never",
+        "mergeValues": true,
+        "rowHeight": 0.8,
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "1": {
+                  "text": "running",
+                  "color": "green",
+                  "index": 0
+                },
+                "2": {
+                  "text": "starting",
+                  "color": "blue",
+                  "index": 1
+                },
+                "3": {
+                  "text": "updating",
+                  "color": "purple",
+                  "index": 2
+                },
+                "4": {
+                  "text": "stopping",
+                  "color": "yellow",
+                  "index": 3
+                },
+                "5": {
+                  "text": "stopped",
+                  "color": "text",
+                  "index": 4
+                },
+                "6": {
+                  "text": "backoff",
+                  "color": "orange",
+                  "index": 5
+                },
+                "7": {
+                  "text": "failed",
+                  "color": "red",
+                  "index": 6
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "custom": {
+            "fillOpacity": 80,
+            "lineWidth": 0
+          }
+        },
+        "overrides": []
+      },
+      "pluginVersion": "12.0.0"
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Events",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "increase(cerberus_instance_crashes_total{key=\"$instance\"}[$__interval])",
+          "refId": "A",
+          "range": true,
+          "instant": false,
+          "legendFormat": "crashed"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "increase(cerberus_instance_heartbeat_lost_total{key=\"$instance\"}[$__interval])",
+          "refId": "B",
+          "range": true,
+          "instant": false,
+          "legendFormat": "lost heartbeat"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "increase(cerberus_instance_clean_exits_total{key=\"$instance\"}[$__interval])",
+          "refId": "C",
+          "range": true,
+          "instant": false,
+          "legendFormat": "exited cleanly"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "increase(cerberus_instance_rollbacks_total{key=\"$instance\"}[$__interval])",
+          "refId": "D",
+          "range": true,
+          "instant": false,
+          "legendFormat": "rolled back"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "spanNulls": false,
+            "lineInterpolation": "linear",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "interval": "1m",
+      "description": "Clean exits are in-game shutdowns and round restarts; they restart without backoff.",
+      "pluginVersion": "12.0.0"
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Uptime",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "cerberus_instance_uptime_seconds{key=\"$instance\"}",
+          "refId": "A",
+          "range": true,
+          "instant": false,
+          "legendFormat": "uptime"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "spanNulls": false,
+            "lineInterpolation": "stepAfter"
+          },
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "description": "Drops to zero on every restart.",
+      "pluginVersion": "12.0.0"
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Seconds since last heartbeat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "cerberus_instance_last_ping_seconds{key=\"$instance\"} >= 0",
+          "refId": "A",
+          "range": true,
+          "instant": false,
+          "legendFormat": "since last ping"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "spanNulls": false,
+            "lineInterpolation": "stepAfter"
+          },
+          "unit": "s",
+          "min": 0,
+          "noValue": "No heartbeats yet"
+        },
+        "overrides": []
+      },
+      "pluginVersion": "12.0.0"
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Backoff wait",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "cerberus_instance_backoff_seconds{key=\"$instance\"}",
+          "refId": "A",
+          "range": true,
+          "instant": false,
+          "legendFormat": "backoff"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "spanNulls": false,
+            "lineInterpolation": "stepAfter"
+          },
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "pluginVersion": "12.0.0"
+    },
+    {
+      "id": 12,
+      "type": "logs",
+      "title": "Logs",
+      "datasource": {
+        "type": "loki",
+        "uid": "${loki}"
+      },
+      "description": "The server's output and what cerberus did with it. Needs [logging.loki] enabled in cerberus.toml; silenced output isn't here.",
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 24,
+        "h": 14
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${loki}"
+          },
+          "refId": "A",
+          "expr": "{level=~\".+\"} | json | instance=\"$instance\" | line_format \"{{.message}}\""
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending",
+        "enableLogDetails": true,
+        "dedupStrategy": "none",
+        "prettifyLogMessage": false,
+        "showCommonLabels": false,
+        "showLabels": false
+      },
+      "pluginVersion": "12.0.0"
+    }
+  ]
+}

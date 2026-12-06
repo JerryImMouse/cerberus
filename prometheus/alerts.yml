@@ -1,0 +1,48 @@
+groups:
+  - name: cerberus
+    rules:
+      - alert: CerberusDown
+        expr: up{job="cerberus"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "cerberus at {{ $labels.instance }} is not answering"
+          description: "Prometheus can't scrape {{ $labels.instance }}/metrics, so nothing below can fire for its servers either."
+
+      - alert: CerberusServerNotRunning
+        expr: max by (key) (cerberus_instance_state{state=~"backoff|failed"}) == 1
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.key }} has been down for 10 minutes"
+          description: "{{ $labels.key }} keeps crashing or can't start, and cerberus is still retrying. `cerberus history {{ $labels.key }} -o` shows why."
+
+      - alert: CerberusServerCrashLooping
+        expr: |
+          sum by (key) (
+            increase(cerberus_instance_crashes_total[15m])
+            + increase(cerberus_instance_heartbeat_lost_total[15m])
+          ) >= 3
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.key }} is crash looping"
+          description: "Crashes and lost heartbeats together. A fresh build that keeps failing can be rolled back with `cerberus rollback {{ $labels.key }}`."
+
+      - alert: CerberusHeartbeatLost
+        expr: sum by (key) (increase(cerberus_instance_heartbeat_lost_total[10m])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.key }} stopped answering and was killed"
+          description: "No heartbeat within heartbeat_timeout; cerberus killed and restarted it. Often a hung server rather than a crash."
+
+      - alert: CerberusRolledBack
+        expr: sum by (key) (increase(cerberus_instance_rollbacks_total[10m])) > 0
+        labels:
+          severity: info
+        annotations:
+          summary: "{{ $labels.key }} was rolled back to its previous build"
+          description: "By an operator or by update.auto_rollback_after. Updates skip the build it left until a newer one is published."

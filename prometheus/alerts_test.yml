@@ -1,0 +1,69 @@
+rule_files:
+  - alerts.yml
+
+evaluation_interval: 1m
+
+tests:
+  - name: a server stuck in backoff fires after 10 minutes, a stopped one never does
+    interval: 1m
+    input_series:
+      - series: 'cerberus_instance_state{key="main",state="backoff"}'
+        values: "1x15"
+      - series: 'cerberus_instance_state{key="sandbox",state="backoff"}'
+        values: "0x15"
+      - series: 'cerberus_instance_state{key="sandbox",state="stopped"}'
+        values: "1x15"
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: CerberusServerNotRunning
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: CerberusServerNotRunning
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              key: main
+            exp_annotations:
+              summary: "main has been down for 10 minutes"
+              description: "main keeps crashing or can't start, and cerberus is still retrying. `cerberus history main -o` shows why."
+
+  - name: three failures in 15 minutes is a crash loop, crashes and lost heartbeats together
+    interval: 1m
+    input_series:
+      - series: 'cerberus_instance_crashes_total{key="main"}'
+        values: "0 0 1 2 2 2 2 2 2 2"
+      - series: 'cerberus_instance_heartbeat_lost_total{key="main"}'
+        values: "0 0 0 0 1 1 1 1 1 1"
+      - series: 'cerberus_instance_crashes_total{key="calm"}'
+        values: "0 0 0 1 1 1 1 1 1 1"
+      - series: 'cerberus_instance_heartbeat_lost_total{key="calm"}'
+        values: "0 0 0 0 0 0 0 0 0 0"
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: CerberusServerCrashLooping
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: CerberusServerCrashLooping
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              key: main
+            exp_annotations:
+              summary: "main is crash looping"
+              description: "Crashes and lost heartbeats together. A fresh build that keeps failing can be rolled back with `cerberus rollback main`."
+
+  - name: a rollback is reported
+    interval: 1m
+    input_series:
+      - series: 'cerberus_instance_rollbacks_total{key="main"}'
+        values: "0 0 1 1 1"
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: CerberusRolledBack
+        exp_alerts:
+          - exp_labels:
+              severity: info
+              key: main
+            exp_annotations:
+              summary: "main was rolled back to its previous build"
+              description: "By an operator or by update.auto_rollback_after. Updates skip the build it left until a newer one is published."

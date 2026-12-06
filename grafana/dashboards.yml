@@ -1,0 +1,12 @@
+apiVersion: 1
+providers:
+  - name: cerberus
+    folder: Cerberus
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 30
+    # edit a copy in the UI; this folder is overwritten from the repo
+    allowUiUpdates: false
+    options:
+      path: /var/lib/grafana/dashboards
+      foldersFromFilesStructure: false

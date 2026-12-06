@@ -11,6 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       rust: ${{ steps.filter.outputs.rust }}
+      prometheus: ${{ steps.filter.outputs.prometheus }}
     steps:
       - uses: actions/checkout@v7
       - uses: dorny/paths-filter@v3
@@ -26,6 +27,11 @@ jobs:
               - 'tests/**'
               - 'cerberus.toml'
               - '.sqlx/**'
+              # tests/observability.rs checks them against /metrics
+              - 'grafana/**'
+              - 'prometheus/**'
+            prometheus:
+              - 'prometheus/**'
 
   fmt:
     needs: changes
@@ -70,3 +76,16 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       # includes tests/compat_v1.rs: a failure there means the change is breaking
       - run: cargo test --workspace --all-features
+
+  prometheus-rules:
+    needs: changes
+    if: needs.changes.outputs.prometheus == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check and unit-test the alert rules
+        run: |
+          docker run --rm -v "$PWD/prometheus:/p:ro" -w /p --entrypoint promtool \
+            prom/prometheus:v3.5.0 check rules alerts.yml
+          docker run --rm -v "$PWD/prometheus:/p:ro" -w /p --entrypoint promtool \
+            prom/prometheus:v3.5.0 test rules alerts_test.yml
