@@ -384,7 +384,7 @@ async fn require_instance_basic(
     let Some(sup) = state.watchdog.get(&url_key) else {
         return (StatusCode::NOT_FOUND, "unknown instance").into_response();
     };
-    if !constant_time_eq(pass.as_bytes(), sup.api_token().as_bytes()) {
+    if !token_accepted(&pass, &sup.accepted_tokens()) {
         return unauthorized_basic();
     }
     next.run(req).await
@@ -439,7 +439,7 @@ async fn require_admin_or_instance_basic(
         let Some(sup) = state.watchdog.get(&url_key) else {
             return (StatusCode::NOT_FOUND, "unknown instance").into_response();
         };
-        if !constant_time_eq(pass.as_bytes(), sup.api_token().as_bytes()) {
+        if !token_accepted(&pass, &sup.accepted_tokens()) {
             return unauthorized_basic();
         }
         return next.run(req).await;
@@ -466,6 +466,13 @@ fn unauthorized_basic() -> Response {
         "bad basic credentials",
     )
         .into_response()
+}
+
+// checks every token, so the time taken doesn't tell which one matched
+fn token_accepted(presented: &str, accepted: &[String]) -> bool {
+    accepted.iter().fold(false, |ok, token| {
+        constant_time_eq(presented.as_bytes(), token.as_bytes()) | ok
+    })
 }
 
 fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {

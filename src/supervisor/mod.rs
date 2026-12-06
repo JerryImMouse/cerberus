@@ -93,6 +93,9 @@ struct Inner {
     // failures of a freshly installed build that hasn't yet stayed up for
     // healthy_after_secs; None once it has, or when there is nothing to roll back to
     probation: StdMutex<Option<u32>>,
+    // the api.token the running process was started with; a reload doesn't
+    // reach the process, so it keeps using this one until its next start
+    process_token: StdMutex<Option<String>>,
     // cancels the download of the install in progress, if any
     install_cancel: StdMutex<CancellationToken>,
     notifier: Notifier,
@@ -108,6 +111,19 @@ impl Inner {
             .read()
             .expect("server config lock poisoned")
             .clone()
+    }
+
+    fn process_token(&self) -> Option<String> {
+        self.process_token
+            .lock()
+            .expect("process token lock poisoned")
+            .clone()
+    }
+
+    // what the game server expects in WatchdogToken: the token it got at start
+    fn game_token(&self) -> String {
+        self.process_token()
+            .unwrap_or_else(|| self.server().api.token.clone())
     }
 
     fn updater(&self) -> Arc<dyn UpdateProvider> {
@@ -188,6 +204,7 @@ impl Supervisor {
             log_bus,
             pending_update: AtomicBool::new(false),
             probation: StdMutex::new(None),
+            process_token: StdMutex::new(None),
             install_cancel: StdMutex::new(CancellationToken::new()),
             notifier: providers.notifier,
             alerted: AtomicU32::new(0),
@@ -209,6 +226,17 @@ impl Supervisor {
     }
     pub fn api_token(&self) -> String {
         self.inner.server().api.token.clone()
+    }
+    /// Tokens a game server request may carry: the configured one, and the
+    /// one the running process was started with if a reload has changed it.
+    pub fn accepted_tokens(&self) -> Vec<String> {
+        let mut tokens = vec![self.api_token()];
+        if let Some(started_with) = self.inner.process_token()
+            && started_with != tokens[0]
+        {
+            tokens.push(started_with);
+        }
+        tokens
     }
     pub fn db(&self) -> &SqlitePool {
         &self.inner.db

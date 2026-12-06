@@ -877,3 +877,58 @@ async fn queued_update_interrupted_by_stop_stays_queued() {
     h.sup.start().await.unwrap();
     h.wait_for("running v2", |s| running_version(s, "v2")).await;
 }
+
+#[tokio::test]
+async fn an_old_token_is_accepted_only_until_the_server_restarts() {
+    let h = harness::Harness::new("", Some("v1")).await;
+    h.wait_for("running", harness::running).await;
+    assert_eq!(h.sup.accepted_tokens(), ["t"]);
+
+    let rotated: crate::config::ServerConfig = toml::from_str(
+        "name = \"x\"\napi.token = \"rotated\"\nupdate.type = \"manifest\"\n\
+         update.manifest_url = \"https://example.com/manifest\"",
+    )
+    .unwrap();
+    h.sup.apply_config(rotated);
+    // the running process still only knows "t"
+    assert_eq!(h.sup.accepted_tokens(), ["rotated", "t"]);
+
+    h.sup.restart(None).await.unwrap();
+    h.wait_for("running again", harness::running).await;
+    assert_eq!(h.sup.accepted_tokens(), ["rotated"]);
+}
+
+#[tokio::test]
+async fn requests_to_the_server_use_the_token_it_was_started_with() {
+    type Fake = std::sync::Arc<harness::FakeInstances>;
+    let seen: std::sync::Arc<std::sync::Mutex<Vec<String>>> = Default::default();
+    let server: std::sync::Arc<std::sync::OnceLock<Fake>> = Default::default();
+    let (record, exit) = (seen.clone(), server.clone());
+    // a game server that shuts down when asked
+    let app = axum::Router::new().route(
+        "/shutdown",
+        axum::routing::post(move |headers: axum::http::HeaderMap| async move {
+            let token = headers["WatchdogToken"].to_str().unwrap().to_string();
+            record.lock().unwrap().push(token);
+            exit.get().unwrap().crash();
+        }),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    tokio::spawn(async move { axum::serve(listener, app).await });
+
+    let h = harness::Harness::new(&format!("api.port = {port}"), Some("v1")).await;
+    let _ = server.set(h.instances.clone());
+    h.wait_for("running", harness::running).await;
+    let rotated: crate::config::ServerConfig = toml::from_str(&format!(
+        "name = \"x\"\napi.token = \"rotated\"\napi.port = {port}\nupdate.type = \"manifest\"\n\
+         update.manifest_url = \"https://example.com/manifest\""
+    ))
+    .unwrap();
+    h.sup.apply_config(rotated);
+    h.sup.restart(None).await.unwrap();
+    h.wait_for("running again", harness::running).await;
+    // the restarted process got the new token, and so does the next request
+    h.sup.restart(None).await.unwrap();
+    assert_eq!(*seen.lock().unwrap(), ["t", "rotated"]);
+}
