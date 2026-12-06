@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use serde::Deserialize;
-use url::Url;
+use url::{Host, Url};
 
 mod error;
 mod utils;
@@ -121,6 +121,48 @@ pub struct ServerConfig {
     pub autostart: bool,
 }
 
+impl WatchdogConfig {
+    /// Settings that work but are risky, one message each, for the log.
+    pub fn warnings(&self) -> Vec<String> {
+        let mut keys: Vec<&String> = self.servers.keys().collect();
+        keys.sort();
+        keys.into_iter()
+            .flat_map(|key| self.servers[key].warnings(key))
+            .collect()
+    }
+}
+
+impl ServerConfig {
+    pub fn warnings(&self, key: &str) -> Vec<String> {
+        let mut out = Vec::new();
+        let UpdateType::Manifest(manifest) = &self.update.update_type;
+        let url = &manifest.manifest_url;
+        if url.scheme() == "http" && !is_loopback(url) {
+            let creds = if manifest.authentication.is_some() {
+                ", and update.authentication crosses the network unencrypted"
+            } else {
+                ""
+            };
+            out.push(format!(
+                "[servers.{key}] update.manifest_url is plain http: anyone between cerberus \
+                 and {} can swap the build for their own code, since its sha256 comes from \
+                 the same manifest{creds}. Use https",
+                url.host_str().unwrap_or("the CDN")
+            ));
+        }
+        out
+    }
+}
+
+fn is_loopback(url: &Url) -> bool {
+    match url.host() {
+        Some(Host::Domain(d)) => d.eq_ignore_ascii_case("localhost"),
+        Some(Host::Ipv4(ip)) => ip.is_loopback(),
+        Some(Host::Ipv6(ip)) => ip.is_loopback(),
+        None => false,
+    }
+}
+
 // CPU_SETSIZE in glibc and musl
 const MAX_CPUS: usize = 1024;
 
@@ -195,6 +237,29 @@ mod test {
     #[test]
     fn config_deserializable() {
         toml::from_str::<WatchdogConfig>(CONFIG_SAMPLE).unwrap();
+    }
+
+    #[test]
+    fn plain_http_manifest_warns_unless_local() {
+        let warns = |url: &str| {
+            let server: ServerConfig = toml::from_str(&format!(
+                "name = \"x\"\napi.token = \"t\"\nupdate.type = \"manifest\"\n\
+                 update.manifest_url = \"{url}\""
+            ))
+            .unwrap();
+            server.warnings("main")
+        };
+        assert!(warns("https://cdn.example.com/manifest").is_empty());
+        for local in [
+            "http://127.0.0.1:8080/m",
+            "http://localhost/m",
+            "http://[::1]/m",
+        ] {
+            assert!(warns(local).is_empty(), "{local}");
+        }
+        let w = warns("http://cdn.example.com/manifest");
+        assert_eq!(w.len(), 1, "{w:?}");
+        assert!(w[0].contains("main") && w[0].contains("https"), "{w:?}");
     }
 
     #[test]
