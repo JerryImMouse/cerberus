@@ -1,0 +1,4261 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Cerberus\n"
+"POT-Creation-Date: 2026-12-06T23:28:59+05:00\n"
+"PO-Revision-Date: 2026-12-06T23:28:59+05:00\n"
+"Last-Translator: Automatically generated\n"
+"Language-Team: none\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: ru\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
+"n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+#: src/SUMMARY.md:1
+msgid "Summary"
+msgstr "Содержание"
+
+#: src/SUMMARY.md:3 src/introduction.md:1
+msgid "Introduction"
+msgstr "Введение"
+
+#: src/SUMMARY.md:5
+msgid "Getting started"
+msgstr "Начало работы"
+
+#: src/SUMMARY.md:7 src/getting-started/docker.md:1
+msgid "Running with Docker Compose"
+msgstr "Запуск через Docker Compose"
+
+#: src/SUMMARY.md:8 src/getting-started/binary.md:1
+msgid "Running without Docker"
+msgstr "Запуск без Docker"
+
+#: src/SUMMARY.md:9 src/getting-started/remote-cli.md:1
+msgid "The CLI on your own machine"
+msgstr "CLI на своём компьютере"
+
+#: src/SUMMARY.md:11
+msgid "Running servers"
+msgstr "Работа с серверами"
+
+#: src/SUMMARY.md:13 src/configuration/overview.md:1
+msgid "Configuration"
+msgstr "Конфигурация"
+
+#: src/SUMMARY.md:14 src/configuration/servers.md:1
+msgid "Servers"
+msgstr "Серверы"
+
+#: src/SUMMARY.md:15 src/configuration/admin.md:1
+msgid "Admin API"
+msgstr "Админский API"
+
+#: src/SUMMARY.md:16 src/configuration/logging.md:1
+msgid "Logging"
+msgstr "Логирование"
+
+#: src/SUMMARY.md:17 src/operating/supervision.md:1
+msgid "How supervision works"
+msgstr "Как устроен надзор"
+
+#: src/SUMMARY.md:18 src/operating/commands.md:1
+msgid "Starting, stopping and restarting"
+msgstr "Запуск, остановка и перезапуск"
+
+#: src/SUMMARY.md:19 src/operating/updates.md:1
+msgid "Updates"
+msgstr "Обновления"
+
+#: src/SUMMARY.md:20 src/operating/rollback.md:1
+msgid "Rolling back and pinning"
+msgstr "Откат и фиксация версии"
+
+#: src/SUMMARY.md:21 src/operating/reload.md:1
+msgid "Reloading the config"
+msgstr "Перезагрузка конфига"
+
+#: src/SUMMARY.md:22 src/operating/shutdown.md:1
+msgid "Shutting down"
+msgstr "Остановка"
+
+#: src/SUMMARY.md:24
+msgid "Keeping an eye on it"
+msgstr "Наблюдение"
+
+#: src/SUMMARY.md:26 src/monitoring/history.md:1
+msgid "History and crash output"
+msgstr "История и вывод при падении"
+
+#: src/SUMMARY.md:27 src/monitoring/notifications.md:1
+#: src/appendix/security.md:31
+msgid "Notifications"
+msgstr "Уведомления"
+
+#: src/SUMMARY.md:28 src/monitoring/metrics.md:1
+msgid "Metrics"
+msgstr "Метрики"
+
+#: src/SUMMARY.md:29 src/monitoring/grafana.md:1
+msgid "Grafana dashboards and alerts"
+msgstr "Дашборды Grafana и алерты"
+
+#: src/SUMMARY.md:31
+msgid "Reference"
+msgstr "Справочник"
+
+#: src/SUMMARY.md:33 src/reference/cli.md:1
+msgid "CLI"
+msgstr "CLI"
+
+#: src/SUMMARY.md:34 src/reference/http-api.md:1
+msgid "HTTP API"
+msgstr "HTTP API"
+
+#: src/SUMMARY.md:35 src/reference/config.md:1
+msgid "Configuration keys"
+msgstr "Ключи конфигурации"
+
+#: src/SUMMARY.md:36 src/reference/protocol.md:1
+msgid "Game server protocol"
+msgstr "Протокол игрового сервера"
+
+#: src/SUMMARY.md:38
+msgid "Appendix"
+msgstr "Приложения"
+
+#: src/SUMMARY.md:40 src/appendix/security.md:1
+msgid "Security"
+msgstr "Безопасность"
+
+#: src/SUMMARY.md:41 src/appendix/versions.md:1
+msgid "Versions and upgrading"
+msgstr "Версии и обновление cerberus"
+
+#: src/introduction.md:3
+msgid ""
+"Cerberus is a watchdog for [Space Station 14](https://spacestation14.com) "
+"servers. It starts your game servers, keeps them running, updates them from "
+"a build manifest, and gives you a CLI and an HTTP API to control them."
+msgstr ""
+"Cerberus — это watchdog для серверов [Space Station 14](https://"
+"spacestation14.com). Он запускает ваши игровые серверы, следит, чтобы они "
+"работали, обновляет их из манифеста сборок и даёт CLI и HTTP API для "
+"управления."
+
+#: src/introduction.md:5
+msgid ""
+"It does the same job as the official [SS14.Watchdog](https://github.com/"
+"space-wizards/SS14.Watchdog) and talks to game servers the same way, so an "
+"existing SS14 server config works unchanged. What it adds:"
+msgstr ""
+"Он делает ту же работу, что и официальный [SS14.Watchdog](https://github.com/"
+"space-wizards/SS14.Watchdog), и общается с игровыми серверами так же, "
+"поэтому существующий конфиг сервера SS14 работает без изменений. Что он "
+"добавляет:"
+
+#: src/introduction.md:7
+msgid ""
+"**It doesn't leave a crashed server dead.** A server that exits is started "
+"again. One that keeps crashing backs off instead of hammering the CDN, and "
+"one that hangs without crashing is noticed by its missing heartbeats and "
+"killed."
+msgstr ""
+"**Упавший сервер не остаётся лежать.** Завершившийся сервер запускается "
+"снова. Тот, что падает раз за разом, выдерживает паузы и не долбит CDN, а "
+"зависший без падения выдаёт себя пропавшими heartbeat и будет убит."
+
+#: src/introduction.md:8
+msgid ""
+"**Docker first.** Cerberus ships as an image with the .NET runtime inside, "
+"plus a compose file with Prometheus, Loki and Grafana."
+msgstr ""
+"**Docker в первую очередь.** Cerberus поставляется образом со встроенным "
+"рантаймом .NET и compose-файлом с Prometheus, Loki и Grafana."
+
+#: src/introduction.md:9
+msgid ""
+"**A CLI that reaches every host.** The same binary is the daemon and the "
+"CLI. A CLI-only build on your laptop can talk to several cerberus hosts at "
+"once."
+msgstr ""
+"**CLI, который достаёт до каждого хоста.** Один и тот же бинарь — и демон, и "
+"CLI. Сборка только с CLI на вашем ноутбуке умеет работать сразу с "
+"несколькими хостами cerberus."
+
+#: src/introduction.md:10
+msgid ""
+"**Bad builds are one command away from undone.** An update keeps the "
+"previous build; `cerberus rollback` goes back to it, or cerberus does it on "
+"its own when a fresh build keeps crashing."
+msgstr ""
+"**Неудачная сборка откатывается одной командой.** Обновление сохраняет "
+"предыдущую сборку, `cerberus rollback` возвращается к ней, а если свежая "
+"сборка падает раз за разом, cerberus сделает это сам."
+
+#: src/introduction.md:11
+msgid ""
+"**You find out what happened.** Every start, crash and command is kept in a "
+"history with the last lines the server printed before it died. Crashes can "
+"go to Discord or Telegram, and metrics come with ready-made Grafana "
+"dashboards and alert rules."
+msgstr ""
+"**Вы узнаёте, что случилось.** Каждый запуск, падение и команда сохраняются "
+"в истории вместе с последними строками, которые сервер напечатал перед "
+"смертью. О падениях можно получать сообщения в Discord или Telegram, а к "
+"метрикам прилагаются готовые дашборды Grafana и правила алертов."
+
+#: src/introduction.md:13
+msgid "How this book is organised"
+msgstr "Как устроена эта книга"
+
+#: src/introduction.md:15
+msgid ""
+"[Getting started](getting-started/docker.md) gets a server running, with "
+"Docker or without, and sets up the CLI on your own machine."
+msgstr ""
+"[Начало работы](getting-started/docker.md) помогает запустить сервер, с "
+"Docker или без, и настроить CLI на своём компьютере."
+
+#: src/introduction.md:17
+msgid ""
+"[Running servers](configuration/overview.md) covers the config file and what "
+"cerberus does with your servers: how it restarts them, how updates and "
+"rollbacks work, and how to reload or shut down."
+msgstr ""
+"[Работа с серверами](configuration/overview.md) описывает файл конфигурации "
+"и то, что cerberus делает с вашими серверами: как он их перезапускает, как "
+"устроены обновления и откаты, как перезагрузить конфиг или остановить "
+"cerberus."
+
+#: src/introduction.md:19
+msgid ""
+"[Keeping an eye on it](monitoring/history.md) is about knowing what your "
+"servers are doing: history, notifications, metrics and dashboards."
+msgstr ""
+"[Наблюдение](monitoring/history.md) — о том, как знать, что происходит с "
+"серверами: история, уведомления, метрики и дашборды."
+
+#: src/introduction.md:21
+msgid ""
+"The [reference](reference/cli.md) lists every CLI command, HTTP route and "
+"config key."
+msgstr ""
+"В [справочнике](reference/cli.md) перечислены все команды CLI, HTTP-маршруты "
+"и ключи конфигурации."
+
+#: src/introduction.md:23
+msgid "Getting help"
+msgstr "Где спросить"
+
+#: src/introduction.md:25
+msgid ""
+"Cerberus lives at [github.com/JerryImMouse/cerberus](https://github.com/"
+"JerryImMouse/cerberus). Report bugs and ask questions in its issues. Every "
+"page here has an edit button in the top right if something is wrong or "
+"unclear."
+msgstr ""
+"Cerberus живёт на [github.com/JerryImMouse/cerberus](https://github.com/"
+"JerryImMouse/cerberus). Сообщайте об ошибках и задавайте вопросы в issues. "
+"Если на странице что-то неверно или непонятно, справа вверху есть кнопка "
+"редактирования."
+
+#: src/getting-started/docker.md:3
+msgid ""
+"The repository has a `docker-compose.yml` that runs cerberus next to "
+"Prometheus, Loki and Grafana. It's the quickest way to a supervised server "
+"with dashboards."
+msgstr ""
+"В репозитории есть `docker-compose.yml`, который запускает cerberus вместе с "
+"Prometheus, Loki и Grafana. Это самый быстрый путь к серверу под надзором и "
+"с дашбордами."
+
+#: src/getting-started/docker.md:5
+msgid "Start the stack"
+msgstr "Запуск стека"
+
+#: src/getting-started/docker.md:12
+msgid ""
+"Open `cerberus.toml` and describe your server. The sample has one called "
+"`syndicate`; at the least, change its tokens and point `update.manifest_url` "
+"at your build manifest:"
+msgstr ""
+"Откройте `cerberus.toml` и опишите свой сервер. В примере есть сервер "
+"`syndicate`. Как минимум поменяйте его токены и укажите в "
+"`update.manifest_url` свой манифест сборок:"
+
+#: src/getting-started/docker.md:14
+msgid ""
+"```toml\n"
+"[admin]\n"
+"bind = \"0.0.0.0:5000\"\n"
+"token = \"<output of: openssl rand -hex 32>\"\n"
+"\n"
+"[servers.syndicate]\n"
+"name = \"Syndicate Mothership\"\n"
+"api.token = \"<another random string>\"\n"
+"api.port = 1212\n"
+"update.type = \"manifest\"\n"
+"update.manifest_url = \"https://wizards.cdn.spacestation14.com/fork/wizards/"
+"manifest\"\n"
+"```"
+msgstr ""
+"```toml\n"
+"[admin]\n"
+"bind = \"0.0.0.0:5000\"\n"
+"token = \"<output of: openssl rand -hex 32>\"\n"
+"\n"
+"[servers.syndicate]\n"
+"name = \"Syndicate Mothership\"\n"
+"api.token = \"<another random string>\"\n"
+"api.port = 1212\n"
+"update.type = \"manifest\"\n"
+"update.manifest_url = \"https://wizards.cdn.spacestation14.com/fork/wizards/"
+"manifest\"\n"
+"```"
+
+#: src/getting-started/docker.md:27
+msgid ""
+"[Configuration](../configuration/overview.md) explains every part of this "
+"file."
+msgstr ""
+"Каждая часть этого файла разобрана в главе [Конфигурация](../configuration/"
+"overview.md)."
+
+#: src/getting-started/docker.md:29
+msgid "Then bring everything up:"
+msgstr "Затем поднимите всё:"
+
+#: src/getting-started/docker.md:35
+msgid ""
+"That builds cerberus from source. To use the published image instead, "
+"replace `build:` under the `cerberus` service with:"
+msgstr ""
+"Так cerberus соберётся из исходников. Чтобы взять опубликованный образ, "
+"замените `build:` у сервиса `cerberus` на:"
+
+#: src/getting-started/docker.md:38
+msgid "image"
+msgstr "image"
+
+#: src/getting-started/docker.md:38
+msgid "ghcr.io/jerryimmouse/cerberus:1"
+msgstr "ghcr.io/jerryimmouse/cerberus:1"
+
+#: src/getting-started/docker.md:41
+msgid "[Versions and upgrading](../appendix/versions.md) explains the tags."
+msgstr ""
+"Про теги образов — в главе [Версии и обновление cerberus](../appendix/"
+"versions.md)."
+
+#: src/getting-started/docker.md:43
+msgid ""
+"On its first start cerberus downloads the newest build from the manifest and "
+"starts the server. Check on it:"
+msgstr ""
+"При первом запуске cerberus скачает свежую сборку из манифеста и запустит "
+"сервер. Проверьте:"
+
+#: src/getting-started/docker.md:49
+msgid "What's running"
+msgstr "Что запущено"
+
+#: src/getting-started/docker.md:51
+msgid "Service"
+msgstr "Сервис"
+
+#: src/getting-started/docker.md:51
+msgid "Port"
+msgstr "Порт"
+
+#: src/getting-started/docker.md:51
+msgid "What it is"
+msgstr "Что это"
+
+#: src/getting-started/docker.md:53 src/getting-started/docker.md:54
+msgid "`cerberus`"
+msgstr "`cerberus`"
+
+#: src/getting-started/docker.md:53
+msgid "5000"
+msgstr "5000"
+
+#: src/getting-started/docker.md:53
+msgid "the watchdog and its HTTP API"
+msgstr "сам watchdog и его HTTP API"
+
+#: src/getting-started/docker.md:54
+msgid "1212 (TCP and UDP)"
+msgstr "1212 (TCP и UDP)"
+
+#: src/getting-started/docker.md:54
+msgid "the game server, which runs inside the cerberus container"
+msgstr "игровой сервер, который работает внутри контейнера cerberus"
+
+#: src/getting-started/docker.md:55
+msgid "`prometheus`"
+msgstr "`prometheus`"
+
+#: src/getting-started/docker.md:55
+msgid "9090"
+msgstr "9090"
+
+#: src/getting-started/docker.md:55
+msgid "scrapes cerberus's metrics and evaluates the alert rules"
+msgstr "собирает метрики cerberus и вычисляет правила алертов"
+
+#: src/getting-started/docker.md:56
+msgid "`loki`"
+msgstr "`loki`"
+
+#: src/getting-started/docker.md:56
+msgid "3100"
+msgstr "3100"
+
+#: src/getting-started/docker.md:56
+msgid "stores logs, if you enable `[logging.loki]`"
+msgstr "хранит логи, если включить `[logging.loki]`"
+
+#: src/getting-started/docker.md:57
+msgid "`grafana`"
+msgstr "`grafana`"
+
+#: src/getting-started/docker.md:57
+msgid "3000"
+msgstr "3000"
+
+#: src/getting-started/docker.md:57
+msgid "dashboards; anonymous admin, no login"
+msgstr "дашборды; анонимный админ, без входа"
+
+#: src/getting-started/docker.md:59
+msgid ""
+"Game servers run as processes inside the cerberus container, so their ports "
+"are published on the `cerberus` service. Add a port mapping there for every "
+"server you configure."
+msgstr ""
+"Игровые серверы — это процессы внутри контейнера cerberus, поэтому их порты "
+"публикуются у сервиса `cerberus`. Добавляйте туда проброс порта для каждого "
+"настроенного сервера."
+
+#: src/getting-started/docker.md:61
+msgid "Where things are kept"
+msgstr "Где что хранится"
+
+#: src/getting-started/docker.md:63
+msgid "Two volumes hold everything that should survive a restart:"
+msgstr "Всё, что должно пережить перезапуск, лежит в двух томах:"
+
+#: src/getting-started/docker.md:65
+msgid ""
+"`cerberus-instances` at `/app/instances`: one directory per server with its "
+"build (`bin/`), the previous build (`bin.prev/`) and whatever the server "
+"keeps in its working directory, such as its `config.toml` and `data/`."
+msgstr ""
+"`cerberus-instances` в `/app/instances`: по каталогу на сервер, с его "
+"сборкой (`bin/`), предыдущей сборкой (`bin.prev/`) и всем, что сервер хранит "
+"в рабочем каталоге, например `config.toml` и `data/`."
+
+#: src/getting-started/docker.md:66
+msgid ""
+"`cerberus-db` at `/app/data`: the SQLite database with installed versions "
+"and history."
+msgstr ""
+"`cerberus-db` в `/app/data`: база SQLite с установленными версиями и "
+"историей."
+
+#: src/getting-started/docker.md:68
+msgid ""
+"`cerberus.toml` is mounted read-only from the repository. Edit it on the "
+"host and run `cerberus reload` to apply what can be applied without a "
+"restart; see [Reloading the config](../operating/reload.md)."
+msgstr ""
+"`cerberus.toml` монтируется из репозитория только для чтения. Правьте его на "
+"хосте и запускайте `cerberus reload`, чтобы применить то, что применяется "
+"без перезапуска; см. [Перезагрузка конфига](../operating/reload.md)."
+
+#: src/getting-started/docker.md:70 src/getting-started/binary.md:42
+msgid "Stopping"
+msgstr "Остановка"
+
+#: src/getting-started/docker.md:76
+msgid ""
+"Cerberus asks every server to shut down, waits for them, and exits. The "
+"compose file gives it 45 seconds to do that before Docker kills the "
+"container. If you run the image yourself with `docker run`, pass `--stop-"
+"timeout 45`, since Docker's default of 10 seconds is shorter than a graceful "
+"server shutdown can take."
+msgstr ""
+"Cerberus просит каждый сервер завершиться, дожидается их и выходит. Compose-"
+"файл даёт на это 45 секунд, прежде чем Docker убьёт контейнер. Если "
+"запускаете образ сами через `docker run`, передайте `--stop-timeout 45`: "
+"стандартные 10 секунд Docker короче, чем может длиться штатная остановка "
+"сервера."
+
+#: src/getting-started/binary.md:3
+msgid "Cerberus is a single binary. Build it with Rust 1.94 or newer:"
+msgstr "Cerberus — это один бинарь. Соберите его Rust 1.94 или новее:"
+
+#: src/getting-started/binary.md:9
+msgid "and start the daemon:"
+msgstr "и запустите демон:"
+
+#: src/getting-started/binary.md:15
+msgid ""
+"`daemon` is also what a plain `cerberus` does, and `--config` defaults to `./"
+"cerberus.toml`."
+msgstr ""
+"Просто `cerberus` тоже запускает `daemon`, а `--config` по умолчанию — `./"
+"cerberus.toml`."
+
+#: src/getting-started/binary.md:17
+msgid ""
+"The game servers need the .NET runtime their builds target (.NET 10 for "
+"current SS14 builds), installed on the host."
+msgstr ""
+"Игровым серверам нужен установленный на хосте рантайм .NET той версии, под "
+"которую собраны их сборки (для текущих сборок SS14 — .NET 10)."
+
+#: src/getting-started/binary.md:19
+msgid "The working directory matters"
+msgstr "Рабочий каталог важен"
+
+#: src/getting-started/binary.md:21
+msgid ""
+"Cerberus keeps each server in `instances/<key>/` **relative to the directory "
+"it was started from**: the build in `bin/`, the previous build in `bin.prev/"
+"`, and the server's own files next to them. The database path in `[database] "
+"file` is relative to the same directory."
+msgstr ""
+"Cerberus держит каждый сервер в `instances/<key>/` **относительно каталога, "
+"из которого его запустили**: сборка в `bin/`, предыдущая сборка в `bin.prev/"
+"`, собственные файлы сервера рядом. Путь к базе в `[database] file` "
+"отсчитывается от того же каталога."
+
+#: src/getting-started/binary.md:23
+msgid ""
+"Run it from the same place every time. Under systemd, set "
+"`WorkingDirectory=`:"
+msgstr ""
+"Запускайте его каждый раз из одного места. Под systemd задайте "
+"`WorkingDirectory=`:"
+
+#: src/getting-started/binary.md:40
+msgid ""
+"If a server's recorded version is ever missing from disk, cerberus downloads "
+"it again rather than refusing to start, but it's easier not to get there."
+msgstr ""
+"Если записанной версии сервера вдруг не окажется на диске, cerberus скачает "
+"её заново, а не откажется запускаться, но проще до этого не доводить."
+
+#: src/getting-started/binary.md:44
+msgid ""
+"Ctrl-C or SIGTERM stops every server gracefully before the daemon exits. A "
+"second Ctrl-C or SIGTERM kills the servers and exits at once. [Shutting down]"
+"(../operating/shutdown.md) has the details."
+msgstr ""
+"Ctrl-C или SIGTERM штатно останавливает все серверы, прежде чем демон "
+"завершится. Второй Ctrl-C или SIGTERM убивает серверы и сразу выходит. "
+"Подробности — в главе [Остановка](../operating/shutdown.md)."
+
+#: src/getting-started/remote-cli.md:3
+msgid ""
+"The cerberus binary is both the daemon and the CLI. On the host that runs "
+"the daemon, `cerberus list` works without any setup: it reads "
+"`cerberus.toml` for the API address and admin token."
+msgstr ""
+"Бинарь cerberus — это и демон, и CLI. На хосте, где работает демон, "
+"`cerberus list` работает без настройки: адрес API и админский токен он берёт "
+"из `cerberus.toml`."
+
+#: src/getting-started/remote-cli.md:5
+msgid ""
+"To control cerberus from somewhere else, build a CLI-only binary. It leaves "
+"out the daemon and everything it needs, and comes out at about 6 MiB:"
+msgstr ""
+"Чтобы управлять cerberus с другой машины, соберите бинарь только с CLI. В "
+"нём нет демона и всего, что ему нужно, и весит он около 6 МиБ:"
+
+#: src/getting-started/remote-cli.md:11
+msgid "Put `target/release/cerberus` somewhere on your `PATH`."
+msgstr "Положите `target/release/cerberus` куда-нибудь в `PATH`."
+
+#: src/getting-started/remote-cli.md:13
+msgid "Pointing it at your daemons"
+msgstr "Подключение к демонам"
+
+#: src/getting-started/remote-cli.md:15
+msgid ""
+"Create `~/.config/cerberus/cli.toml` (or `$XDG_CONFIG_HOME/cerberus/"
+"cli.toml`):"
+msgstr ""
+"Создайте `~/.config/cerberus/cli.toml` (или `$XDG_CONFIG_HOME/cerberus/"
+"cli.toml`):"
+
+#: src/getting-started/remote-cli.md:17
+msgid ""
+"```toml\n"
+"default = \"prod\"\n"
+"\n"
+"[daemons.prod]\n"
+"api = \"https://cerberus.example.com\"\n"
+"token = \"...\"\n"
+"\n"
+"[daemons.staging]\n"
+"api = \"https://staging.example.com\"\n"
+"token = \"...\"\n"
+"```"
+msgstr ""
+"```toml\n"
+"default = \"prod\"\n"
+"\n"
+"[daemons.prod]\n"
+"api = \"https://cerberus.example.com\"\n"
+"token = \"...\"\n"
+"\n"
+"[daemons.staging]\n"
+"api = \"https://staging.example.com\"\n"
+"token = \"...\"\n"
+"```"
+
+#: src/getting-started/remote-cli.md:29
+msgid ""
+"Each daemon has the URL of its admin API and its admin token. The API is "
+"plain HTTP, so reach a remote daemon through a TLS reverse proxy; see "
+"[Security](../appendix/security.md)."
+msgstr ""
+"У каждого демона указаны URL его админского API и админский токен. API "
+"работает по обычному HTTP, поэтому к удалённому демону ходите через обратный "
+"прокси с TLS; см. [Безопасность](../appendix/security.md)."
+
+#: src/getting-started/remote-cli.md:31
+msgid "Now:"
+msgstr "Теперь:"
+
+#: src/getting-started/remote-cli.md:34
+msgid "# every server on every daemon, as prod/mymain, staging/mymain\n"
+msgstr "# every server on every daemon, as prod/mymain, staging/mymain\n"
+
+#: src/getting-started/remote-cli.md:35
+msgid "# just staging, keys without the prefix\n"
+msgstr "# just staging, keys without the prefix\n"
+
+#: src/getting-started/remote-cli.md:36
+msgid "# a server on a named daemon\n"
+msgstr "# a server on a named daemon\n"
+
+#: src/getting-started/remote-cli.md:37
+msgid "# on the default daemon\n"
+msgstr "# on the default daemon\n"
+
+#: src/getting-started/remote-cli.md:40
+msgid ""
+"A target is `key` or `daemon/key`. A bare key goes to `default`; if there's "
+"no `default` and more than one daemon, you have to name one."
+msgstr ""
+"Цель — это `key` или `daemon/key`. Ключ без демона уходит на `default`; если "
+"`default` нет, а демонов больше одного, демон придётся указать."
+
+#: src/getting-started/remote-cli.md:42
+msgid "One-off overrides"
+msgstr "Разовое переопределение"
+
+#: src/getting-started/remote-cli.md:44
+msgid ""
+"`--api` and `--token` together point a single command at any daemon and "
+"ignore `cli.toml`:"
+msgstr ""
+"`--api` и `--token` вместе направляют одну команду на любой демон, не глядя "
+"в `cli.toml`:"
+
+#: src/getting-started/remote-cli.md:47
+msgid "\"$TOKEN\""
+msgstr "\"$TOKEN\""
+
+#: src/getting-started/remote-cli.md:50
+msgid ""
+"They only work as a pair. Giving just one is an error, so a half-typed "
+"override never goes to your default daemon instead."
+msgstr ""
+"Работают они только парой. Указать один из них — ошибка, поэтому "
+"недописанное переопределение никогда не уйдёт вместо этого на демон по "
+"умолчанию."
+
+#: src/getting-started/remote-cli.md:52
+msgid "Shell completion"
+msgstr "Автодополнение в shell"
+
+#: src/getting-started/remote-cli.md:56
+msgid "\"${fpath[1]}/_cerberus\""
+msgstr "\"${fpath[1]}/_cerberus\""
+
+#: src/configuration/overview.md:3
+msgid ""
+"Cerberus reads one TOML file, `cerberus.toml` in the working directory "
+"unless you pass `--config`. The repository's `cerberus.toml` is a commented "
+"example to start from."
+msgstr ""
+"Cerberus читает один TOML-файл: `cerberus.toml` в рабочем каталоге, если не "
+"передан `--config`. `cerberus.toml` из репозитория — пример с комментариями, "
+"с которого удобно начать."
+
+#: src/configuration/overview.md:5
+msgid "A complete, minimal file:"
+msgstr "Полный минимальный файл:"
+
+#: src/configuration/overview.md:7
+msgid ""
+"```toml\n"
+"[database]\n"
+"file = \"./data/db.sqlite\"\n"
+"\n"
+"[admin]\n"
+"bind = \"0.0.0.0:5000\"\n"
+"token = \"replace-with: openssl rand -hex 32\"\n"
+"\n"
+"[logging]\n"
+"level = \"info\"\n"
+"\n"
+"[logging.console]\n"
+"enabled = true\n"
+"ansi = true\n"
+"compact = true\n"
+"\n"
+"[servers.mymain]\n"
+"name = \"My Main Server\"\n"
+"api.token = \"another-random-string\"\n"
+"api.port = 1212\n"
+"update.type = \"manifest\"\n"
+"update.manifest_url = \"https://wizards.cdn.spacestation14.com/fork/wizards/"
+"manifest\"\n"
+"```"
+msgstr ""
+"```toml\n"
+"[database]\n"
+"file = \"./data/db.sqlite\"\n"
+"\n"
+"[admin]\n"
+"bind = \"0.0.0.0:5000\"\n"
+"token = \"replace-with: openssl rand -hex 32\"\n"
+"\n"
+"[logging]\n"
+"level = \"info\"\n"
+"\n"
+"[logging.console]\n"
+"enabled = true\n"
+"ansi = true\n"
+"compact = true\n"
+"\n"
+"[servers.mymain]\n"
+"name = \"My Main Server\"\n"
+"api.token = \"another-random-string\"\n"
+"api.port = 1212\n"
+"update.type = \"manifest\"\n"
+"update.manifest_url = \"https://wizards.cdn.spacestation14.com/fork/wizards/"
+"manifest\"\n"
+"```"
+
+#: src/configuration/overview.md:31
+msgid "The file has a few sections:"
+msgstr "В файле несколько разделов:"
+
+#: src/configuration/overview.md:33
+msgid ""
+"`[database]`: where the SQLite database lives. Cerberus creates the file and "
+"its directory."
+msgstr ""
+"`[database]`: где лежит база SQLite. Cerberus сам создаст файл и его каталог."
+
+#: src/configuration/overview.md:34
+msgid ""
+"`[admin]`: the HTTP API that the CLI, game servers and Robust.Cdn talk to. "
+"See [Admin API](admin.md)."
+msgstr ""
+"`[admin]`: HTTP API, с которым общаются CLI, игровые серверы и Robust.Cdn. "
+"См. [Админский API](admin.md)."
+
+#: src/configuration/overview.md:35
+msgid ""
+"`[logging]`: what cerberus logs and where to. See [Logging](logging.md)."
+msgstr ""
+"`[logging]`: что cerberus пишет в лог и куда. См. [Логирование](logging.md)."
+
+#: src/configuration/overview.md:36
+msgid ""
+"`[servers.<key>]`: one table per game server. The key names the server "
+"everywhere: in the CLI, the API, metrics and on disk. See [Servers]"
+"(servers.md)."
+msgstr ""
+"`[servers.<key>]`: по таблице на игровой сервер. Ключ — имя сервера везде: в "
+"CLI, API, метриках и на диске. См. [Серверы](servers.md)."
+
+#: src/configuration/overview.md:37
+msgid ""
+"`[notifications.<name>]`: optional Discord and Telegram notifiers. See "
+"[Notifications](../monitoring/notifications.md)."
+msgstr ""
+"`[notifications.<name>]`: необязательные уведомления в Discord и Telegram. "
+"См. [Уведомления](../monitoring/notifications.md)."
+
+#: src/configuration/overview.md:39
+msgid ""
+"[Configuration keys](../reference/config.md) lists every key with its "
+"default."
+msgstr ""
+"Все ключи со значениями по умолчанию перечислены в главе [Ключи конфигурации]"
+"(../reference/config.md)."
+
+#: src/configuration/overview.md:41
+msgid ""
+"A file that doesn't parse, or has a bad value such as a malformed CPU list, "
+"stops the daemon from starting and makes `cerberus reload` fail with the "
+"error, leaving the running config alone."
+msgstr ""
+"Если файл не разбирается или в нём неверное значение, например испорченный "
+"список CPU, демон не запустится, а `cerberus reload` завершится с ошибкой и "
+"оставит текущий конфиг как есть."
+
+#: src/configuration/overview.md:43
+msgid "Warnings at startup"
+msgstr "Предупреждения при запуске"
+
+#: src/configuration/overview.md:45
+msgid ""
+"Some settings work but are risky. Cerberus logs a warning for each at "
+"startup, and for server settings also on `reload`:"
+msgstr ""
+"Некоторые настройки работают, но рискованны. Cerberus пишет предупреждение о "
+"каждой при запуске, а о настройках серверов — ещё и при `reload`:"
+
+#: src/configuration/overview.md:47
+msgid ""
+"the admin API listens on a non-loopback address, so the admin token crosses "
+"the network in plain text;"
+msgstr ""
+"админский API слушает не loopback-адрес, и админский токен ходит по сети "
+"открытым текстом;"
+
+#: src/configuration/overview.md:48
+msgid ""
+"the admin token is an example value from the docs, or shorter than 16 "
+"characters;"
+msgstr "админский токен взят из примеров документации или короче 16 символов;"
+
+#: src/configuration/overview.md:49
+msgid "a server's `manifest_url` is plain `http://` on anything but localhost."
+msgstr "`manifest_url` сервера — обычный `http://` не на localhost."
+
+#: src/configuration/overview.md:51
+msgid "[Security](../appendix/security.md) explains why each matters."
+msgstr ""
+"Почему это важно, объясняет глава [Безопасность](../appendix/security.md)."
+
+#: src/configuration/servers.md:3
+msgid ""
+"Each `[servers.<key>]` table describes one game server. The key is its name "
+"everywhere: `cerberus restart mymain`, `/instances/mymain/status`, "
+"`key=\"mymain\"` in metrics, and `instances/mymain/` on disk. Keep it short "
+"and use letters, digits, `-` and `_`."
+msgstr ""
+"Каждая таблица `[servers.<key>]` описывает один игровой сервер. Ключ — его "
+"имя везде: `cerberus restart mymain`, `/instances/mymain/status`, "
+"`key=\"mymain\"` в метриках и `instances/mymain/` на диске. Делайте его "
+"коротким, из латинских букв, цифр, `-` и `_`."
+
+#: src/configuration/servers.md:5
+msgid ""
+"```toml\n"
+"[servers.mymain]\n"
+"name = \"My Main Server\"\n"
+"api.token = \"another-random-string\"\n"
+"api.port = 1212\n"
+"update.type = \"manifest\"\n"
+"update.manifest_url = \"https://wizards.cdn.spacestation14.com/fork/wizards/"
+"manifest\"\n"
+"```"
+msgstr ""
+"```toml\n"
+"[servers.mymain]\n"
+"name = \"My Main Server\"\n"
+"api.token = \"another-random-string\"\n"
+"api.port = 1212\n"
+"update.type = \"manifest\"\n"
+"update.manifest_url = \"https://wizards.cdn.spacestation14.com/fork/wizards/"
+"manifest\"\n"
+"```"
+
+#: src/configuration/servers.md:14
+msgid "Identity and the game server's API"
+msgstr "Имя и API игрового сервера"
+
+#: src/configuration/servers.md:16
+msgid ""
+"`name` is a display name shown by `list`, `status`, the dashboards and "
+"notifications."
+msgstr ""
+"`name` — отображаемое имя, его показывают `list`, `status`, дашборды и "
+"уведомления."
+
+#: src/configuration/servers.md:18
+msgid ""
+"`api.token` is the secret the game server proves itself with. Cerberus hands "
+"it to the server when it starts it, and the server sends it back with every "
+"heartbeat. Robust.Cdn uses it too, to tell cerberus a new build is out. Make "
+"it long and random."
+msgstr ""
+"`api.token` — секрет, которым игровой сервер подтверждает, что он это он. "
+"Cerberus передаёт его серверу при запуске, а сервер присылает его обратно с "
+"каждым heartbeat. Им же пользуется Robust.Cdn, чтобы сообщить cerberus о "
+"новой сборке. Делайте его длинным и случайным."
+
+#: src/configuration/servers.md:20
+msgid ""
+"`api.port` is the game server's own status port, the one in its "
+"`config.toml`. Cerberus uses it to ask the server to shut down or to update, "
+"and to watch for the end of a round. Without it, cerberus can still run the "
+"server but has to stop it with signals, and `restart --at-round-end` isn't "
+"available. [Game server protocol](../reference/protocol.md) has the details."
+msgstr ""
+"`api.port` — собственный status-порт игрового сервера, тот, что в его "
+"`config.toml`. Через него cerberus просит сервер завершиться или обновиться "
+"и следит за концом раунда. Без него cerberus всё равно может запускать "
+"сервер, но останавливать его придётся сигналами, а `restart --at-round-end` "
+"будет недоступен. Подробности — в главе [Протокол игрового сервера](../"
+"reference/protocol.md)."
+
+#: src/configuration/servers.md:22 src/appendix/security.md:19
+msgid "Builds"
+msgstr "Сборки"
+
+#: src/configuration/servers.md:24
+msgid ""
+"```toml\n"
+"update.type = \"manifest\"\n"
+"update.manifest_url = \"https://cdn.example.com/fork/myfork/manifest\"\n"
+"```"
+msgstr ""
+"```toml\n"
+"update.type = \"manifest\"\n"
+"update.manifest_url = \"https://cdn.example.com/fork/myfork/manifest\"\n"
+"```"
+
+#: src/configuration/servers.md:29
+msgid ""
+"The manifest is the `builds` JSON that [Robust.Cdn](https://github.com/space-"
+"wizards/SS14.Robust.Cdn) publishes for a fork. Cerberus installs the newest "
+"build for its platform and verifies its sha256. Use `https://`: the hash "
+"comes from the same manifest, so over plain http anyone on the way could "
+"hand cerberus a different build along with a matching hash."
+msgstr ""
+"Манифест — это JSON `builds`, который [Robust.Cdn](https://github.com/space-"
+"wizards/SS14.Robust.Cdn) публикует для форка. Cerberus ставит самую свежую "
+"сборку под свою платформу и проверяет её sha256. Используйте `https://`: хеш "
+"приходит из того же манифеста, и по обычному http любой на пути мог бы "
+"подсунуть cerberus другую сборку вместе с подходящим хешем."
+
+#: src/configuration/servers.md:31
+msgid "A private CDN with Basic auth:"
+msgstr "Приватный CDN с Basic-авторизацией:"
+
+#: src/configuration/servers.md:33
+msgid ""
+"```toml\n"
+"[servers.mymain.update.authentication]\n"
+"username = \"myuser\"\n"
+"password = \"mypass\"\n"
+"```"
+msgstr ""
+"```toml\n"
+"[servers.mymain.update.authentication]\n"
+"username = \"myuser\"\n"
+"password = \"mypass\"\n"
+"```"
+
+#: src/configuration/servers.md:39
+msgid ""
+"The credentials are sent to the manifest's own host (same scheme, host and "
+"port) and to builds served from it, never anywhere else the manifest points. "
+"If your builds are on another host that needs them too, list it:"
+msgstr ""
+"Учётные данные отправляются только на хост самого манифеста (та же схема, "
+"хост и порт) и при скачивании сборок с него, но никогда туда, куда ещё "
+"укажет манифест. Если сборки лежат на другом хосте, которому они тоже нужны, "
+"укажите его:"
+
+#: src/configuration/servers.md:41
+msgid ""
+"```toml\n"
+"hosts = [\"files.example.com\"]\n"
+"```"
+msgstr ""
+"```toml\n"
+"hosts = [\"files.example.com\"]\n"
+"```"
+
+#: src/configuration/servers.md:45
+msgid ""
+"`update.pin` and `update.auto_rollback_after` are covered in [Rolling back "
+"and pinning](../operating/rollback.md)."
+msgstr ""
+"`update.pin` и `update.auto_rollback_after` описаны в главе [Откат и "
+"фиксация версии](../operating/rollback.md)."
+
+#: src/configuration/servers.md:47
+msgid "How the server is started"
+msgstr "Как запускается сервер"
+
+#: src/configuration/servers.md:49
+msgid ""
+"By default cerberus runs `bin/Robust.Server` from the build, in the server's "
+"directory `instances/<key>/`, as:"
+msgstr ""
+"По умолчанию cerberus запускает `bin/Robust.Server` из сборки в каталоге "
+"сервера `instances/<key>/` так:"
+
+#: src/configuration/servers.md:56
+msgid ""
+"with `ROBUST_CVAR_watchdog__token=<api.token>` in its environment, kept off "
+"the command line so it doesn't show up in `ps`. Put the server's "
+"`config.toml` in `instances/<key>/`."
+msgstr ""
+"с `ROBUST_CVAR_watchdog__token=<api.token>` в окружении — не в командной "
+"строке, чтобы токен не светился в `ps`. Положите `config.toml` сервера в "
+"`instances/<key>/`."
+
+#: src/configuration/servers.md:58
+msgid "To change that:"
+msgstr "Чтобы это изменить:"
+
+#: src/configuration/servers.md:60
+msgid ""
+"```toml\n"
+"run_command = \"bin/Robust.Server\"     # relative to instances/<key>/, or "
+"absolute\n"
+"arguments = [\"--cvar\", \"log.enabled=true\"]\n"
+"\n"
+"[servers.mymain.environment]\n"
+"DOTNET_gcServer = \"1\"\n"
+"```"
+msgstr ""
+"```toml\n"
+"run_command = \"bin/Robust.Server\"     # relative to instances/<key>/, or "
+"absolute\n"
+"arguments = [\"--cvar\", \"log.enabled=true\"]\n"
+"\n"
+"[servers.mymain.environment]\n"
+"DOTNET_gcServer = \"1\"\n"
+"```"
+
+#: src/configuration/servers.md:68
+msgid ""
+"`arguments` are added after cerberus's own; `environment` adds variables."
+msgstr ""
+"`arguments` добавляются после аргументов cerberus, `environment` добавляет "
+"переменные окружения."
+
+#: src/configuration/servers.md:70
+msgid "Pinning to CPUs"
+msgstr "Привязка к CPU"
+
+#: src/configuration/servers.md:72
+msgid "On Linux, a server can be limited to some CPUs:"
+msgstr "В Linux сервер можно ограничить частью CPU:"
+
+#: src/configuration/servers.md:74
+msgid ""
+"```toml\n"
+"cpus = \"0-2,16-18\"\n"
+"```"
+msgstr ""
+"```toml\n"
+"cpus = \"0-2,16-18\"\n"
+"```"
+
+#: src/configuration/servers.md:78
+msgid ""
+"The affinity is set in the child before it starts, so the .NET runtime sees "
+"only those CPUs when it sizes its GC heaps and thread pool; "
+"`DOTNET_PROCESSOR_COUNT` isn't needed. The CPUs must be available to "
+"cerberus (inside the container's cpuset, under Docker). On other platforms "
+"the option is ignored with a warning."
+msgstr ""
+"Привязка выставляется в дочернем процессе до старта, поэтому рантайм .NET "
+"видит только эти CPU, когда выбирает размер куч GC и пула потоков; "
+"`DOTNET_PROCESSOR_COUNT` не нужен. CPU должны быть доступны самому cerberus "
+"(под Docker — входить в cpuset контейнера). На других платформах опция "
+"игнорируется с предупреждением."
+
+#: src/configuration/servers.md:80
+msgid "Restarts and health"
+msgstr "Перезапуски и здоровье"
+
+#: src/configuration/servers.md:92
+msgid ""
+"[How supervision works](../operating/supervision.md) explains what these do."
+msgstr ""
+"Что делают эти настройки, объясняет глава [Как устроен надзор](../operating/"
+"supervision.md)."
+
+#: src/configuration/servers.md:94
+msgid ""
+"`autostart = false` suits sandbox and mapping servers you bring up on "
+"demand: the server stays stopped until `cerberus start <key>` and is "
+"supervised as usual after that."
+msgstr ""
+"`autostart = false` подходит для песочниц и серверов для маппинга, которые "
+"поднимают по необходимости: сервер стоит, пока не выполнят `cerberus start "
+"<key>`, а дальше находится под надзором как обычно."
+
+#: src/configuration/servers.md:96
+msgid ""
+"`silent` drops the server's stdout and stderr from cerberus's logs and Loki. "
+"The output is still kept for crash history and still available in `cerberus "
+"logs -f`. `cerberus silence` and `unsilence` toggle it at runtime until the "
+"next `reload`."
+msgstr ""
+"`silent` убирает stdout и stderr сервера из логов cerberus и из Loki. Вывод "
+"всё равно сохраняется для истории падений и доступен в `cerberus logs -f`. "
+"`cerberus silence` и `unsilence` переключают это на ходу, до следующего "
+"`reload`."
+
+#: src/configuration/admin.md:3
+msgid ""
+"```toml\n"
+"[admin]\n"
+"bind = \"0.0.0.0:5000\"\n"
+"token = \"replace-with: openssl rand -hex 32\"\n"
+"```"
+msgstr ""
+"```toml\n"
+"[admin]\n"
+"bind = \"0.0.0.0:5000\"\n"
+"token = \"replace-with: openssl rand -hex 32\"\n"
+"```"
+
+#: src/configuration/admin.md:9
+msgid ""
+"`bind` is the address the HTTP API listens on. Everything goes through it: "
+"the CLI, heartbeats from your game servers, update notifications from "
+"Robust.Cdn, Prometheus scrapes."
+msgstr ""
+"`bind` — адрес, который слушает HTTP API. Через него идёт всё: CLI, "
+"heartbeat от игровых серверов, уведомления об обновлениях от Robust.Cdn, "
+"опросы Prometheus."
+
+#: src/configuration/admin.md:11
+msgid ""
+"`token` is the admin token. Every admin request needs it as `Authorization: "
+"Bearer <token>`. Without a token the admin API refuses everything; "
+"heartbeats and metrics still work."
+msgstr ""
+"`token` — админский токен. Каждому админскому запросу он нужен в виде "
+"`Authorization: Bearer <token>`. Без токена админский API отклоняет всё; "
+"heartbeat и метрики продолжают работать."
+
+#: src/configuration/admin.md:13
+msgid "Choosing the address"
+msgstr "Какой адрес выбрать"
+
+#: src/configuration/admin.md:15
+msgid ""
+"Game servers send heartbeats to the address in `bind`, with `0.0.0.0` and "
+"`[::]` replaced by `127.0.0.1`, so game servers always reach cerberus on the "
+"same machine."
+msgstr ""
+"Игровые серверы шлют heartbeat на адрес из `bind`, где `0.0.0.0` и `[::]` "
+"заменены на `127.0.0.1`, так что игровые серверы всегда достают до cerberus "
+"на той же машине."
+
+#: src/configuration/admin.md:17
+msgid ""
+"**On a bare host** where only local game servers and the CLI on that host "
+"use the API, bind `127.0.0.1:5000`."
+msgstr ""
+"**На обычном хосте**, где API пользуются только локальные игровые серверы и "
+"CLI на этом же хосте, укажите `127.0.0.1:5000`."
+
+#: src/configuration/admin.md:18
+msgid ""
+"**In Docker**, bind `0.0.0.0:5000` so the published port reaches it, and "
+"publish it only where it needs to go (for example `127.0.0.1:5000:5000`)."
+msgstr ""
+"**В Docker** укажите `0.0.0.0:5000`, чтобы до него доходил опубликованный "
+"порт, и публикуйте его только туда, куда нужно (например "
+"`127.0.0.1:5000:5000`)."
+
+#: src/configuration/admin.md:19
+msgid ""
+"**For a CLI on another machine, or Robust.Cdn on another host**, put the API "
+"behind a TLS reverse proxy. It is plain HTTP, and the admin token would "
+"otherwise cross the network in the clear."
+msgstr ""
+"**Для CLI на другой машине или Robust.Cdn на другом хосте** поставьте API за "
+"обратный прокси с TLS. API работает по обычному HTTP, и иначе админский "
+"токен пойдёт по сети открытым текстом."
+
+#: src/configuration/admin.md:21
+msgid ""
+"The default is `0.0.0.0:5000`, and cerberus warns at startup whenever it "
+"listens on a non-loopback address."
+msgstr ""
+"По умолчанию это `0.0.0.0:5000`, и cerberus предупреждает при запуске всякий "
+"раз, когда слушает не loopback-адрес."
+
+#: src/configuration/admin.md:23
+msgid "Choosing a token"
+msgstr "Какой токен выбрать"
+
+#: src/configuration/admin.md:29
+msgid ""
+"Cerberus warns when the token is one of the examples from these docs or "
+"shorter than 16 characters."
+msgstr ""
+"Cerberus предупреждает, если токен взят из примеров этой документации или "
+"короче 16 символов."
+
+#: src/configuration/logging.md:3
+msgid ""
+"```toml\n"
+"[logging]\n"
+"level = \"info\"\n"
+"\n"
+"[logging.overrides]\n"
+"cerberus = \"debug\"\n"
+"\n"
+"[logging.console]\n"
+"enabled = true\n"
+"ansi = true\n"
+"compact = true\n"
+"\n"
+"[logging.loki]\n"
+"enabled = false\n"
+"endpoint = \"http://loki:3100\"\n"
+"labels = { service = \"cerberus\" }\n"
+"```"
+msgstr ""
+"```toml\n"
+"[logging]\n"
+"level = \"info\"\n"
+"\n"
+"[logging.overrides]\n"
+"cerberus = \"debug\"\n"
+"\n"
+"[logging.console]\n"
+"enabled = true\n"
+"ansi = true\n"
+"compact = true\n"
+"\n"
+"[logging.loki]\n"
+"enabled = false\n"
+"endpoint = \"http://loki:3100\"\n"
+"labels = { service = \"cerberus\" }\n"
+"```"
+
+#: src/configuration/logging.md:21
+msgid ""
+"`level` is the default level: `error`, `warn`, `info`, `debug` or `trace`. "
+"`[logging.overrides]` sets levels per target; `cerberus` is cerberus itself, "
+"`instance` is the output of your game servers."
+msgstr ""
+"`level` — уровень по умолчанию: `error`, `warn`, `info`, `debug` или "
+"`trace`. `[logging.overrides]` задаёт уровни по целям: `cerberus` — сам "
+"cerberus, `instance` — вывод игровых серверов."
+
+#: src/configuration/logging.md:23
+msgid "Console"
+msgstr "Консоль"
+
+#: src/configuration/logging.md:25
+msgid ""
+"`[logging.console]` writes to stdout, which is what `docker logs` and "
+"journald pick up."
+msgstr ""
+"`[logging.console]` пишет в stdout, его подхватывают `docker logs` и "
+"journald."
+
+#: src/configuration/logging.md:27
+msgid "`ansi` turns colours on. Turn it off for log files and journald."
+msgstr ""
+"`ansi` включает цвета. Для файлов логов и journald его стоит выключить."
+
+#: src/configuration/logging.md:28
+msgid ""
+"`compact` uses a shorter line format that puts span fields after the message."
+msgstr ""
+"`compact` включает более короткий формат строк, где поля span идут после "
+"сообщения."
+
+#: src/configuration/logging.md:30
+msgid ""
+"Whatever `ansi` is set to, control characters in a game server's output are "
+"escaped rather than passed to your terminal, so a server can't clear your "
+"screen or write to your clipboard by printing escape sequences."
+msgstr ""
+"При любом значении `ansi` управляющие символы в выводе игрового сервера "
+"экранируются, а не попадают в терминал, так что сервер не может очистить вам "
+"экран или записать что-то в буфер обмена, напечатав escape-"
+"последовательность."
+
+#: src/configuration/logging.md:32
+msgid "Loki"
+msgstr "Loki"
+
+#: src/configuration/logging.md:34
+msgid ""
+"`[logging.loki]` sends logs to [Loki](https://grafana.com/oss/loki/), which "
+"is what the Logs panel of the Grafana instance dashboard reads. `labels` are "
+"added to every stream; Loki also gets a `level` label, and each line is JSON "
+"with the message and its fields, `instance` among them."
+msgstr ""
+"`[logging.loki]` отправляет логи в [Loki](https://grafana.com/oss/loki/), "
+"откуда их читает панель Logs на дашборде сервера в Grafana. `labels` "
+"добавляются к каждому потоку; ещё Loki получает метку `level`, а каждая "
+"строка — это JSON с сообщением и его полями, среди них `instance`."
+
+#: src/configuration/logging.md:36
+msgid ""
+"The game servers' output goes to Loki at the `instance` target, except for "
+"servers that are `silent` or silenced."
+msgstr ""
+"Вывод игровых серверов уходит в Loki с целью `instance`, кроме серверов с "
+"`silent` или заглушённых командой."
+
+#: src/configuration/logging.md:38
+msgid "A server's output"
+msgstr "Вывод сервера"
+
+#: src/configuration/logging.md:40
+msgid "Every line a game server prints goes to:"
+msgstr "Каждая строка, которую печатает игровой сервер, попадает:"
+
+#: src/configuration/logging.md:42
+msgid "the live tail, `cerberus logs -f <key>`, always;"
+msgstr "в живой поток `cerberus logs -f <key>` — всегда;"
+
+#: src/configuration/logging.md:43
+msgid "the crash output buffer that's stored with crashes, always;"
+msgstr "в буфер вывода, который сохраняется вместе с падениями, — всегда;"
+
+#: src/configuration/logging.md:44
+msgid "cerberus's own logs, console and Loki, unless the server is silenced."
+msgstr "в собственные логи cerberus, консоль и Loki — если сервер не заглушён."
+
+#: src/configuration/logging.md:46
+msgid "Its stderr is logged at `warn`, its stdout at `info`."
+msgstr "Его stderr пишется с уровнем `warn`, stdout — с уровнем `info`."
+
+#: src/operating/supervision.md:3
+msgid ""
+"Cerberus runs one supervisor per server. It starts the server, watches it, "
+"and decides what to do when it stops. `cerberus status <key>` shows where a "
+"server is:"
+msgstr ""
+"На каждый сервер cerberus заводит свой супервизор. Он запускает сервер, "
+"следит за ним и решает, что делать, когда тот остановится. `cerberus status "
+"<key>` показывает, в каком состоянии сервер:"
+
+#: src/operating/supervision.md:5
+msgid "State"
+msgstr "Состояние"
+
+#: src/operating/supervision.md:5 src/monitoring/metrics.md:5
+#: src/reference/cli.md:11 src/reference/config.md:7 src/reference/config.md:13
+#: src/reference/config.md:20 src/reference/config.md:33
+#: src/reference/config.md:59 src/reference/config.md:74
+msgid "Meaning"
+msgstr "Что значит"
+
+#: src/operating/supervision.md:7
+msgid "`stopped`"
+msgstr "`stopped`"
+
+#: src/operating/supervision.md:7
+msgid ""
+"Not running, and not supposed to: stopped by you, or `autostart = false`."
+msgstr ""
+"Не работает и не должен: вы его остановили или стоит `autostart = false`."
+
+#: src/operating/supervision.md:8
+msgid "`updating`"
+msgstr "`updating`"
+
+#: src/operating/supervision.md:8
+msgid ""
+"Installing a build before starting: the first install, a queued update or a "
+"pinned version."
+msgstr ""
+"Перед запуском ставится сборка: первая установка, отложенное обновление или "
+"зафиксированная версия."
+
+#: src/operating/supervision.md:9
+msgid "`starting`"
+msgstr "`starting`"
+
+#: src/operating/supervision.md:9
+msgid "Being started."
+msgstr "Запускается."
+
+#: src/operating/supervision.md:10 src/reference/http-api.md:57
+msgid "`running`"
+msgstr "`running`"
+
+#: src/operating/supervision.md:10
+msgid ""
+"Up. Status also shows its pid, version, uptime and seconds since the last "
+"heartbeat."
+msgstr ""
+"Работает. Статус также показывает pid, версию, аптайм и сколько секунд "
+"прошло с последнего heartbeat."
+
+#: src/operating/supervision.md:11
+msgid "`stopping`"
+msgstr "`stopping`"
+
+#: src/operating/supervision.md:11
+msgid "Being stopped or restarted."
+msgstr "Останавливается или перезапускается."
+
+#: src/operating/supervision.md:12 src/reference/http-api.md:58
+msgid "`backoff`"
+msgstr "`backoff`"
+
+#: src/operating/supervision.md:12
+msgid "Crashed or lost its heartbeat; waiting before the next start."
+msgstr "Упал или потерял heartbeat; ждёт перед следующим запуском."
+
+#: src/operating/supervision.md:13 src/reference/http-api.md:59
+msgid "`failed`"
+msgstr "`failed`"
+
+#: src/operating/supervision.md:13
+msgid "Couldn't be installed or started; waiting before trying again."
+msgstr "Не удалось установить или запустить; ждёт перед новой попыткой."
+
+#: src/operating/supervision.md:15
+msgid "When a server exits"
+msgstr "Когда сервер завершается"
+
+#: src/operating/supervision.md:17
+msgid "How a server ends decides what happens next:"
+msgstr "Что будет дальше, зависит от того, как сервер завершился:"
+
+#: src/operating/supervision.md:19
+msgid ""
+"**Clean exit**, status 0, which is how an in-game `shutdown` or a round-end "
+"restart ends: it's started again right away, with no backoff and no failure "
+"counted."
+msgstr ""
+"**Чистый выход** с кодом 0 — так заканчиваются внутриигровой `shutdown` и "
+"перезапуск в конце раунда: сервер сразу запускается снова, без паузы и без "
+"засчитанного сбоя."
+
+#: src/operating/supervision.md:20
+msgid ""
+"**Crash**, any other exit or a signal: it counts as a failure and waits out "
+"a backoff before the next start."
+msgstr ""
+"**Падение** — любой другой код выхода или сигнал: засчитывается сбой, и "
+"перед следующим запуском выдерживается пауза."
+
+#: src/operating/supervision.md:21
+msgid ""
+"**Lost heartbeat**, see below: it's killed, counts as a failure, and backs "
+"off the same way."
+msgstr ""
+"**Потеря heartbeat**, см. ниже: сервер убивают, засчитывается сбой и "
+"выдерживается такая же пауза."
+
+#: src/operating/supervision.md:22
+msgid ""
+"**Couldn't start**, for example the binary is missing or a download failed: "
+"also a failure and a backoff, shown as `failed` with the reason."
+msgstr ""
+"**Не удалось запустить**, например нет бинаря или не скачалась сборка: тоже "
+"сбой и пауза, в статусе показывается как `failed` с причиной."
+
+#: src/operating/supervision.md:24
+msgid "Stops, restarts and kills you ask for are never counted as failures."
+msgstr ""
+"Остановки, перезапуски и убийства, которые вы запросили сами, сбоями не "
+"считаются."
+
+#: src/operating/supervision.md:26
+msgid "Backoff"
+msgstr "Пауза между попытками"
+
+#: src/operating/supervision.md:28
+msgid ""
+"Each failure in a row doubles the wait before the next start, from "
+"`restart_min_secs` up to `restart_max_secs`. With the defaults, 1 and 60, "
+"that's 1, 2, 4, 8, 16, 32, 60, 60, ... seconds. A server that stays up for "
+"`healthy_after_secs` (30 by default) starts over at the bottom the next time "
+"it fails."
+msgstr ""
+"Каждый сбой подряд удваивает паузу перед следующим запуском, от "
+"`restart_min_secs` до `restart_max_secs`. Со значениями по умолчанию, 1 и "
+"60, это 1, 2, 4, 8, 16, 32, 60, 60, … секунд. Если сервер проработал "
+"`healthy_after_secs` (по умолчанию 30), при следующем сбое отсчёт начнётся "
+"заново."
+
+#: src/operating/supervision.md:30
+msgid ""
+"Commands still work while a server backs off. `start` and `restart` start it "
+"right away; `stop` keeps it down; `update` checks for a build without "
+"cutting the wait short."
+msgstr ""
+"Пока сервер выжидает паузу, команды работают. `start` и `restart` запускают "
+"его сразу, `stop` оставляет остановленным, `update` проверяет сборки, не "
+"сокращая паузу."
+
+#: src/operating/supervision.md:32
+msgid "Heartbeats"
+msgstr "Heartbeat"
+
+#: src/operating/supervision.md:34
+msgid ""
+"A running server pings cerberus every few seconds. If no ping comes for "
+"`heartbeat_timeout` seconds (60 by default), cerberus decides the server has "
+"hung, kills it and backs off. A fresh server gets at least 30 seconds, or "
+"`heartbeat_timeout` if that's longer, to send its first ping. "
+"`heartbeat_timeout = 0` turns the check off."
+msgstr ""
+"Работающий сервер раз в несколько секунд пингует cerberus. Если пинга нет "
+"`heartbeat_timeout` секунд (по умолчанию 60), cerberus решает, что сервер "
+"завис, убивает его и выдерживает паузу. Только что запущенному серверу на "
+"первый пинг даётся не меньше 30 секунд или `heartbeat_timeout`, если он "
+"больше. `heartbeat_timeout = 0` отключает проверку."
+
+#: src/operating/supervision.md:36
+msgid ""
+"Heartbeats are checked every 5 seconds, and the timeout in effect is the one "
+"from when the server started: changing it with `reload` applies from the "
+"next start."
+msgstr ""
+"Heartbeat проверяется каждые 5 секунд, а действует таймаут, который был при "
+"запуске сервера: изменение через `reload` вступит в силу со следующего "
+"запуска."
+
+#: src/operating/supervision.md:38
+msgid "Installing builds"
+msgstr "Установка сборок"
+
+#: src/operating/supervision.md:40
+msgid "Before a start, cerberus makes sure the server has a build:"
+msgstr "Перед запуском cerberus проверяет, что у сервера есть сборка:"
+
+#: src/operating/supervision.md:42
+msgid "with no build installed yet, it downloads the newest from the manifest;"
+msgstr "если сборки ещё нет, скачивает самую свежую из манифеста;"
+
+#: src/operating/supervision.md:43
+msgid ""
+"if the database remembers a build but its files are gone, it downloads one "
+"again;"
+msgstr "если база помнит сборку, а её файлов нет, скачивает заново;"
+
+#: src/operating/supervision.md:44
+msgid "with an update queued by `cerberus update`, it installs it now;"
+msgstr ""
+"если `cerberus update` поставил обновление в очередь, устанавливает его "
+"сейчас;"
+
+#: src/operating/supervision.md:45
+msgid "with `update.pin` set to another version, it installs the pinned one."
+msgstr ""
+"если в `update.pin` указана другая версия, устанавливает зафиксированную."
+
+#: src/operating/supervision.md:47
+msgid ""
+"Meanwhile the server is `updating`, and you can still stop it: `stop` and a "
+"daemon shutdown cancel the download right away. Once files are being "
+"unpacked and swapped the install finishes first, which takes moments, so the "
+"files on disk and the version cerberus has recorded never disagree."
+msgstr ""
+"В это время сервер в состоянии `updating`, и его можно остановить: `stop` и "
+"остановка демона сразу отменяют скачивание. Если файлы уже распаковываются и "
+"подменяются, установка сначала доводится до конца — это мгновения, — чтобы "
+"файлы на диске и версия, записанная cerberus, никогда не расходились."
+
+#: src/operating/commands.md:10
+msgid "Each command waits until it has been carried out and prints `ok`."
+msgstr "Каждая команда ждёт, пока её выполнят, и печатает `ok`."
+
+#: src/operating/commands.md:12
+msgid "start"
+msgstr "start"
+
+#: src/operating/commands.md:14
+msgid ""
+"Starts a stopped server, or one waiting out a backoff. A server that is "
+"already running is left alone, so `start` is safe to run just to make sure "
+"something is up."
+msgstr ""
+"Запускает остановленный сервер или сервер, выжидающий паузу после сбоя. Уже "
+"работающий сервер не трогает, поэтому `start` можно спокойно выполнить, "
+"просто чтобы убедиться, что сервер поднят."
+
+#: src/operating/commands.md:16
+msgid "stop"
+msgstr "stop"
+
+#: src/operating/commands.md:18
+msgid ""
+"Stops the server and keeps it stopped until you start it again. That isn't "
+"remembered across a daemon restart: when cerberus starts, it starts every "
+"server with `autostart = true`."
+msgstr ""
+"Останавливает сервер и держит его остановленным, пока вы его не запустите. "
+"Через перезапуск демона это не сохраняется: при старте cerberus запускает "
+"все серверы с `autostart = true`."
+
+#: src/operating/commands.md:20
+msgid ""
+"A stop is graceful. With `api.port` set, cerberus asks the server to shut "
+"down over its API, the way an admin's `shutdown` command would, and gives it "
+"15 seconds to exit. Without `api.port`, or when the server doesn't answer, "
+"it sends SIGTERM instead and waits up to 30 seconds. A server still running "
+"after that is killed."
+msgstr ""
+"Остановка штатная. Если задан `api.port`, cerberus просит сервер завершиться "
+"через его API, как это сделала бы админская команда `shutdown`, и даёт ему "
+"15 секунд. Без `api.port` или если сервер не отвечает, вместо этого "
+"отправляется SIGTERM и выжидается до 30 секунд. Сервер, который и после "
+"этого работает, убивают."
+
+#: src/operating/commands.md:22
+msgid "restart"
+msgstr "restart"
+
+#: src/operating/commands.md:24
+msgid ""
+"A graceful stop followed by a start. Players see the reason as the shutdown "
+"message:"
+msgstr ""
+"Штатная остановка, а затем запуск. Причину игроки увидят в сообщении о "
+"выключении:"
+
+#: src/operating/commands.md:27
+msgid "\"Applying config, back in a minute\""
+msgstr "\"Applying config, back in a minute\""
+
+#: src/operating/commands.md:30
+msgid "At the end of the round"
+msgstr "В конце раунда"
+
+#: src/operating/commands.md:33
+msgid "\"Restarting for an update\""
+msgstr "\"Restarting for an update\""
+
+#: src/operating/commands.md:37
+msgid ""
+"Instead of interrupting a round, cerberus waits for it to end. It checks the "
+"game server's status every 5 seconds and restarts it as soon as it is back "
+"in the pre-round lobby or has no players, right away if that's already so. "
+"Until then, `status` and `list` show the pending reason under "
+"`restart_at_round_end`."
+msgstr ""
+"Вместо того чтобы прерывать раунд, cerberus ждёт его конца. Он проверяет "
+"статус игрового сервера каждые 5 секунд и перезапускает его, как только тот "
+"вернулся в предраундовое лобби или опустел, а если это уже так — сразу. До "
+"этого `status` и `list` показывают ожидающую причину в поле "
+"`restart_at_round_end`."
+
+#: src/operating/commands.md:39
+msgid ""
+"The request is dropped if the server stops or restarts for any other reason "
+"first. `cancel-restart` drops it on purpose, and fails if nothing is "
+"pending. It needs `api.port`."
+msgstr ""
+"Запрос отменяется, если сервер раньше остановится или перезапустится по "
+"другой причине. `cancel-restart` отменяет его намеренно и завершается "
+"ошибкой, если ничего не ожидает. Нужен `api.port`."
+
+#: src/operating/commands.md:41
+msgid "force-restart"
+msgstr "force-restart"
+
+#: src/operating/commands.md:43
+msgid ""
+"Kills the server at once and starts it again. For a server that's hung and "
+"won't shut down by itself."
+msgstr ""
+"Сразу убивает сервер и запускает его снова. Для зависшего сервера, который "
+"сам не выключится."
+
+#: src/operating/commands.md:45
+msgid "silence and unsilence"
+msgstr "silence и unsilence"
+
+#: src/operating/commands.md:52
+msgid ""
+"Keep a noisy server's output out of cerberus's logs without touching the "
+"process. The setting lasts until the next `reload`, which goes back to "
+"`silent` from the config."
+msgstr ""
+"Убирают вывод шумного сервера из логов cerberus, не трогая процесс. "
+"Действует до следующего `reload`, который вернёт значение `silent` из "
+"конфига."
+
+#: src/operating/updates.md:3
+msgid ""
+"Cerberus installs builds from the server's manifest: the newest one there, "
+"or the pinned one if [`update.pin`](rollback.md#pinning-a-version) is set."
+msgstr ""
+"Cerberus ставит сборки из манифеста сервера: самую свежую или "
+"зафиксированную, если задан [`update.pin`](rollback.md#фиксация-версии)."
+
+#: src/operating/updates.md:5
+msgid "Asking for an update"
+msgstr "Запрос обновления"
+
+#: src/operating/updates.md:11
+msgid "What happens depends on the server:"
+msgstr "Что произойдёт, зависит от сервера:"
+
+#: src/operating/updates.md:13
+msgid "**No newer build:** nothing. `no update available`."
+msgstr "**Новой сборки нет:** ничего. `no update available`."
+
+#: src/operating/updates.md:14
+msgid ""
+"**The server is running:** cerberus doesn't interrupt it. It queues the "
+"update and asks the server to wind down by itself, the way SS14.Watchdog "
+"does, so it restarts at the end of the round. The build is installed when "
+"the server next exits, for whatever reason. `update queued; server notified`."
+msgstr ""
+"**Сервер работает:** cerberus его не прерывает. Он ставит обновление в "
+"очередь и просит сервер свернуться самому, как это делает SS14.Watchdog, "
+"чтобы тот перезапустился в конце раунда. Сборка ставится, когда сервер в "
+"следующий раз завершится, по любой причине. `update queued; server notified`."
+
+#: src/operating/updates.md:15
+msgid ""
+"**The server is stopped or backing off:** the build is installed right away. "
+"A stopped server stays stopped; a backing-off one tries the new build on its "
+"next attempt."
+msgstr ""
+"**Сервер остановлен или выжидает паузу:** сборка ставится сразу. "
+"Остановленный сервер остаётся остановленным, а выжидающий попробует новую "
+"сборку при следующей попытке."
+
+#: src/operating/updates.md:17
+msgid ""
+"If the download fails, the update stays queued and is tried again on the "
+"next exit, so a CDN hiccup doesn't lose it."
+msgstr ""
+"Если скачать не удалось, обновление остаётся в очереди и повторяется при "
+"следующем завершении сервера, так что сбой CDN его не потеряет."
+
+#: src/operating/updates.md:19
+msgid "Updates from Robust.Cdn"
+msgstr "Обновления от Robust.Cdn"
+
+#: src/operating/updates.md:21
+msgid ""
+"Robust.Cdn can tell cerberus when it publishes a build, the same way it "
+"tells SS14.Watchdog. Point it at:"
+msgstr ""
+"Robust.Cdn умеет сообщать cerberus о публикации сборки так же, как сообщает "
+"SS14.Watchdog. Направьте его на:"
+
+#: src/operating/updates.md:23
+msgid ""
+"```text\n"
+"POST http://<cerberus>/instances/<key>/update\n"
+"```"
+msgstr ""
+"```text\n"
+"POST http://<cerberus>/instances/<key>/update\n"
+"```"
+
+#: src/operating/updates.md:27
+msgid ""
+"with HTTP Basic auth, the server's key as the username and its `api.token` "
+"as the password. It does exactly what `cerberus update` does."
+msgstr ""
+"с HTTP Basic-авторизацией: ключ сервера как имя пользователя и его "
+"`api.token` как пароль. Это делает ровно то же, что `cerberus update`."
+
+#: src/operating/updates.md:29
+msgid "What gets installed"
+msgstr "Что устанавливается"
+
+#: src/operating/updates.md:31
+msgid ""
+"A build is downloaded, checked against the sha256 in the manifest, and "
+"unpacked next to the current one. Only then does it replace `bin/`, and the "
+"build it replaced is kept as `bin.prev/` so you can [roll back]"
+"(rollback.md). A failed download or a bad archive never touches the "
+"installed build."
+msgstr ""
+"Сборка скачивается, сверяется с sha256 из манифеста и распаковывается рядом "
+"с текущей. Только после этого она заменяет `bin/`, а заменённая сборка "
+"сохраняется как `bin.prev/`, чтобы можно было [откатиться](rollback.md). "
+"Неудачное скачивание или битый архив никогда не трогают установленную сборку."
+
+#: src/operating/updates.md:33
+msgid ""
+"Every instance keeps two builds on disk, the current and the previous one."
+msgstr "На диске у каждого сервера лежат две сборки: текущая и предыдущая."
+
+#: src/operating/updates.md:35
+msgid "Private CDNs"
+msgstr "Приватные CDN"
+
+#: src/operating/updates.md:37
+msgid ""
+"See [Servers](../configuration/servers.md#builds) for Basic auth on the "
+"manifest and where the credentials are sent."
+msgstr ""
+"Про Basic-авторизацию для манифеста и о том, куда уходят учётные данные, — в "
+"главе [Серверы](../configuration/servers.md#сборки)."
+
+#: src/operating/rollback.md:3
+msgid "Rolling back a bad build"
+msgstr "Откат неудачной сборки"
+
+#: src/operating/rollback.md:5
+msgid ""
+"Every update keeps the build it replaced in `instances/<key>/bin.prev`. When "
+"the new one misbehaves:"
+msgstr ""
+"Каждое обновление сохраняет заменённую сборку в `instances/<key>/bin.prev`. "
+"Если новая ведёт себя плохо:"
+
+#: src/operating/rollback.md:15
+msgid ""
+"A running server is stopped the normal way, switched to the previous build "
+"and started again; a stopped server stays stopped. The version you left is "
+"**skipped**: `cerberus update` and Robust.Cdn notifications won't install it "
+"again, but the next newer build installs as usual. Run `rollback` again to "
+"go back to the version you left."
+msgstr ""
+"Работающий сервер штатно останавливается, переключается на предыдущую сборку "
+"и запускается снова; остановленный остаётся остановленным. Версия, с которой "
+"вы ушли, **пропускается**: ни `cerberus update`, ни уведомления Robust.Cdn "
+"её больше не поставят, но следующая, более новая сборка установится как "
+"обычно. Чтобы вернуться к оставленной версии, выполните `rollback` ещё раз."
+
+#: src/operating/rollback.md:17
+msgid ""
+"`rollback` fails when there's no previous build, for example right after the "
+"first install, or when the server is pinned."
+msgstr ""
+"`rollback` не сработает, если предыдущей сборки нет, например сразу после "
+"первой установки, или если версия сервера зафиксирована."
+
+#: src/operating/rollback.md:19
+msgid "Rolling back automatically"
+msgstr "Автоматический откат"
+
+#: src/operating/rollback.md:26
+msgid ""
+"A freshly installed build that fails that many times in a row (crashes, "
+"loses its heartbeat or fails to start) without ever staying up for "
+"`healthy_after_secs` is rolled back and started again right away. It's off "
+"unless set."
+msgstr ""
+"Свежеустановленная сборка, которая столько раз подряд падает, теряет "
+"heartbeat или не запускается и ни разу не проработала `healthy_after_secs`, "
+"откатывается и сразу запускается снова. Пока ключ не задан, автооткат "
+"выключен."
+
+#: src/operating/rollback.md:28
+msgid ""
+"A build that has stayed up once is considered good and is never rolled back "
+"automatically. The count is kept in memory, so a daemon restart in the "
+"middle of it starts over."
+msgstr ""
+"Сборка, которая хоть раз продержалась, считается хорошей и автоматически не "
+"откатывается. Счётчик хранится в памяти, так что перезапуск демона "
+"посередине начинает отсчёт заново."
+
+#: src/operating/rollback.md:30
+msgid "Pinning a version"
+msgstr "Фиксация версии"
+
+#: src/operating/rollback.md:32
+msgid ""
+"```toml\n"
+"[servers.mymain]\n"
+"update.pin = \"3b07e15\"\n"
+"```"
+msgstr ""
+"```toml\n"
+"[servers.mymain]\n"
+"update.pin = \"3b07e15\"\n"
+"```"
+
+#: src/operating/rollback.md:37
+msgid ""
+"The pinned version must be in the manifest. On the next start, a server "
+"running another version installs the pinned one; updates never move away "
+"from it; `rollback` refuses until you remove the pin. If the pinned version "
+"can't be installed, the current build starts anyway and the error is logged."
+msgstr ""
+"Зафиксированная версия должна быть в манифесте. При следующем запуске сервер "
+"на другой версии поставит зафиксированную; обновления от неё не уходят; "
+"`rollback` отказывает, пока фиксацию не снимут. Если зафиксированную версию "
+"поставить не удалось, текущая сборка всё равно запускается, а ошибка пишется "
+"в лог."
+
+#: src/operating/rollback.md:39
+msgid "Remove the pin and `reload` to go back to following the newest build."
+msgstr ""
+"Чтобы снова следовать за свежими сборками, уберите фиксацию и выполните "
+"`reload`."
+
+#: src/operating/rollback.md:41
+msgid "Seeing where you are"
+msgstr "Как посмотреть, что установлено"
+
+#: src/operating/rollback.md:48 src/reference/http-api.md:49
+msgid "\"builds\""
+msgstr "\"builds\""
+
+#: src/operating/rollback.md:49 src/reference/http-api.md:49
+msgid "\"current\""
+msgstr "\"current\""
+
+#: src/operating/rollback.md:49 src/reference/http-api.md:49
+msgid "\"3b07e15\""
+msgstr "\"3b07e15\""
+
+#: src/operating/rollback.md:50 src/reference/http-api.md:49
+msgid "\"previous\""
+msgstr "\"previous\""
+
+#: src/operating/rollback.md:50 src/operating/rollback.md:51
+#: src/reference/http-api.md:45 src/reference/http-api.md:49
+msgid "\"4f2a91c\""
+msgstr "\"4f2a91c\""
+
+#: src/operating/rollback.md:51 src/reference/http-api.md:49
+msgid "\"skipped\""
+msgstr "\"skipped\""
+
+#: src/operating/rollback.md:52 src/reference/http-api.md:49
+msgid "\"pinned\""
+msgstr "\"pinned\""
+
+#: src/operating/rollback.md:56
+msgid ""
+"Rollbacks are recorded in history, sent as `rolled_back` [notifications](../"
+"monitoring/notifications.md) and counted in "
+"`cerberus_instance_rollbacks_total`."
+msgstr ""
+"Откаты записываются в историю, отправляются [уведомлениями](../monitoring/"
+"notifications.md) `rolled_back` и считаются в "
+"`cerberus_instance_rollbacks_total`."
+
+#: src/operating/reload.md:7
+msgid ""
+"Cerberus reads `cerberus.toml` again and applies what it can without "
+"disturbing anything that runs."
+msgstr ""
+"Cerberus заново читает `cerberus.toml` и применяет всё, что можно применить, "
+"не трогая работающее."
+
+#: src/operating/reload.md:11 src/reference/http-api.md:67
+msgid "\"applied\""
+msgstr "\"applied\""
+
+#: src/operating/reload.md:11 src/reference/http-api.md:41
+#: src/reference/http-api.md:76
+msgid "\"mymain\""
+msgstr "\"mymain\""
+
+#: src/operating/reload.md:11
+msgid "\"sandbox\""
+msgstr "\"sandbox\""
+
+#: src/operating/reload.md:12
+msgid "\"added_ignored\""
+msgstr "\"added_ignored\""
+
+#: src/operating/reload.md:12
+msgid "\"newserver\""
+msgstr "\"newserver\""
+
+#: src/operating/reload.md:13
+msgid "\"removed_ignored\""
+msgstr "\"removed_ignored\""
+
+#: src/operating/reload.md:14
+msgid "\"silenced\""
+msgstr "\"silenced\""
+
+#: src/operating/reload.md:18
+msgid "What changes"
+msgstr "Что меняется"
+
+#: src/operating/reload.md:20
+msgid ""
+"**Server settings** are swapped in at once, without touching a running "
+"server. What shapes the process itself (`run_command`, `arguments`, "
+"`environment`, `cpus`, `heartbeat_timeout`, `healthy_after_secs`, "
+"`update.pin`) takes effect at its next start. The rest applies right away: "
+"`name`, backoff limits, and the manifest URL and credentials."
+msgstr ""
+"**Настройки серверов** подменяются сразу, не трогая работающий сервер. То, "
+"что задаёт сам процесс (`run_command`, `arguments`, `environment`, `cpus`, "
+"`heartbeat_timeout`, `healthy_after_secs`, `update.pin`), вступает в силу "
+"при следующем запуске. Остальное применяется сразу: `name`, границы паузы "
+"между попытками, URL манифеста и учётные данные."
+
+#: src/operating/reload.md:21
+msgid ""
+"**A new `api.token`** is used from the server's next start. Until then the "
+"running server still sends the token it was started with, and cerberus "
+"accepts both, so rotating a token never gets a server killed for missing "
+"heartbeats."
+msgstr ""
+"**Новый `api.token`** используется со следующего запуска сервера. До тех пор "
+"работающий сервер шлёт токен, с которым был запущен, и cerberus принимает "
+"оба, так что смена токена никогда не приведёт к убийству сервера за "
+"пропавшие heartbeat."
+
+#: src/operating/reload.md:22
+msgid ""
+"**Silencing** is rebuilt from `silent` in the config, undoing `cerberus "
+"silence` and `unsilence`."
+msgstr ""
+"**Заглушение** пересобирается из `silent` в конфиге, отменяя `cerberus "
+"silence` и `unsilence`."
+
+#: src/operating/reload.md:23
+msgid "**Notifications** are replaced by the new `[notifications]`."
+msgstr "**Уведомления** заменяются новым `[notifications]`."
+
+#: src/operating/reload.md:24
+msgid "**Warnings** for risky server settings are logged again."
+msgstr "**Предупреждения** о рискованных настройках серверов пишутся заново."
+
+#: src/operating/reload.md:26
+msgid "What needs a daemon restart"
+msgstr "Что требует перезапуска демона"
+
+#: src/operating/reload.md:28
+msgid ""
+"**Adding or removing a server.** They're listed under `added_ignored` and "
+"`removed_ignored`; a removed server keeps running until the daemon restarts."
+msgstr ""
+"**Добавление или удаление сервера.** Такие серверы перечислены в "
+"`added_ignored` и `removed_ignored`; удалённый сервер продолжает работать до "
+"перезапуска демона."
+
+#: src/operating/reload.md:29
+msgid "**`[admin]`, `[logging]` and `[database]`.**"
+msgstr "**`[admin]`, `[logging]` и `[database]`.**"
+
+#: src/operating/reload.md:31
+msgid ""
+"A file that doesn't parse is rejected with the error, and the running config "
+"stays as it was."
+msgstr ""
+"Файл, который не разбирается, отклоняется с ошибкой, а текущий конфиг "
+"остаётся прежним."
+
+#: src/operating/shutdown.md:3
+msgid "SIGTERM or Ctrl-C stops cerberus gracefully:"
+msgstr "SIGTERM или Ctrl-C штатно останавливают cerberus:"
+
+#: src/operating/shutdown.md:5
+msgid ""
+"every server is stopped the way `cerberus stop` stops it: asked to shut down "
+"over its API with a 15 second grace, or sent SIGTERM with 30 seconds when "
+"that's not possible, and killed if it's still running after that;"
+msgstr ""
+"каждый сервер останавливается так же, как `cerberus stop`: его просят "
+"завершиться через API и ждут 15 секунд или, если так нельзя, отправляют "
+"SIGTERM и ждут 30 секунд, а если он и после этого работает, убивают;"
+
+#: src/operating/shutdown.md:6
+msgid "open `cerberus logs -f` streams are closed;"
+msgstr "открытые потоки `cerberus logs -f` закрываются;"
+
+#: src/operating/shutdown.md:7
+msgid "pending logs are sent to Loki, and cerberus exits."
+msgstr "оставшиеся логи отправляются в Loki, и cerberus завершается."
+
+#: src/operating/shutdown.md:9
+msgid ""
+"Servers stop in parallel, so the whole shutdown takes about as long as the "
+"slowest server. A server being installed has its download cancelled."
+msgstr ""
+"Серверы останавливаются параллельно, так что вся остановка длится примерно "
+"столько, сколько самый медленный сервер. У сервера, который сейчас "
+"устанавливается, скачивание отменяется."
+
+#: src/operating/shutdown.md:11
+msgid ""
+"**A second SIGTERM or Ctrl-C** kills every game server cerberus started and "
+"exits at once, for when a graceful shutdown takes too long."
+msgstr ""
+"**Второй SIGTERM или Ctrl-C** убивает все игровые серверы, запущенные "
+"cerberus, и сразу завершается — на случай, если штатная остановка затянулась."
+
+#: src/operating/shutdown.md:13
+msgid "Under Docker"
+msgstr "Под Docker"
+
+#: src/operating/shutdown.md:15
+msgid ""
+"`docker stop` sends SIGTERM, waits for the container's stop timeout and then "
+"kills it. Give cerberus enough time to stop your servers: the compose file "
+"sets `stop_grace_period: 45s`. Docker's default is 10 seconds."
+msgstr ""
+"`docker stop` отправляет SIGTERM, ждёт таймаут остановки контейнера и затем "
+"убивает его. Дайте cerberus достаточно времени, чтобы остановить серверы: в "
+"compose-файле стоит `stop_grace_period: 45s`. По умолчанию у Docker 10 "
+"секунд."
+
+#: src/operating/shutdown.md:17
+msgid "Under systemd"
+msgstr "Под systemd"
+
+#: src/operating/shutdown.md:19
+msgid ""
+"`systemctl stop` sends SIGTERM and waits `TimeoutStopSec`, 90 seconds by "
+"default, which is enough."
+msgstr ""
+"`systemctl stop` отправляет SIGTERM и ждёт `TimeoutStopSec`, по умолчанию 90 "
+"секунд, — этого хватает."
+
+#: src/monitoring/history.md:3
+msgid ""
+"Cerberus records everything that happens to a server in its database: every "
+"start, exit, crash, lost heartbeat, failed start, rollback and command."
+msgstr ""
+"Cerberus записывает в базу всё, что происходит с сервером: каждый запуск, "
+"выход, падение, потерю heartbeat, неудачный запуск, откат и команду."
+
+#: src/monitoring/history.md:17
+msgid "Newest first, 50 entries by default, at most 1000. Times are UTC."
+msgstr "Сначала новые, по умолчанию 50 записей, не больше 1000. Время в UTC."
+
+#: src/monitoring/history.md:19
+msgid "Kind"
+msgstr "Вид"
+
+#: src/monitoring/history.md:19 src/monitoring/notifications.md:22
+msgid "When"
+msgstr "Когда"
+
+#: src/monitoring/history.md:21
+msgid "`start`"
+msgstr "`start`"
+
+#: src/monitoring/history.md:21
+msgid "The server was started."
+msgstr "Сервер запущен."
+
+#: src/monitoring/history.md:22
+msgid "`clean_exit`"
+msgstr "`clean_exit`"
+
+#: src/monitoring/history.md:22
+msgid "It exited with status 0, for example after an in-game `shutdown`."
+msgstr "Завершился с кодом 0, например после внутриигрового `shutdown`."
+
+#: src/monitoring/history.md:23 src/monitoring/notifications.md:24
+msgid "`crashed`"
+msgstr "`crashed`"
+
+#: src/monitoring/history.md:23
+msgid "It exited with any other status or a signal."
+msgstr "Завершился с любым другим кодом или от сигнала."
+
+#: src/monitoring/history.md:24 src/monitoring/notifications.md:25
+msgid "`heartbeat_lost`"
+msgstr "`heartbeat_lost`"
+
+#: src/monitoring/history.md:24
+msgid "It stopped pinging and was killed."
+msgstr "Перестал пинговать и был убит."
+
+#: src/monitoring/history.md:25
+msgid "`spawn_failed`"
+msgstr "`spawn_failed`"
+
+#: src/monitoring/history.md:25
+msgid "It couldn't be started."
+msgstr "Не удалось запустить."
+
+#: src/monitoring/history.md:26
+msgid "`rollback`"
+msgstr "`rollback`"
+
+#: src/monitoring/history.md:26
+msgid "It was rolled back, `by=operator` or `by=auto`."
+msgstr "Откачен, `by=operator` или `by=auto`."
+
+#: src/monitoring/history.md:27
+msgid "`admin`"
+msgstr "`admin`"
+
+#: src/monitoring/history.md:27
+msgid "A command: `start`, `stop`, `restart`, `update` and so on."
+msgstr "Команда: `start`, `stop`, `restart`, `update` и так далее."
+
+#: src/monitoring/history.md:29
+msgid "What it printed before it died"
+msgstr "Что сервер напечатал перед смертью"
+
+#: src/monitoring/history.md:31
+msgid ""
+"A crash or a lost heartbeat is kept with the last lines the server printed, "
+"usually the exception that killed it:"
+msgstr ""
+"Вместе с падением или потерей heartbeat сохраняются последние строки, "
+"напечатанные сервером, обычно исключение, которое его и убило:"
+
+#: src/monitoring/history.md:43
+msgid ""
+"How many lines are kept is `crash_output_lines`, 50 by default; 0 turns it "
+"off. Output is kept even for silenced servers. Only the newest 20 crashes of "
+"each server keep their output, so a crash loop doesn't grow the database; "
+"the entries themselves stay."
+msgstr ""
+"Сколько строк хранить, задаёт `crash_output_lines`, по умолчанию 50; 0 "
+"отключает. Вывод сохраняется даже у заглушённых серверов. Вывод хранится "
+"только у 20 последних падений каждого сервера, чтобы череда падений не "
+"раздувала базу; сами записи остаются."
+
+#: src/monitoring/history.md:45
+msgid ""
+"The HTTP API returns the same as `output` on each entry: `GET /instances/"
+"{key}/history?limit=50`."
+msgstr ""
+"HTTP API отдаёт то же самое в поле `output` каждой записи: `GET /instances/"
+"{key}/history?limit=50`."
+
+#: src/monitoring/history.md:47
+msgid "Live output"
+msgstr "Живой вывод"
+
+#: src/monitoring/history.md:53
+msgid ""
+"Streams the server's output as it comes, silenced or not. A slow connection "
+"gets `[lagged N]` where it missed lines rather than holding the server up. "
+"Control characters in the output are shown escaped, so a server can't drive "
+"your terminal."
+msgstr ""
+"Показывает вывод сервера по мере поступления, заглушён он или нет. Медленное "
+"соединение получит `[lagged N]` на месте пропущенных строк, а не будет "
+"задерживать сервер. Управляющие символы в выводе показываются "
+"экранированными, так что сервер не может управлять вашим терминалом."
+
+#: src/monitoring/notifications.md:3
+msgid ""
+"Cerberus can post to Discord and Telegram when something happens to a server."
+msgstr ""
+"Cerberus может писать в Discord и Telegram, когда с сервером что-то "
+"происходит."
+
+#: src/monitoring/notifications.md:5
+msgid ""
+"```toml\n"
+"[notifications.discord]\n"
+"type = \"discord\"\n"
+"webhook = \"https://discord.com/api/webhooks/...\"\n"
+"\n"
+"[notifications.ops]\n"
+"type = \"telegram\"\n"
+"bot_token = \"123456:ABC...\"\n"
+"chat_id = -1001234567890\n"
+"events = [\"crashed\", \"heartbeat_lost\", \"start_failed\", "
+"\"rolled_back\"]\n"
+"servers = [\"mymain\"]\n"
+"```"
+msgstr ""
+"```toml\n"
+"[notifications.discord]\n"
+"type = \"discord\"\n"
+"webhook = \"https://discord.com/api/webhooks/...\"\n"
+"\n"
+"[notifications.ops]\n"
+"type = \"telegram\"\n"
+"bot_token = \"123456:ABC...\"\n"
+"chat_id = -1001234567890\n"
+"events = [\"crashed\", \"heartbeat_lost\", \"start_failed\", "
+"\"rolled_back\"]\n"
+"servers = [\"mymain\"]\n"
+"```"
+
+#: src/monitoring/notifications.md:18
+msgid ""
+"Each `[notifications.<name>]` is one notifier; the name only shows up in "
+"logs and `test-notify`."
+msgstr ""
+"Каждая таблица `[notifications.<name>]` — один получатель; имя видно только "
+"в логах и в `test-notify`."
+
+#: src/monitoring/notifications.md:20
+msgid "Events"
+msgstr "События"
+
+#: src/monitoring/notifications.md:22
+msgid "Event"
+msgstr "Событие"
+
+#: src/monitoring/notifications.md:22
+msgid "Includes"
+msgstr "Что содержит"
+
+#: src/monitoring/notifications.md:24
+msgid "A server exited with an error."
+msgstr "Сервер завершился с ошибкой."
+
+#: src/monitoring/notifications.md:24 src/monitoring/notifications.md:25
+msgid "the last lines it printed"
+msgstr "последние напечатанные строки"
+
+#: src/monitoring/notifications.md:25
+msgid "A server stopped pinging and was killed."
+msgstr "Сервер перестал пинговать и был убит."
+
+#: src/monitoring/notifications.md:26
+msgid "`start_failed`"
+msgstr "`start_failed`"
+
+#: src/monitoring/notifications.md:26
+msgid "A server couldn't be installed or started."
+msgstr "Сервер не удалось установить или запустить."
+
+#: src/monitoring/notifications.md:26 src/monitoring/notifications.md:30
+msgid "the reason"
+msgstr "причину"
+
+#: src/monitoring/notifications.md:27
+msgid "`recovered`"
+msgstr "`recovered`"
+
+#: src/monitoring/notifications.md:27
+msgid "A server that had been failing stayed up for `healthy_after_secs`."
+msgstr "Сервер, который сбоил, продержался `healthy_after_secs`."
+
+#: src/monitoring/notifications.md:28
+msgid "`rolled_back`"
+msgstr "`rolled_back`"
+
+#: src/monitoring/notifications.md:28
+msgid "A build was rolled back, by you or automatically."
+msgstr "Сборка откачена, вами или автоматически."
+
+#: src/monitoring/notifications.md:28 src/monitoring/notifications.md:29
+msgid "from and to"
+msgstr "с какой и на какую"
+
+#: src/monitoring/notifications.md:29
+msgid "`update_installed`"
+msgstr "`update_installed`"
+
+#: src/monitoring/notifications.md:29
+msgid "A new build was installed."
+msgstr "Установлена новая сборка."
+
+#: src/monitoring/notifications.md:30
+msgid "`update_failed`"
+msgstr "`update_failed`"
+
+#: src/monitoring/notifications.md:30
+msgid "An update couldn't be installed."
+msgstr "Обновление не удалось установить."
+
+#: src/monitoring/notifications.md:32
+msgid ""
+"`events` and `servers` narrow what a notifier gets; without them it gets "
+"every event for every server."
+msgstr ""
+"`events` и `servers` сужают то, что получает получатель; без них он получает "
+"все события по всем серверам."
+
+#: src/monitoring/notifications.md:34
+msgid ""
+"A server that keeps failing is reported for its first three failures in a "
+"row; the third says so, and the rest are muted until it recovers, which "
+"sends `recovered`. A crash loop doesn't post every minute."
+msgstr ""
+"О сервере, который сбоит раз за разом, сообщается о первых трёх сбоях "
+"подряд; в третьем сообщении это сказано, а остальные заглушаются, пока "
+"сервер не восстановится, — тогда приходит `recovered`. Череда падений не "
+"пишет в чат каждую минуту."
+
+#: src/monitoring/notifications.md:36
+msgid "Discord"
+msgstr "Discord"
+
+#: src/monitoring/notifications.md:38
+msgid ""
+"`webhook` is the URL from Server Settings → Integrations → Webhooks. "
+"Messages never ping anyone, even if a server's output contains `@everyone`."
+msgstr ""
+"`webhook` — URL из Настройки сервера → Интеграции → Вебхуки. Сообщения "
+"никого не пингуют, даже если в выводе сервера есть `@everyone`."
+
+#: src/monitoring/notifications.md:40
+msgid "Telegram"
+msgstr "Telegram"
+
+#: src/monitoring/notifications.md:42
+msgid "`bot_token` is from [@BotFather](https://t.me/BotFather)."
+msgstr "`bot_token` выдаёт [@BotFather](https://t.me/BotFather)."
+
+#: src/monitoring/notifications.md:43
+msgid ""
+"`chat_id` is the chat to post to: a number, `-100...` for groups and "
+"channels, or `\"@channelname\"`. Add the bot to the chat first."
+msgstr ""
+"`chat_id` — чат, куда писать: число, `-100...` для групп и каналов, или "
+"`\"@channelname\"`. Сначала добавьте бота в чат."
+
+#: src/monitoring/notifications.md:44
+msgid ""
+"`api_url` points at a Bot API mirror or [your own Bot API server](https://"
+"github.com/tdlib/telegram-bot-api) instead of `https://api.telegram.org`."
+msgstr ""
+"`api_url` указывает на зеркало Bot API или [собственный сервер Bot API]"
+"(https://github.com/tdlib/telegram-bot-api) вместо `https://"
+"api.telegram.org`."
+
+#: src/monitoring/notifications.md:46
+msgid "Through a proxy"
+msgstr "Через прокси"
+
+#: src/monitoring/notifications.md:48
+msgid "Where Discord or Telegram are blocked, send a notifier through a proxy:"
+msgstr ""
+"Там, где Discord или Telegram заблокированы, пустите получателя через прокси:"
+
+#: src/monitoring/notifications.md:50
+msgid ""
+"```toml\n"
+"proxy = \"socks5h://user:pass@127.0.0.1:1080\"\n"
+"```"
+msgstr ""
+"```toml\n"
+"proxy = \"socks5h://user:pass@127.0.0.1:1080\"\n"
+"```"
+
+#: src/monitoring/notifications.md:54
+msgid ""
+"`http://`, `https://`, `socks5://` and `socks5h://` are supported. With "
+"`socks5h`, the proxy resolves host names too, which is what you want when "
+"DNS is filtered as well. A proxy applies to its notifier only; downloads "
+"from your CDN don't use it."
+msgstr ""
+"Поддерживаются `http://`, `https://`, `socks5://` и `socks5h://`. С "
+"`socks5h` имена хостов тоже резолвит прокси — это то, что нужно, когда "
+"фильтруется и DNS. Прокси действует только на своего получателя, скачивание "
+"с вашего CDN через него не идёт."
+
+#: src/monitoring/notifications.md:56
+msgid "Delivery"
+msgstr "Доставка"
+
+#: src/monitoring/notifications.md:58
+msgid ""
+"Notifications are sent in the background. Each notifier has its own queue, "
+"so a slow or blocked one never delays a restart or another notifier. Network "
+"errors, rate limits and server errors are retried a few times, honouring "
+"`Retry-After`. Failures are logged without the webhook URL or bot token."
+msgstr ""
+"Уведомления отправляются в фоне. У каждого получателя своя очередь, так что "
+"медленный или заблокированный никогда не задержит перезапуск или другого "
+"получателя. Сетевые ошибки, ограничения частоты и ошибки сервера повторяются "
+"несколько раз с учётом `Retry-After`. Неудачи пишутся в лог без URL вебхука "
+"и токена бота."
+
+#: src/monitoring/notifications.md:60
+msgid "Checking the setup"
+msgstr "Проверка настройки"
+
+#: src/monitoring/notifications.md:71
+msgid ""
+"Sends a test message through every notifier, proxies included, and reports "
+"each one. It exits with an error if any failed. `reload` picks up changes to "
+"`[notifications]`."
+msgstr ""
+"Отправляет тестовое сообщение через каждого получателя, вместе с прокси, и "
+"сообщает результат по каждому. Если хоть одна отправка не удалась, "
+"завершается с ошибкой. `reload` подхватывает изменения в `[notifications]`."
+
+#: src/monitoring/metrics.md:3
+msgid ""
+"`GET /metrics` serves Prometheus metrics, without authentication. Every per-"
+"server metric has a `key` label with the server's key."
+msgstr ""
+"`GET /metrics` отдаёт метрики Prometheus без авторизации. У каждой метрики "
+"сервера есть метка `key` с ключом сервера."
+
+#: src/monitoring/metrics.md:5
+msgid "Metric"
+msgstr "Метрика"
+
+#: src/monitoring/metrics.md:5
+msgid "Type"
+msgstr "Тип"
+
+#: src/monitoring/metrics.md:7
+msgid "`cerberus_instance_up`"
+msgstr "`cerberus_instance_up`"
+
+#: src/monitoring/metrics.md:7 src/monitoring/metrics.md:8
+#: src/monitoring/metrics.md:9 src/monitoring/metrics.md:10
+#: src/monitoring/metrics.md:11 src/monitoring/metrics.md:12
+#: src/monitoring/metrics.md:13 src/monitoring/metrics.md:14
+#: src/monitoring/metrics.md:20
+msgid "gauge"
+msgstr "gauge"
+
+#: src/monitoring/metrics.md:7
+msgid "1 while running, 0 otherwise."
+msgstr "1, пока работает, иначе 0."
+
+#: src/monitoring/metrics.md:8
+msgid "`cerberus_instance_state`"
+msgstr "`cerberus_instance_state`"
+
+#: src/monitoring/metrics.md:8
+msgid ""
+"1 for the server's current state, 0 for the others, by `state`: `running`, "
+"`starting`, `updating`, `stopping`, `stopped`, `backoff`, `failed`."
+msgstr ""
+"1 для текущего состояния сервера и 0 для остальных, по метке `state`: "
+"`running`, `starting`, `updating`, `stopping`, `stopped`, `backoff`, "
+"`failed`."
+
+#: src/monitoring/metrics.md:9
+msgid "`cerberus_instance_info`"
+msgstr "`cerberus_instance_info`"
+
+#: src/monitoring/metrics.md:9
+msgid "Always 1, with `name` and `version` (the installed build) labels."
+msgstr "Всегда 1, с метками `name` и `version` (установленная сборка)."
+
+#: src/monitoring/metrics.md:10
+msgid "`cerberus_instance_uptime_seconds`"
+msgstr "`cerberus_instance_uptime_seconds`"
+
+#: src/monitoring/metrics.md:10
+msgid "Seconds since the current process started; 0 if not running."
+msgstr "Секунд с запуска текущего процесса; 0, если не работает."
+
+#: src/monitoring/metrics.md:11
+msgid "`cerberus_instance_last_ping_seconds`"
+msgstr "`cerberus_instance_last_ping_seconds`"
+
+#: src/monitoring/metrics.md:11
+msgid ""
+"Seconds since the last heartbeat; -1 if it isn't running or hasn't pinged "
+"since it started."
+msgstr ""
+"Секунд с последнего heartbeat; -1, если не работает или ещё не пинговал "
+"после запуска."
+
+#: src/monitoring/metrics.md:12
+msgid "`cerberus_instance_backoff_seconds`"
+msgstr "`cerberus_instance_backoff_seconds`"
+
+#: src/monitoring/metrics.md:12
+msgid "Seconds until the next start after a failure; 0 otherwise."
+msgstr "Секунд до следующего запуска после сбоя; иначе 0."
+
+#: src/monitoring/metrics.md:13
+msgid "`cerberus_instance_failures`"
+msgstr "`cerberus_instance_failures`"
+
+#: src/monitoring/metrics.md:13
+msgid "Failures in a row, while backing off or failed."
+msgstr "Сбоев подряд — пока выжидает паузу или в состоянии failed."
+
+#: src/monitoring/metrics.md:14
+msgid "`cerberus_instance_silenced`"
+msgstr "`cerberus_instance_silenced`"
+
+#: src/monitoring/metrics.md:14
+msgid "1 if the server's output is kept out of the logs."
+msgstr "1, если вывод сервера не попадает в логи."
+
+#: src/monitoring/metrics.md:15
+msgid "`cerberus_instance_starts_total`"
+msgstr "`cerberus_instance_starts_total`"
+
+#: src/monitoring/metrics.md:15 src/monitoring/metrics.md:16
+#: src/monitoring/metrics.md:17 src/monitoring/metrics.md:18
+#: src/monitoring/metrics.md:19
+msgid "counter"
+msgstr "counter"
+
+#: src/monitoring/metrics.md:15
+msgid "Process starts."
+msgstr "Запуски процесса."
+
+#: src/monitoring/metrics.md:16
+msgid "`cerberus_instance_crashes_total`"
+msgstr "`cerberus_instance_crashes_total`"
+
+#: src/monitoring/metrics.md:16
+msgid "Exits with an error or a signal."
+msgstr "Выходы с ошибкой или от сигнала."
+
+#: src/monitoring/metrics.md:17
+msgid "`cerberus_instance_clean_exits_total`"
+msgstr "`cerberus_instance_clean_exits_total`"
+
+#: src/monitoring/metrics.md:17
+msgid "Exits with status 0, such as an in-game `shutdown`."
+msgstr "Выходы с кодом 0, например внутриигровой `shutdown`."
+
+#: src/monitoring/metrics.md:18
+msgid "`cerberus_instance_heartbeat_lost_total`"
+msgstr "`cerberus_instance_heartbeat_lost_total`"
+
+#: src/monitoring/metrics.md:18
+msgid "Times a server was killed for missing heartbeats."
+msgstr "Сколько раз сервер убили за пропавшие heartbeat."
+
+#: src/monitoring/metrics.md:19
+msgid "`cerberus_instance_rollbacks_total`"
+msgstr "`cerberus_instance_rollbacks_total`"
+
+#: src/monitoring/metrics.md:19
+msgid "Rollbacks, by an operator or automatic."
+msgstr "Откаты, ручные или автоматические."
+
+#: src/monitoring/metrics.md:20
+msgid "`cerberus_build_info`"
+msgstr "`cerberus_build_info`"
+
+#: src/monitoring/metrics.md:20
+msgid "Always 1, with cerberus's own `version`."
+msgstr "Всегда 1, с версией самого cerberus в `version`."
+
+#: src/monitoring/metrics.md:22
+msgid ""
+"The counters come from the history in the database, so they keep counting "
+"across daemon restarts."
+msgstr ""
+"Счётчики берутся из истории в базе, поэтому переживают перезапуски демона."
+
+#: src/monitoring/metrics.md:24
+msgid ""
+"`cerberus_instance_up` can't tell a server you stopped from one that keeps "
+"crashing; `cerberus_instance_state` can. To count servers that should be "
+"running but aren't:"
+msgstr ""
+"`cerberus_instance_up` не отличит сервер, который вы остановили, от того, "
+"что падает раз за разом, а `cerberus_instance_state` отличит. Сколько "
+"серверов должны работать, но не работают:"
+
+#: src/monitoring/metrics.md:26
+msgid ""
+"```promql\n"
+"sum(cerberus_instance_state{state=~\"backoff|failed\"})\n"
+"```"
+msgstr ""
+"```promql\n"
+"sum(cerberus_instance_state{state=~\"backoff|failed\"})\n"
+"```"
+
+#: src/monitoring/metrics.md:30
+msgid "and the current version of each:"
+msgstr "и текущая версия каждого:"
+
+#: src/monitoring/grafana.md:3
+msgid "Dashboards"
+msgstr "Дашборды"
+
+#: src/monitoring/grafana.md:5
+msgid ""
+"The repository ships two dashboards in `grafana/dashboards/`. The compose "
+"stack loads them into a **Cerberus** folder at `http://localhost:3000`."
+msgstr ""
+"В репозитории два дашборда в `grafana/dashboards/`. Compose-стек загружает "
+"их в папку **Cerberus** на `http://localhost:3000`."
+
+#: src/monitoring/grafana.md:7
+msgid ""
+"**Cerberus overview** shows every server: how many run, are down or stopped; "
+"crashes, lost heartbeats and rollbacks over the last day; a table with each "
+"server's state, version, uptime and last heartbeat; a timeline of states; "
+"and failures and starts over time. Rollbacks appear as annotations. Click a "
+"server in the table to open it."
+msgstr ""
+"**Cerberus overview** показывает все серверы: сколько работает, лежит или "
+"остановлено; падения, потери heartbeat и откаты за сутки; таблицу с "
+"состоянием, версией, аптаймом и последним heartbeat каждого сервера; шкалу "
+"состояний; сбои и запуски во времени. Откаты отмечены аннотациями. Щёлкните "
+"по серверу в таблице, чтобы открыть его дашборд."
+
+#: src/monitoring/grafana.md:9
+msgid ""
+"**Cerberus instance** shows one server: its state, version and uptime, the "
+"same timeline and charts, and its logs from Loki. The logs need "
+"[`[logging.loki]`](../configuration/logging.md#loki) enabled."
+msgstr ""
+"**Cerberus instance** показывает один сервер: состояние, версию и аптайм, ту "
+"же шкалу и графики и его логи из Loki. Для логов нужен включённый "
+"[`[logging.loki]`](../configuration/logging.md#loki)."
+
+#: src/monitoring/grafana.md:11
+msgid ""
+"Both pick their datasources from variables at the top, so they also work in "
+"your own Grafana: Dashboards → New → Import, then choose the JSON file and "
+"your Prometheus and Loki datasources."
+msgstr ""
+"Оба берут источники данных из переменных вверху, поэтому работают и в вашей "
+"собственной Grafana: Dashboards → New → Import, затем выберите JSON-файл и "
+"свои источники Prometheus и Loki."
+
+#: src/monitoring/grafana.md:13
+msgid ""
+"The copies the compose stack loads are read-only and follow the files in the "
+"repository. To change one, save it as a copy."
+msgstr ""
+"Копии, которые загружает compose-стек, доступны только для чтения и "
+"повторяют файлы из репозитория. Чтобы изменить дашборд, сохраните его копию."
+
+#: src/monitoring/grafana.md:15
+msgid "Alerts"
+msgstr "Алерты"
+
+#: src/monitoring/grafana.md:17
+msgid ""
+"`prometheus/alerts.yml` has alert rules, loaded by the compose Prometheus:"
+msgstr ""
+"В `prometheus/alerts.yml` лежат правила алертов, их загружает Prometheus из "
+"compose:"
+
+#: src/monitoring/grafana.md:19
+msgid "Alert"
+msgstr "Алерт"
+
+#: src/monitoring/grafana.md:19
+msgid "Fires when"
+msgstr "Срабатывает, когда"
+
+#: src/monitoring/grafana.md:19
+msgid "Severity"
+msgstr "Важность"
+
+#: src/monitoring/grafana.md:21
+msgid "`CerberusDown`"
+msgstr "`CerberusDown`"
+
+#: src/monitoring/grafana.md:21
+msgid "Prometheus can't scrape cerberus for a minute."
+msgstr "Prometheus минуту не может опросить cerberus."
+
+#: src/monitoring/grafana.md:21 src/monitoring/grafana.md:22
+msgid "critical"
+msgstr "critical"
+
+#: src/monitoring/grafana.md:22
+msgid "`CerberusServerNotRunning`"
+msgstr "`CerberusServerNotRunning`"
+
+#: src/monitoring/grafana.md:22
+msgid "A server has been backing off or failing for 10 minutes."
+msgstr "Сервер 10 минут выжидает паузы после сбоев или не запускается."
+
+#: src/monitoring/grafana.md:23
+msgid "`CerberusServerCrashLooping`"
+msgstr "`CerberusServerCrashLooping`"
+
+#: src/monitoring/grafana.md:23
+msgid "A server crashed or lost its heartbeat 3 times in 15 minutes."
+msgstr "Сервер 3 раза за 15 минут упал или потерял heartbeat."
+
+#: src/monitoring/grafana.md:23 src/monitoring/grafana.md:24
+msgid "warning"
+msgstr "warning"
+
+#: src/monitoring/grafana.md:24
+msgid "`CerberusHeartbeatLost`"
+msgstr "`CerberusHeartbeatLost`"
+
+#: src/monitoring/grafana.md:24
+msgid "A server was killed for missing heartbeats."
+msgstr "Сервер убили за пропавшие heartbeat."
+
+#: src/monitoring/grafana.md:25
+msgid "`CerberusRolledBack`"
+msgstr "`CerberusRolledBack`"
+
+#: src/monitoring/grafana.md:25
+msgid "A server was rolled back."
+msgstr "Сервер откатили."
+
+#: src/monitoring/grafana.md:25
+msgid "info"
+msgstr "info"
+
+#: src/monitoring/grafana.md:27
+msgid ""
+"The compose stack has no Alertmanager. Firing alerts show up in Prometheus "
+"at `http://localhost:9090/alerts`; to get them somewhere, point an "
+"Alertmanager at Prometheus, or recreate them in Grafana alerting. For "
+"Discord or Telegram without either, cerberus's own [notifications]"
+"(notifications.md) cover the same events."
+msgstr ""
+"В compose-стеке нет Alertmanager. Сработавшие алерты видны в Prometheus на "
+"`http://localhost:9090/alerts`; чтобы куда-то их доставлять, подключите "
+"Alertmanager к Prometheus или повторите правила в алертинге Grafana. Для "
+"Discord или Telegram без них обоих те же события покрывают собственные "
+"[уведомления](notifications.md) cerberus."
+
+#: src/monitoring/grafana.md:29
+msgid "`prometheus/alerts_test.yml` tests the rules:"
+msgstr "`prometheus/alerts_test.yml` тестирует правила:"
+
+#: src/reference/cli.md:7
+msgid ""
+"A `<target>` is a server key, or `daemon/key` to name the daemon from your "
+"CLI config; see [The CLI on your own machine](../getting-started/remote-"
+"cli.md)."
+msgstr ""
+"`<target>` — ключ сервера или `daemon/key`, чтобы указать демон из конфига "
+"CLI; см. [CLI на своём компьютере](../getting-started/remote-cli.md)."
+
+#: src/reference/cli.md:9
+msgid "Global options"
+msgstr "Общие параметры"
+
+#: src/reference/cli.md:11
+msgid "Option"
+msgstr "Параметр"
+
+#: src/reference/cli.md:13
+msgid "`-c, --config <path>`"
+msgstr "`-c, --config <path>`"
+
+#: src/reference/cli.md:13
+msgid ""
+"The daemon's config file. Default `./cerberus.toml`. The CLI also reads it "
+"to find a local daemon when it has no CLI config."
+msgstr ""
+"Конфиг демона. По умолчанию `./cerberus.toml`. CLI тоже читает его, чтобы "
+"найти локальный демон, если своего конфига у CLI нет."
+
+#: src/reference/cli.md:14
+msgid "`--cli-config <path>`"
+msgstr "`--cli-config <path>`"
+
+#: src/reference/cli.md:14
+msgid ""
+"The CLI config. Default `$XDG_CONFIG_HOME/cerberus/cli.toml` or `~/.config/"
+"cerberus/cli.toml`."
+msgstr ""
+"Конфиг CLI. По умолчанию `$XDG_CONFIG_HOME/cerberus/cli.toml` или `~/.config/"
+"cerberus/cli.toml`."
+
+#: src/reference/cli.md:15
+msgid "`-d, --daemon <name>`"
+msgstr "`-d, --daemon <name>`"
+
+#: src/reference/cli.md:15
+msgid "Use this daemon from the CLI config."
+msgstr "Использовать этот демон из конфига CLI."
+
+#: src/reference/cli.md:16
+msgid "`--api <url>` and `--token <token>`"
+msgstr "`--api <url>` и `--token <token>`"
+
+#: src/reference/cli.md:16
+msgid "Talk to this daemon and ignore the CLI config. Only together."
+msgstr "Обращаться к этому демону, не глядя в конфиг CLI. Только вместе."
+
+#: src/reference/cli.md:18
+msgid "Commands"
+msgstr "Команды"
+
+#: src/reference/cli.md:20
+msgid "Command"
+msgstr "Команда"
+
+#: src/reference/cli.md:20 src/reference/http-api.md:13
+msgid "What it does"
+msgstr "Что делает"
+
+#: src/reference/cli.md:22
+msgid "`daemon`"
+msgstr "`daemon`"
+
+#: src/reference/cli.md:22
+msgid "Run the daemon. The default command of the full build."
+msgstr "Запускает демон. Команда по умолчанию в полной сборке."
+
+#: src/reference/cli.md:23
+msgid "`list`"
+msgstr "`list`"
+
+#: src/reference/cli.md:23
+msgid ""
+"Every server on every configured daemon, as JSON. The default of the CLI-"
+"only build."
+msgstr ""
+"Все серверы на всех настроенных демонах, в виде JSON. Команда по умолчанию в "
+"сборке только с CLI."
+
+#: src/reference/cli.md:24
+msgid "`status <target>`"
+msgstr "`status <target>`"
+
+#: src/reference/cli.md:24
+msgid "One server's state, version and builds, as JSON."
+msgstr "Состояние, версия и сборки одного сервера, в виде JSON."
+
+#: src/reference/cli.md:25
+msgid "`start <target>`"
+msgstr "`start <target>`"
+
+#: src/reference/cli.md:25
+msgid "Start a stopped or backing-off server. Leaves a running one alone."
+msgstr ""
+"Запускает остановленный сервер или выжидающий паузу. Работающий не трогает."
+
+#: src/reference/cli.md:26
+msgid "`stop <target>`"
+msgstr "`stop <target>`"
+
+#: src/reference/cli.md:26
+msgid "Stop gracefully and keep it stopped."
+msgstr "Штатно останавливает и держит остановленным."
+
+#: src/reference/cli.md:27
+msgid "`restart <target> [--reason <text>] [--at-round-end]`"
+msgstr "`restart <target> [--reason <text>] [--at-round-end]`"
+
+#: src/reference/cli.md:27
+msgid "Restart gracefully, now or at the end of the round."
+msgstr "Штатно перезапускает, сейчас или в конце раунда."
+
+#: src/reference/cli.md:28
+msgid "`cancel-restart <target>`"
+msgstr "`cancel-restart <target>`"
+
+#: src/reference/cli.md:28
+msgid "Drop a pending `--at-round-end` restart."
+msgstr "Отменяет ожидающий перезапуск `--at-round-end`."
+
+#: src/reference/cli.md:29
+msgid "`force-restart <target>`"
+msgstr "`force-restart <target>`"
+
+#: src/reference/cli.md:29
+msgid "Kill and start again."
+msgstr "Убивает и запускает снова."
+
+#: src/reference/cli.md:30
+msgid "`update <target>`"
+msgstr "`update <target>`"
+
+#: src/reference/cli.md:30
+msgid ""
+"Install the newest build, or queue it for the next exit if the server is "
+"running."
+msgstr ""
+"Ставит свежую сборку или, если сервер работает, откладывает её до его "
+"следующего выхода."
+
+#: src/reference/cli.md:31
+msgid "`rollback <target>`"
+msgstr "`rollback <target>`"
+
+#: src/reference/cli.md:31
+msgid "Switch to the previous build and skip the current one."
+msgstr "Переключает на предыдущую сборку и пропускает текущую."
+
+#: src/reference/cli.md:32
+msgid "`silence <target>` / `unsilence <target>`"
+msgstr "`silence <target>` / `unsilence <target>`"
+
+#: src/reference/cli.md:32
+msgid "Keep the server's output out of the logs, or stop doing so."
+msgstr "Убирают вывод сервера из логов или возвращают его."
+
+#: src/reference/cli.md:33
+msgid "`history <target> [-n <count>] [-o]`"
+msgstr "`history <target> [-n <count>] [-o]`"
+
+#: src/reference/cli.md:33
+msgid "Recent events, 50 by default; `-o` adds the output before each crash."
+msgstr ""
+"Последние события, по умолчанию 50; `-o` добавляет вывод перед каждым "
+"падением."
+
+#: src/reference/cli.md:34
+msgid "`logs <target>`"
+msgstr "`logs <target>`"
+
+#: src/reference/cli.md:34
+msgid "Stream the server's output. `-f` is accepted and is the default."
+msgstr ""
+"Показывает вывод сервера в реальном времени. `-f` принимается и включён по "
+"умолчанию."
+
+#: src/reference/cli.md:35
+msgid "`reload`"
+msgstr "`reload`"
+
+#: src/reference/cli.md:35
+msgid "Re-read the daemon's config file."
+msgstr "Перечитывает конфиг демона."
+
+#: src/reference/cli.md:36
+msgid "`test-notify`"
+msgstr "`test-notify`"
+
+#: src/reference/cli.md:36
+msgid "Send a test message through every notifier."
+msgstr "Отправляет тестовое сообщение через каждого получателя уведомлений."
+
+#: src/reference/cli.md:37
+msgid "`completions <shell>`"
+msgstr "`completions <shell>`"
+
+#: src/reference/cli.md:37
+msgid ""
+"Print a completion script for `bash`, `zsh`, `fish`, `elvish` or "
+"`powershell`."
+msgstr ""
+"Печатает скрипт автодополнения для `bash`, `zsh`, `fish`, `elvish` или "
+"`powershell`."
+
+#: src/reference/cli.md:39
+msgid ""
+"Commands that change something print `ok` when done; `update`, `rollback` "
+"and `test-notify` print what happened. A failed request exits with a non-"
+"zero status and the daemon's error."
+msgstr ""
+"Команды, которые что-то меняют, по завершении печатают `ok`; `update`, "
+"`rollback` и `test-notify` печатают, что произошло. Неудачный запрос "
+"завершается с ненулевым кодом и ошибкой от демона."
+
+#: src/reference/http-api.md:3
+msgid ""
+"Everything is served on `[admin] bind`. Responses are JSON unless noted."
+msgstr ""
+"Всё обслуживается на `[admin] bind`. Ответы в JSON, если не сказано иное."
+
+#: src/reference/http-api.md:5
+msgid "Authentication"
+msgstr "Авторизация"
+
+#: src/reference/http-api.md:7
+msgid ""
+"**Admin routes** take `Authorization: Bearer <admin token>`. Without a "
+"configured admin token, they refuse every request."
+msgstr ""
+"**Админские маршруты** принимают `Authorization: Bearer <admin token>`. Если "
+"админский токен не настроен, они отклоняют любой запрос."
+
+#: src/reference/http-api.md:8
+msgid ""
+"**Game server routes** take HTTP Basic auth with the server's key as the "
+"username and its `api.token` as the password, as SS14.Watchdog does."
+msgstr ""
+"**Маршруты для игрового сервера** принимают HTTP Basic-авторизацию: ключ "
+"сервера как имя пользователя и его `api.token` как пароль, как в "
+"SS14.Watchdog."
+
+#: src/reference/http-api.md:9
+msgid "`/health` and `/metrics` take none."
+msgstr "`/health` и `/metrics` авторизации не требуют."
+
+#: src/reference/http-api.md:11
+msgid "Routes"
+msgstr "Маршруты"
+
+#: src/reference/http-api.md:13
+msgid "Method and path"
+msgstr "Метод и путь"
+
+#: src/reference/http-api.md:13
+msgid "Auth"
+msgstr "Авторизация"
+
+#: src/reference/http-api.md:15
+msgid "`GET /health`"
+msgstr "`GET /health`"
+
+#: src/reference/http-api.md:15 src/reference/http-api.md:16
+#: src/reference/http-api.md:60 src/reference/config.md:16
+#: src/reference/config.md:37 src/reference/config.md:43
+#: src/reference/config.md:44 src/reference/config.md:66
+msgid "none"
+msgstr "нет"
+
+#: src/reference/http-api.md:15
+msgid "`ok`. For health checks."
+msgstr "`ok`. Для проверок здоровья."
+
+#: src/reference/http-api.md:16
+msgid "`GET /metrics`"
+msgstr "`GET /metrics`"
+
+#: src/reference/http-api.md:16
+msgid "[Prometheus metrics](../monitoring/metrics.md)."
+msgstr "[Метрики Prometheus](../monitoring/metrics.md)."
+
+#: src/reference/http-api.md:17
+msgid "`GET /instances`"
+msgstr "`GET /instances`"
+
+#: src/reference/http-api.md:17 src/reference/http-api.md:18
+#: src/reference/http-api.md:19 src/reference/http-api.md:20
+#: src/reference/http-api.md:21 src/reference/http-api.md:22
+#: src/reference/http-api.md:23 src/reference/http-api.md:24
+#: src/reference/http-api.md:26 src/reference/http-api.md:27
+#: src/reference/http-api.md:28 src/reference/http-api.md:29
+#: src/reference/http-api.md:30 src/reference/http-api.md:31
+#: src/reference/http-api.md:32
+msgid "admin"
+msgstr "админ"
+
+#: src/reference/http-api.md:17
+msgid "Every server: `key`, `name`, `state` and the state's fields, `builds`."
+msgstr "Все серверы: `key`, `name`, `state` и поля состояния, `builds`."
+
+#: src/reference/http-api.md:18
+msgid "`GET /instances/{key}/status`"
+msgstr "`GET /instances/{key}/status`"
+
+#: src/reference/http-api.md:18
+msgid "One server, the same shape."
+msgstr "Один сервер в том же виде."
+
+#: src/reference/http-api.md:19
+msgid "`POST /instances/{key}/start`"
+msgstr "`POST /instances/{key}/start`"
+
+#: src/reference/http-api.md:19
+msgid "Start it. 204."
+msgstr "Запустить. 204."
+
+#: src/reference/http-api.md:20
+msgid "`POST /instances/{key}/stop`"
+msgstr "`POST /instances/{key}/stop`"
+
+#: src/reference/http-api.md:20
+msgid "Stop it gracefully. 204."
+msgstr "Штатно остановить. 204."
+
+#: src/reference/http-api.md:21
+msgid "`POST /instances/{key}/restart`"
+msgstr "`POST /instances/{key}/restart`"
+
+#: src/reference/http-api.md:21
+msgid "Restart gracefully. Optional body `{\"reason\": \"...\"}`. 204."
+msgstr ""
+"Штатно перезапустить. Необязательное тело `{\"reason\": \"...\"}`. 204."
+
+#: src/reference/http-api.md:22
+msgid "`POST /instances/{key}/restart-at-round-end`"
+msgstr "`POST /instances/{key}/restart-at-round-end`"
+
+#: src/reference/http-api.md:22
+msgid ""
+"Restart once the round is over. Optional body `{\"reason\": \"...\"}`. 204, "
+"or 409 without `api.port`."
+msgstr ""
+"Перезапустить, когда закончится раунд. Необязательное тело `{\"reason\": "
+"\"...\"}`. 204 или 409 без `api.port`."
+
+#: src/reference/http-api.md:23
+msgid "`POST /instances/{key}/cancel-restart`"
+msgstr "`POST /instances/{key}/cancel-restart`"
+
+#: src/reference/http-api.md:23
+msgid "Drop a pending round-end restart. 204, or 409 if none is pending."
+msgstr ""
+"Отменить ожидающий перезапуск в конце раунда. 204 или 409, если ничего не "
+"ожидает."
+
+#: src/reference/http-api.md:24
+msgid "`POST /instances/{key}/force-restart`"
+msgstr "`POST /instances/{key}/force-restart`"
+
+#: src/reference/http-api.md:24
+msgid "Kill and start again. 204."
+msgstr "Убить и запустить снова. 204."
+
+#: src/reference/http-api.md:25
+msgid "`POST /instances/{key}/update`"
+msgstr "`POST /instances/{key}/update`"
+
+#: src/reference/http-api.md:25
+msgid "admin or game server"
+msgstr "админ или игровой сервер"
+
+#: src/reference/http-api.md:25
+msgid "Update; see below."
+msgstr "Обновление; см. ниже."
+
+#: src/reference/http-api.md:26
+msgid "`POST /instances/{key}/rollback`"
+msgstr "`POST /instances/{key}/rollback`"
+
+#: src/reference/http-api.md:26
+msgid ""
+"`{\"from\": \"...\", \"to\": \"...\"}`, or 409 with the reason it can't."
+msgstr ""
+"`{\"from\": \"...\", \"to\": \"...\"}` или 409 с причиной, почему нельзя."
+
+#: src/reference/http-api.md:27
+msgid "`POST /instances/{key}/silence`"
+msgstr "`POST /instances/{key}/silence`"
+
+#: src/reference/http-api.md:27 src/reference/http-api.md:28
+msgid "204."
+msgstr "204."
+
+#: src/reference/http-api.md:28
+msgid "`POST /instances/{key}/unsilence`"
+msgstr "`POST /instances/{key}/unsilence`"
+
+#: src/reference/http-api.md:29
+msgid "`GET /instances/{key}/history?limit=50`"
+msgstr "`GET /instances/{key}/history?limit=50`"
+
+#: src/reference/http-api.md:29
+msgid "Recent events, newest first. `limit` is 1 to 1000."
+msgstr "Последние события, сначала новые. `limit` от 1 до 1000."
+
+#: src/reference/http-api.md:30
+msgid "`GET /instances/{key}/logs`"
+msgstr "`GET /instances/{key}/logs`"
+
+#: src/reference/http-api.md:30
+msgid "The server's output as Server-Sent Events, one line per event."
+msgstr "Вывод сервера в виде Server-Sent Events, по строке на событие."
+
+#: src/reference/http-api.md:31
+msgid "`POST /reload`"
+msgstr "`POST /reload`"
+
+#: src/reference/http-api.md:31
+msgid "Re-read the config; see [Reloading the config](../operating/reload.md)."
+msgstr "Перечитать конфиг; см. [Перезагрузка конфига](../operating/reload.md)."
+
+#: src/reference/http-api.md:32
+msgid "`POST /notifications/test`"
+msgstr "`POST /notifications/test`"
+
+#: src/reference/http-api.md:32
+msgid ""
+"`{\"<notifier>\": {\"ok\": true}}` or `{\"ok\": false, \"error\": \"...\"}` "
+"for each notifier."
+msgstr ""
+"`{\"<notifier>\": {\"ok\": true}}` или `{\"ok\": false, \"error\": \"...\"}` "
+"по каждому получателю."
+
+#: src/reference/http-api.md:33
+msgid "`POST /server_api/{key}/ping`"
+msgstr "`POST /server_api/{key}/ping`"
+
+#: src/reference/http-api.md:33
+msgid "game server"
+msgstr "игровой сервер"
+
+#: src/reference/http-api.md:33
+msgid "A heartbeat."
+msgstr "Heartbeat."
+
+#: src/reference/http-api.md:35
+msgid "An unknown key is a 404."
+msgstr "Неизвестный ключ — 404."
+
+#: src/reference/http-api.md:37
+msgid "Status"
+msgstr "Статус"
+
+#: src/reference/http-api.md:41
+msgid "\"key\""
+msgstr "\"key\""
+
+#: src/reference/http-api.md:42
+msgid "\"name\""
+msgstr "\"name\""
+
+#: src/reference/http-api.md:42
+msgid "\"My Main Server\""
+msgstr "\"My Main Server\""
+
+#: src/reference/http-api.md:43
+msgid "\"state\""
+msgstr "\"state\""
+
+#: src/reference/http-api.md:43
+msgid "\"running\""
+msgstr "\"running\""
+
+#: src/reference/http-api.md:44
+msgid "\"pid\""
+msgstr "\"pid\""
+
+#: src/reference/http-api.md:45
+msgid "\"version\""
+msgstr "\"version\""
+
+#: src/reference/http-api.md:46
+msgid "\"uptime_secs\""
+msgstr "\"uptime_secs\""
+
+#: src/reference/http-api.md:47
+msgid "\"last_ping_secs_ago\""
+msgstr "\"last_ping_secs_ago\""
+
+#: src/reference/http-api.md:48
+msgid "\"restart_at_round_end\""
+msgstr "\"restart_at_round_end\""
+
+#: src/reference/http-api.md:53
+msgid "`state` decides the other fields:"
+msgstr "Остальные поля зависят от `state`:"
+
+#: src/reference/http-api.md:55
+msgid "`state`"
+msgstr "`state`"
+
+#: src/reference/http-api.md:55
+msgid "Fields"
+msgstr "Поля"
+
+#: src/reference/http-api.md:57
+msgid ""
+"`pid`, `version`, `uptime_secs`, `last_ping_secs_ago`, `restart_at_round_end`"
+msgstr ""
+"`pid`, `version`, `uptime_secs`, `last_ping_secs_ago`, `restart_at_round_end`"
+
+#: src/reference/http-api.md:58
+msgid "`wait_secs`, `failures`"
+msgstr "`wait_secs`, `failures`"
+
+#: src/reference/http-api.md:59
+msgid "`reason`, `retry_in_secs`, `failures`"
+msgstr "`reason`, `retry_in_secs`, `failures`"
+
+#: src/reference/http-api.md:60
+msgid "`stopped`, `starting`, `stopping`, `updating`"
+msgstr "`stopped`, `starting`, `stopping`, `updating`"
+
+#: src/reference/http-api.md:62
+msgid "Update"
+msgstr "Обновление"
+
+#: src/reference/http-api.md:65 src/reference/http-api.md:66
+#: src/reference/http-api.md:67 src/reference/http-api.md:68
+msgid "\"outcome\""
+msgstr "\"outcome\""
+
+#: src/reference/http-api.md:65
+msgid "\"no_update\""
+msgstr "\"no_update\""
+
+#: src/reference/http-api.md:66
+msgid "\"notified\""
+msgstr "\"notified\""
+
+#: src/reference/http-api.md:66
+msgid "\"notification_sent\""
+msgstr "\"notification_sent\""
+
+#: src/reference/http-api.md:68
+msgid "\"failed\""
+msgstr "\"failed\""
+
+#: src/reference/http-api.md:68
+msgid "\"reason\""
+msgstr "\"reason\""
+
+#: src/reference/http-api.md:68
+msgid "\"...\""
+msgstr "\"...\""
+
+#: src/reference/http-api.md:71
+msgid ""
+"`notified` means the server was running and the update is queued for its "
+"next exit; `notification_sent` says whether the server got the request to "
+"wind down. `applied` means it was installed right away."
+msgstr ""
+"`notified` значит, что сервер работал и обновление отложено до его "
+"следующего выхода; `notification_sent` говорит, получил ли сервер просьбу "
+"свернуться. `applied` значит, что сборка поставлена сразу."
+
+#: src/reference/http-api.md:73
+msgid "History entry"
+msgstr "Запись истории"
+
+#: src/reference/http-api.md:76
+msgid "\"id\""
+msgstr "\"id\""
+
+#: src/reference/http-api.md:76
+msgid "\"instance_key\""
+msgstr "\"instance_key\""
+
+#: src/reference/http-api.md:76
+msgid "\"ts\""
+msgstr "\"ts\""
+
+#: src/reference/http-api.md:76
+msgid "\"kind\""
+msgstr "\"kind\""
+
+#: src/reference/http-api.md:76
+msgid "\"crashed\""
+msgstr "\"crashed\""
+
+#: src/reference/http-api.md:77
+msgid "\"detail\""
+msgstr "\"detail\""
+
+#: src/reference/http-api.md:77
+msgid "\"status=exit status: 134 uptime_s=5402\""
+msgstr "\"status=exit status: 134 uptime_s=5402\""
+
+#: src/reference/http-api.md:77
+msgid "\"output\""
+msgstr "\"output\""
+
+#: src/reference/http-api.md:77
+msgid "\"Unhandled exception...\""
+msgstr "\"Unhandled exception...\""
+
+#: src/reference/http-api.md:80
+msgid ""
+"`ts` is Unix time. `output` is set for crashes and lost heartbeats that "
+"still keep their output, and `null` otherwise."
+msgstr ""
+"`ts` — время Unix. `output` заполнено у падений и потерь heartbeat, у "
+"которых вывод ещё хранится, иначе `null`."
+
+#: src/reference/config.md:3
+msgid "Keys without a default are required."
+msgstr "Ключи без значения по умолчанию обязательны."
+
+#: src/reference/config.md:5
+msgid "`[database]`"
+msgstr "`[database]`"
+
+#: src/reference/config.md:7 src/reference/config.md:13
+#: src/reference/config.md:20 src/reference/config.md:33
+#: src/reference/config.md:59 src/reference/config.md:74
+msgid "Key"
+msgstr "Ключ"
+
+#: src/reference/config.md:7 src/reference/config.md:13
+#: src/reference/config.md:20 src/reference/config.md:33
+#: src/reference/config.md:59
+msgid "Default"
+msgstr "По умолчанию"
+
+#: src/reference/config.md:9
+msgid "`file`"
+msgstr "`file`"
+
+#: src/reference/config.md:9
+msgid "Path of the SQLite database. Created with its directory if missing."
+msgstr "Путь к базе SQLite. Если её нет, она создаётся вместе с каталогом."
+
+#: src/reference/config.md:11
+msgid "`[admin]`"
+msgstr "`[admin]`"
+
+#: src/reference/config.md:15
+msgid "`bind`"
+msgstr "`bind`"
+
+#: src/reference/config.md:15
+msgid "`\"0.0.0.0:5000\"`"
+msgstr "`\"0.0.0.0:5000\"`"
+
+#: src/reference/config.md:15
+msgid "Address of the HTTP API."
+msgstr "Адрес HTTP API."
+
+#: src/reference/config.md:16
+msgid "`token`"
+msgstr "`token`"
+
+#: src/reference/config.md:16
+msgid "Admin token. Without one, admin routes refuse everything."
+msgstr "Админский токен. Без него админские маршруты отклоняют всё."
+
+#: src/reference/config.md:18
+msgid "`[logging]`"
+msgstr "`[logging]`"
+
+#: src/reference/config.md:22
+msgid "`level`"
+msgstr "`level`"
+
+#: src/reference/config.md:22
+msgid "Default level: `error`, `warn`, `info`, `debug`, `trace`."
+msgstr "Уровень по умолчанию: `error`, `warn`, `info`, `debug`, `trace`."
+
+#: src/reference/config.md:23
+msgid "`overrides`"
+msgstr "`overrides`"
+
+#: src/reference/config.md:23 src/reference/config.md:47
+msgid "`{}`"
+msgstr "`{}`"
+
+#: src/reference/config.md:23
+msgid "Table of target = level."
+msgstr "Таблица «цель = уровень»."
+
+#: src/reference/config.md:24
+msgid "`console.enabled`"
+msgstr "`console.enabled`"
+
+#: src/reference/config.md:24
+msgid ""
+"Log to stdout. The `[logging.console]` table is optional, its keys are not."
+msgstr ""
+"Писать лог в stdout. Сама таблица `[logging.console]` необязательна, её "
+"ключи обязательны."
+
+#: src/reference/config.md:25
+msgid "`console.ansi`"
+msgstr "`console.ansi`"
+
+#: src/reference/config.md:25
+msgid "Colours."
+msgstr "Цвета."
+
+#: src/reference/config.md:26
+msgid "`console.compact`"
+msgstr "`console.compact`"
+
+#: src/reference/config.md:26
+msgid "The shorter line format."
+msgstr "Более короткий формат строк."
+
+#: src/reference/config.md:27
+msgid "`loki.enabled`"
+msgstr "`loki.enabled`"
+
+#: src/reference/config.md:27
+msgid ""
+"Send logs to Loki. The `[logging.loki]` table is optional, its keys are not."
+msgstr ""
+"Отправлять логи в Loki. Сама таблица `[logging.loki]` необязательна, её "
+"ключи обязательны."
+
+#: src/reference/config.md:28
+msgid "`loki.endpoint`"
+msgstr "`loki.endpoint`"
+
+#: src/reference/config.md:28
+msgid "Loki's URL."
+msgstr "URL Loki."
+
+#: src/reference/config.md:29
+msgid "`loki.labels`"
+msgstr "`loki.labels`"
+
+#: src/reference/config.md:29
+msgid "Labels for every stream."
+msgstr "Метки для каждого потока."
+
+#: src/reference/config.md:31
+msgid "`[servers.<key>]`"
+msgstr "`[servers.<key>]`"
+
+#: src/reference/config.md:35
+msgid "`name`"
+msgstr "`name`"
+
+#: src/reference/config.md:35
+msgid "Display name."
+msgstr "Отображаемое имя."
+
+#: src/reference/config.md:36
+msgid "`api.token`"
+msgstr "`api.token`"
+
+#: src/reference/config.md:36
+msgid "Secret the game server and Robust.Cdn authenticate with."
+msgstr "Секрет, которым авторизуются игровой сервер и Robust.Cdn."
+
+#: src/reference/config.md:37
+msgid "`api.port`"
+msgstr "`api.port`"
+
+#: src/reference/config.md:37
+msgid ""
+"The game server's status port, for graceful shutdowns, updates and round-end "
+"restarts."
+msgstr ""
+"Status-порт игрового сервера — для штатных остановок, обновлений и "
+"перезапусков в конце раунда."
+
+#: src/reference/config.md:38
+msgid "`update.type`"
+msgstr "`update.type`"
+
+#: src/reference/config.md:38
+msgid "`\"manifest\"`."
+msgstr "`\"manifest\"`."
+
+#: src/reference/config.md:39
+msgid "`update.manifest_url`"
+msgstr "`update.manifest_url`"
+
+#: src/reference/config.md:39
+msgid "The build manifest."
+msgstr "Манифест сборок."
+
+#: src/reference/config.md:40
+msgid "`update.authentication.username`"
+msgstr "`update.authentication.username`"
+
+#: src/reference/config.md:40
+msgid "Basic auth for a private CDN."
+msgstr "Basic-авторизация для приватного CDN."
+
+#: src/reference/config.md:41
+msgid "`update.authentication.password`"
+msgstr "`update.authentication.password`"
+
+#: src/reference/config.md:42
+msgid "`update.authentication.hosts`"
+msgstr "`update.authentication.hosts`"
+
+#: src/reference/config.md:42 src/reference/config.md:46
+msgid "`[]`"
+msgstr "`[]`"
+
+#: src/reference/config.md:42
+msgid "Other hosts that get the credentials."
+msgstr "Другие хосты, которым передаются учётные данные."
+
+#: src/reference/config.md:43
+msgid "`update.pin`"
+msgstr "`update.pin`"
+
+#: src/reference/config.md:43
+msgid "Hold the server on this version."
+msgstr "Держать сервер на этой версии."
+
+#: src/reference/config.md:44
+msgid "`update.auto_rollback_after`"
+msgstr "`update.auto_rollback_after`"
+
+#: src/reference/config.md:44
+msgid "Roll a fresh build back after this many failures in a row."
+msgstr "Откатывать свежую сборку после стольких сбоев подряд."
+
+#: src/reference/config.md:45
+msgid "`run_command`"
+msgstr "`run_command`"
+
+#: src/reference/config.md:45
+msgid "`\"bin/Robust.Server\"`"
+msgstr "`\"bin/Robust.Server\"`"
+
+#: src/reference/config.md:45
+msgid "Program to run, relative to `instances/<key>/` or absolute."
+msgstr ""
+"Запускаемая программа, относительно `instances/<key>/` или абсолютным путём."
+
+#: src/reference/config.md:46
+msgid "`arguments`"
+msgstr "`arguments`"
+
+#: src/reference/config.md:46
+msgid "Extra arguments after cerberus's own."
+msgstr "Дополнительные аргументы после аргументов cerberus."
+
+#: src/reference/config.md:47
+msgid "`environment`"
+msgstr "`environment`"
+
+#: src/reference/config.md:47
+msgid "Extra environment variables."
+msgstr "Дополнительные переменные окружения."
+
+#: src/reference/config.md:48
+msgid "`cpus`"
+msgstr "`cpus`"
+
+#: src/reference/config.md:48 src/reference/config.md:67
+#: src/reference/config.md:68
+msgid "all"
+msgstr "все"
+
+#: src/reference/config.md:48
+msgid "CPU list such as `\"0-2,16-18\"`. Linux only."
+msgstr "Список CPU, например `\"0-2,16-18\"`. Только Linux."
+
+#: src/reference/config.md:49
+msgid "`heartbeat_timeout`"
+msgstr "`heartbeat_timeout`"
+
+#: src/reference/config.md:49 src/reference/config.md:51
+msgid "`60`"
+msgstr "`60`"
+
+#: src/reference/config.md:49
+msgid ""
+"Seconds without a heartbeat before the server is killed. 0 turns it off."
+msgstr "Секунд без heartbeat, после которых сервер убивают. 0 отключает."
+
+#: src/reference/config.md:50
+msgid "`restart_min_secs`"
+msgstr "`restart_min_secs`"
+
+#: src/reference/config.md:50
+msgid "`1`"
+msgstr "`1`"
+
+#: src/reference/config.md:50
+msgid "Backoff after the first failure."
+msgstr "Пауза после первого сбоя."
+
+#: src/reference/config.md:51
+msgid "`restart_max_secs`"
+msgstr "`restart_max_secs`"
+
+#: src/reference/config.md:51
+msgid "Longest backoff."
+msgstr "Самая длинная пауза."
+
+#: src/reference/config.md:52
+msgid "`healthy_after_secs`"
+msgstr "`healthy_after_secs`"
+
+#: src/reference/config.md:52
+msgid "`30`"
+msgstr "`30`"
+
+#: src/reference/config.md:52
+msgid "Uptime after which failures start counting from zero."
+msgstr "Аптайм, после которого сбои начинают считаться с нуля."
+
+#: src/reference/config.md:53
+msgid "`silent`"
+msgstr "`silent`"
+
+#: src/reference/config.md:53
+msgid "`false`"
+msgstr "`false`"
+
+#: src/reference/config.md:53
+msgid "Keep the server's output out of the logs."
+msgstr "Не пускать вывод сервера в логи."
+
+#: src/reference/config.md:54
+msgid "`autostart`"
+msgstr "`autostart`"
+
+#: src/reference/config.md:54
+msgid "`true`"
+msgstr "`true`"
+
+#: src/reference/config.md:54
+msgid "Start the server when cerberus starts."
+msgstr "Запускать сервер при старте cerberus."
+
+#: src/reference/config.md:55
+msgid "`crash_output_lines`"
+msgstr "`crash_output_lines`"
+
+#: src/reference/config.md:55
+msgid "`50`"
+msgstr "`50`"
+
+#: src/reference/config.md:55
+msgid "Output lines kept with each crash. 0 turns it off."
+msgstr "Строк вывода, сохраняемых с каждым падением. 0 отключает."
+
+#: src/reference/config.md:57
+msgid "`[notifications.<name>]`"
+msgstr "`[notifications.<name>]`"
+
+#: src/reference/config.md:61
+msgid "`type`"
+msgstr "`type`"
+
+#: src/reference/config.md:61
+msgid "`\"discord\"` or `\"telegram\"`."
+msgstr "`\"discord\"` or `\"telegram\"`."
+
+#: src/reference/config.md:62
+msgid "`webhook`"
+msgstr "`webhook`"
+
+#: src/reference/config.md:62
+msgid "Discord: the webhook URL."
+msgstr "Discord: URL вебхука."
+
+#: src/reference/config.md:63
+msgid "`bot_token`"
+msgstr "`bot_token`"
+
+#: src/reference/config.md:63
+msgid "Telegram: the bot token."
+msgstr "Telegram: токен бота."
+
+#: src/reference/config.md:64
+msgid "`chat_id`"
+msgstr "`chat_id`"
+
+#: src/reference/config.md:64
+msgid "Telegram: a chat id or `\"@channelname\"`."
+msgstr "Telegram: id чата или `\"@channelname\"`."
+
+#: src/reference/config.md:65
+msgid "`api_url`"
+msgstr "`api_url`"
+
+#: src/reference/config.md:65
+msgid "`\"https://api.telegram.org\"`"
+msgstr "`\"https://api.telegram.org\"`"
+
+#: src/reference/config.md:65
+msgid "Telegram: the Bot API to use."
+msgstr "Telegram: какой Bot API использовать."
+
+#: src/reference/config.md:66
+msgid "`proxy`"
+msgstr "`proxy`"
+
+#: src/reference/config.md:66
+msgid ""
+"`http://`, `https://`, `socks5://` or `socks5h://` proxy for this notifier."
+msgstr ""
+"Прокси `http://`, `https://`, `socks5://` или `socks5h://` для этого "
+"получателя."
+
+#: src/reference/config.md:67
+msgid "`events`"
+msgstr "`events`"
+
+#: src/reference/config.md:67
+msgid "Only these [events](../monitoring/notifications.md#events)."
+msgstr "Только эти [события](../monitoring/notifications.md#события)."
+
+#: src/reference/config.md:68
+msgid "`servers`"
+msgstr "`servers`"
+
+#: src/reference/config.md:68
+msgid "Only these servers."
+msgstr "Только эти серверы."
+
+#: src/reference/config.md:70
+msgid "The CLI config"
+msgstr "Конфиг CLI"
+
+#: src/reference/config.md:72
+msgid "`~/.config/cerberus/cli.toml`, or `$XDG_CONFIG_HOME/cerberus/cli.toml`:"
+msgstr ""
+"`~/.config/cerberus/cli.toml`, or `$XDG_CONFIG_HOME/cerberus/cli.toml`:"
+
+#: src/reference/config.md:76
+msgid "`default`"
+msgstr "`default`"
+
+#: src/reference/config.md:76
+msgid "The daemon a bare server key goes to."
+msgstr "Демон, на который уходит ключ сервера без указания демона."
+
+#: src/reference/config.md:77
+msgid "`daemons.<name>.api`"
+msgstr "`daemons.<name>.api`"
+
+#: src/reference/config.md:77
+msgid "That daemon's API URL."
+msgstr "URL API этого демона."
+
+#: src/reference/config.md:78
+msgid "`daemons.<name>.token`"
+msgstr "`daemons.<name>.token`"
+
+#: src/reference/config.md:78
+msgid "Its admin token."
+msgstr "Его админский токен."
+
+#: src/reference/protocol.md:3
+msgid ""
+"Cerberus talks to game servers the way SS14.Watchdog does, so a server built "
+"for SS14 needs no changes."
+msgstr ""
+"Cerberus общается с игровыми серверами так же, как SS14.Watchdog, поэтому "
+"серверу, собранному для SS14, ничего менять не нужно."
+
+#: src/reference/protocol.md:5
+msgid "Starting a server"
+msgstr "Запуск сервера"
+
+#: src/reference/protocol.md:7
+msgid "The server runs in `instances/<key>/` with:"
+msgstr "Сервер запускается в `instances/<key>/` с аргументами:"
+
+#: src/reference/protocol.md:9
+msgid ""
+"```text\n"
+"--cvar watchdog.key=<key>\n"
+"--cvar watchdog.baseUrl=<cerberus API, e.g. http://127.0.0.1:5000>\n"
+"--config-file config.toml\n"
+"--data-dir data\n"
+"```"
+msgstr ""
+"```text\n"
+"--cvar watchdog.key=<key>\n"
+"--cvar watchdog.baseUrl=<cerberus API, e.g. http://127.0.0.1:5000>\n"
+"--config-file config.toml\n"
+"--data-dir data\n"
+"```"
+
+#: src/reference/protocol.md:16
+msgid ""
+"and its token in the environment as `ROBUST_CVAR_watchdog__token`, which "
+"Robust reads as the `watchdog.token` cvar. With those, the server knows "
+"where cerberus is and how to authenticate to it."
+msgstr ""
+"и токеном в окружении в виде `ROBUST_CVAR_watchdog__token`, который Robust "
+"читает как cvar `watchdog.token`. Так сервер знает, где cerberus и как перед "
+"ним авторизоваться."
+
+#: src/reference/protocol.md:18
+msgid "From the server to cerberus"
+msgstr "От сервера к cerberus"
+
+#: src/reference/protocol.md:20
+msgid ""
+"`POST /server_api/<key>/ping`, with HTTP Basic auth `<key>:<token>`, is the "
+"heartbeat Robust sends every few seconds. A wrong token is a 401, a key that "
+"doesn't match the URL a 403."
+msgstr ""
+"`POST /server_api/<key>/ping` с HTTP Basic-авторизацией `<key>:<token>` — "
+"это heartbeat, который Robust шлёт раз в несколько секунд. Неверный токен — "
+"401, ключ, не совпадающий с URL, — 403."
+
+#: src/reference/protocol.md:22
+msgid "From cerberus to the server"
+msgstr "От cerberus к серверу"
+
+#: src/reference/protocol.md:24
+msgid ""
+"These go to `http://127.0.0.1:<api.port>`, the server's own status API, with "
+"the header `WatchdogToken: <api.token>`:"
+msgstr ""
+"Эти запросы идут на `http://127.0.0.1:<api.port>`, собственный status API "
+"сервера, с заголовком `WatchdogToken: <api.token>`:"
+
+#: src/reference/protocol.md:26
+msgid ""
+"`POST /shutdown` with `{\"Reason\": \"...\"}` asks the server to shut down, "
+"showing the reason to players. Used by `stop`, `restart` and daemon shutdown."
+msgstr ""
+"`POST /shutdown` с `{\"Reason\": \"...\"}` просит сервер завершиться и "
+"показывает причину игрокам. Используется `stop`, `restart` и остановкой "
+"демона."
+
+#: src/reference/protocol.md:27
+msgid ""
+"`POST /update` tells the server an update is waiting, so it can restart when "
+"the round ends. Used by `update`."
+msgstr ""
+"`POST /update` сообщает серверу, что его ждёт обновление, чтобы он "
+"перезапустился в конце раунда. Используется `update`."
+
+#: src/reference/protocol.md:28
+msgid ""
+"`GET /status` reads `players` and `run_level`, for `restart --at-round-end`."
+msgstr ""
+"`GET /status` читает `players` и `run_level` для `restart --at-round-end`."
+
+#: src/reference/protocol.md:30
+msgid ""
+"Without `api.port`, cerberus stops servers with signals instead, and round-"
+"end restarts aren't available."
+msgstr ""
+"Без `api.port` cerberus останавливает серверы сигналами, а перезапуск в "
+"конце раунда недоступен."
+
+#: src/reference/protocol.md:32
+msgid "Exit status"
+msgstr "Код выхода"
+
+#: src/reference/protocol.md:34
+msgid ""
+"Status 0 means a clean exit, the way an in-game `shutdown` ends, and the "
+"server is started again at once. Anything else is a crash."
+msgstr ""
+"Код 0 означает чистый выход — так заканчивается внутриигровой `shutdown`, — "
+"и сервер сразу запускается снова. Всё остальное — падение."
+
+#: src/reference/protocol.md:36
+msgid "Robust.Cdn"
+msgstr "Robust.Cdn"
+
+#: src/reference/protocol.md:38
+msgid ""
+"Robust.Cdn notifies a watchdog of new builds with `POST /instances/<key>/"
+"update` and Basic auth `<key>:<token>`. Cerberus accepts that as is."
+msgstr ""
+"Robust.Cdn сообщает watchdog о новых сборках запросом `POST /instances/<key>/"
+"update` с Basic-авторизацией `<key>:<token>`. Cerberus принимает его как "
+"есть."
+
+#: src/appendix/security.md:3
+msgid "The admin API"
+msgstr "Админский API"
+
+#: src/appendix/security.md:5
+msgid ""
+"The API is plain HTTP, and the admin token travels in every request. Anyone "
+"who can see that traffic can control every server."
+msgstr ""
+"API работает по обычному HTTP, и админский токен передаётся в каждом "
+"запросе. Любой, кто видит этот трафик, может управлять всеми серверами."
+
+#: src/appendix/security.md:7
+msgid ""
+"Bind it to `127.0.0.1` when only local game servers and a local CLI use it."
+msgstr ""
+"Привязывайте его к `127.0.0.1`, если им пользуются только локальные игровые "
+"серверы и локальный CLI."
+
+#: src/appendix/security.md:8
+msgid ""
+"Put it behind a TLS reverse proxy when a remote CLI or Robust.Cdn on another "
+"host needs it."
+msgstr ""
+"Ставьте его за обратный прокси с TLS, если он нужен удалённому CLI или "
+"Robust.Cdn на другом хосте."
+
+#: src/appendix/security.md:9
+msgid "Use a long random token: `openssl rand -hex 32`."
+msgstr "Берите длинный случайный токен: `openssl rand -hex 32`."
+
+#: src/appendix/security.md:11
+msgid ""
+"Cerberus warns at startup about a non-loopback bind and about weak or "
+"example tokens."
+msgstr ""
+"При запуске cerberus предупреждает о привязке не к loopback и о слабых или "
+"взятых из примеров токенах."
+
+#: src/appendix/security.md:13
+msgid ""
+"`/health` and `/metrics` need no token. Metrics reveal your server keys, "
+"names, versions and states; keep them off the public internet too."
+msgstr ""
+"`/health` и `/metrics` не требуют токена. Метрики раскрывают ключи, имена, "
+"версии и состояния серверов, так что их тоже не стоит выставлять в интернет."
+
+#: src/appendix/security.md:15
+msgid "Game server tokens"
+msgstr "Токены игровых серверов"
+
+#: src/appendix/security.md:17
+msgid ""
+"Each server's `api.token` lets whoever has it send heartbeats for that "
+"server and trigger its update. It reaches the server through its environment "
+"rather than its command line, so other users on the host can't read it from "
+"`ps`."
+msgstr ""
+"`api.token` сервера позволяет тому, у кого он есть, слать heartbeat за этот "
+"сервер и запускать его обновление. Сервер получает его через окружение, а не "
+"через командную строку, поэтому другие пользователи хоста не прочитают его в "
+"`ps`."
+
+#: src/appendix/security.md:21
+msgid "A build is code cerberus will run, so where it comes from matters:"
+msgstr ""
+"Сборка — это код, который cerberus будет запускать, поэтому важно, откуда "
+"она берётся:"
+
+#: src/appendix/security.md:23
+msgid ""
+"Use `https://` for `manifest_url`. The sha256 that verifies a build comes "
+"from the manifest, so over plain http someone on the network path could "
+"replace both. Cerberus warns about plain-http manifests that aren't on "
+"localhost."
+msgstr ""
+"Используйте `https://` в `manifest_url`. sha256, которым проверяется сборка, "
+"приходит из манифеста, и по обычному http кто-то на сетевом пути может "
+"подменить и то и другое. Cerberus предупреждает о манифестах по обычному "
+"http не на localhost."
+
+#: src/appendix/security.md:24
+msgid ""
+"CDN credentials are sent only to the manifest's own host, plus any you list "
+"in `hosts`, never to wherever a manifest points."
+msgstr ""
+"Учётные данные CDN отправляются только на хост самого манифеста и на хосты "
+"из `hosts`, но никогда туда, куда укажет манифест."
+
+#: src/appendix/security.md:25
+msgid ""
+"Archives are unpacked so that nothing ends up outside the build's directory."
+msgstr ""
+"Архивы распаковываются так, что ничего не оказывается за пределами каталога "
+"сборки."
+
+#: src/appendix/security.md:27
+msgid "Server output"
+msgstr "Вывод сервера"
+
+#: src/appendix/security.md:29
+msgid ""
+"A game server's output can contain anything, including text from players. "
+"Cerberus treats it as untrusted wherever it reaches a terminal: `cerberus "
+"logs`, `cerberus history -o` and the console log escape control characters "
+"instead of passing them on."
+msgstr ""
+"В выводе игрового сервера может оказаться что угодно, в том числе текст от "
+"игроков. Везде, где он попадает в терминал, cerberus считает его "
+"недоверенным: `cerberus logs`, `cerberus history -o` и консольный лог "
+"экранируют управляющие символы, а не передают их дальше."
+
+#: src/appendix/security.md:33
+msgid ""
+"Webhook URLs and bot tokens are secrets. Errors are logged without them, and "
+"Discord messages can't mention anyone."
+msgstr ""
+"URL вебхуков и токены ботов — секреты. Ошибки пишутся в лог без них, а "
+"сообщения в Discord не могут никого упомянуть."
+
+#: src/appendix/versions.md:3
+msgid ""
+"Cerberus follows [semantic versioning](https://semver.org). A breaking "
+"change, anything that could stop a working setup after an upgrade, only "
+"ships in a new major version: config keys and their meaning, the HTTP API "
+"and status JSON, CLI commands and output scripts read, metric names, the "
+"database, and the game server protocol."
+msgstr ""
+"Cerberus следует [семантическому версионированию](https://semver.org). "
+"Ломающее изменение — всё, что может остановить рабочую установку после "
+"обновления, — выходит только в новой мажорной версии: ключи конфига и их "
+"смысл, HTTP API и JSON статуса, команды CLI и вывод, который читают скрипты, "
+"имена метрик, база данных и протокол игрового сервера."
+
+#: src/appendix/versions.md:5
+msgid "Docker image tags"
+msgstr "Теги Docker-образов"
+
+#: src/appendix/versions.md:7
+msgid "Images are published to `ghcr.io/jerryimmouse/cerberus`:"
+msgstr "Образы публикуются в `ghcr.io/jerryimmouse/cerberus`:"
+
+#: src/appendix/versions.md:9
+msgid "Tag"
+msgstr "Тег"
+
+#: src/appendix/versions.md:9
+msgid "What you get"
+msgstr "Что внутри"
+
+#: src/appendix/versions.md:11
+msgid "`:1`"
+msgstr "`:1`"
+
+#: src/appendix/versions.md:11
+msgid ""
+"The latest 1.x: fixes and features, never a breaking change. **Use this "
+"one.**"
+msgstr ""
+"Последняя 1.x: исправления и фичи, никогда не ломающие изменения. "
+"**Используйте этот.**"
+
+#: src/appendix/versions.md:12
+msgid "`:1.2`"
+msgstr "`:1.2`"
+
+#: src/appendix/versions.md:12
+msgid "The latest 1.2.x: fixes only."
+msgstr "Последняя 1.2.x: только исправления."
+
+#: src/appendix/versions.md:13
+msgid "`:1.2.3`"
+msgstr "`:1.2.3`"
+
+#: src/appendix/versions.md:13
+msgid "Exactly that release."
+msgstr "Ровно этот релиз."
+
+#: src/appendix/versions.md:14
+msgid "`:latest`"
+msgstr "`:latest`"
+
+#: src/appendix/versions.md:14
+msgid "The latest release, a new major version included. Avoid in production."
+msgstr ""
+"Последний релиз, включая новую мажорную версию. В продакшене лучше не "
+"использовать."
+
+#: src/appendix/versions.md:15
+msgid "`:edge`"
+msgstr "`:edge`"
+
+#: src/appendix/versions.md:15
+msgid "The current `master`, unreleased. For testing."
+msgstr "Текущий `master`, ещё не выпущенный. Для тестирования."
+
+#: src/appendix/versions.md:17
+msgid ".NET runtime"
+msgstr "Рантайм .NET"
+
+#: src/appendix/versions.md:19
+msgid ""
+"Game servers run on the .NET runtime inside the image. The tags above "
+"have .NET 10. For .NET 11, add `-dotnet11` to any tag: `:1-dotnet11`, "
+"`:1.2.3-dotnet11`, `:edge-dotnet11`. Pick the runtime your server builds "
+"target."
+msgstr ""
+"Игровые серверы работают на рантайме .NET внутри образа. В тегах выше — .NET "
+"10. Для .NET 11 добавьте к любому тегу `-dotnet11`: `:1-dotnet11`, `:1.2.3-"
+"dotnet11`, `:edge-dotnet11`. Выбирайте рантайм, под который собраны ваши "
+"сборки."
+
+#: src/appendix/versions.md:21
+msgid ""
+"Building the image yourself, pass any tag of `mcr.microsoft.com/dotnet/"
+"runtime`:"
+msgstr ""
+"Собирая образ сами, передайте любой тег `mcr.microsoft.com/dotnet/runtime`:"
+
+#: src/appendix/versions.md:27
+msgid ""
+".NET 11 images are only built on Ubuntu 26.04 (`resolute`); there is no "
+"`11.0-noble`."
+msgstr ""
+"Образы .NET 11 собираются только на Ubuntu 26.04 (`resolute`); `11.0-noble` "
+"не существует."
+
+#: src/appendix/versions.md:29
+msgid "Upgrading"
+msgstr "Обновление"
+
+#: src/appendix/versions.md:31
+msgid ""
+"Within a major version, pull and restart. Database changes only ever add "
+"things, so you can also go back to an earlier release of the same major, as "
+"far back as 1.1."
+msgstr ""
+"В пределах мажорной версии достаточно скачать образ и перезапустить. "
+"Изменения базы внутри мажорной версии только добавляют новое, поэтому можно "
+"и вернуться к более раннему релизу той же мажорной версии, вплоть до 1.1."
+
+#: src/appendix/versions.md:33
+msgid ""
+"Before a new major version, read the \"Breaking changes\" in its [release "
+"notes](https://github.com/JerryImMouse/cerberus/releases), and keep a copy "
+"of the database file: once a newer major has migrated it, an older one can't "
+"use it."
+msgstr ""
+"Перед новой мажорной версией прочитайте раздел «Breaking changes» в её "
+"[заметках к релизу](https://github.com/JerryImMouse/cerberus/releases) и "
+"сохраните копию файла базы: после миграции новой мажорной версией старая "
+"работать с ней не сможет."

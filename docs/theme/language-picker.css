@@ -1,0 +1,17 @@
+#language-picker {
+    position: relative;
+    display: inline-block;
+}
+
+#language-toggle {
+    font-size: 1.3rem;
+    font-weight: 600;
+    width: auto;
+    padding: 0 6px;
+}
+
+#language-list {
+    left: 0;
+    top: calc(var(--menu-bar-height) - 12px);
+    min-width: 9em;
+}
