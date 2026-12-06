@@ -4,7 +4,9 @@ use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
 mod process;
-pub use process::{LogBus, ProcessInstanceProvider, SilenceRegistry, new_log_broadcaster};
+pub use process::{
+    LogBus, ProcessInstanceProvider, SilenceRegistry, kill_all, new_log_broadcaster,
+};
 
 mod error;
 pub use error::{IResult, InstanceError};

@@ -104,6 +104,11 @@ mod daemon_impl {
                 _ = sigint.recv() => tracing::info!("SIGINT received"),
             }
             token.cancel();
+            tokio::select! {
+                _ = sigterm.recv() => {}
+                _ = sigint.recv() => {}
+            }
+            force_exit();
         });
     }
 
@@ -116,7 +121,16 @@ mod daemon_impl {
             }
             tracing::info!("ctrl-c received");
             token.cancel();
+            if tokio::signal::ctrl_c().await.is_ok() {
+                force_exit();
+            }
         });
+    }
+
+    fn force_exit() -> ! {
+        tracing::warn!("second signal; killing game servers and exiting now");
+        crate::instances::kill_all();
+        std::process::exit(1);
     }
 } // mod daemon_impl
 
