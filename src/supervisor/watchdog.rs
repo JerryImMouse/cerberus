@@ -7,6 +7,7 @@ use std::{
 use serde::Serialize;
 use sqlx::SqlitePool;
 use tokio::task::JoinHandle;
+use tokio_util::sync::CancellationToken;
 
 use super::Supervisor;
 use crate::{
@@ -21,6 +22,7 @@ pub struct Watchdog {
     #[allow(dead_code)]
     log_bus: LogBus,
     config_path: PathBuf,
+    closing: CancellationToken,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -71,6 +73,7 @@ impl Watchdog {
             silenced,
             log_bus,
             config_path,
+            closing: CancellationToken::new(),
         }
     }
 
@@ -80,6 +83,12 @@ impl Watchdog {
 
     pub fn iter(&self) -> impl Iterator<Item = (&String, &Supervisor)> {
         self.supervisors.iter()
+    }
+
+    /// Cancelled once shutdown starts, so endless responses like the log
+    /// tail can end and let the API server stop.
+    pub fn closing(&self) -> CancellationToken {
+        self.closing.clone()
     }
 
     pub fn silenced_keys(&self) -> Vec<String> {
@@ -155,6 +164,7 @@ impl Watchdog {
     }
 
     pub async fn shutdown_all(&self) {
+        self.closing.cancel();
         let handles: Vec<JoinHandle<()>> = self
             .supervisors
             .values()

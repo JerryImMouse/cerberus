@@ -605,6 +605,7 @@ async fn instance_logs(
     Response,
 > {
     use axum::response::sse::{Event, KeepAlive, Sse};
+    use futures_util::StreamExt;
     use tokio::sync::broadcast::error::RecvError;
 
     let sup = state.watchdog.get(&key).ok_or_else(not_found)?;
@@ -617,7 +618,8 @@ async fn instance_logs(
             }
             Err(RecvError::Closed) => None,
         }
-    });
+    })
+    .take_until(state.watchdog.closing().cancelled_owned());
     Ok(Sse::new(stream).keep_alive(KeepAlive::default()))
 }
 
@@ -702,6 +704,64 @@ mod test {
             assert_eq!(w.len(), 1, "{token}: {w:?}");
             assert!(w[0].contains("openssl rand"), "{w:?}");
         }
+    }
+
+    #[tokio::test]
+    async fn shutdown_does_not_wait_for_log_tails() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = crate::db::setup(dir.path().join("db.sqlite"))
+            .await
+            .unwrap();
+        let cfg: crate::config::WatchdogConfig = toml::from_str(
+            r#"
+            database.file = "unused"
+            logging = { level = "info", overrides = {} }
+            [servers.a]
+            name = "a"
+            api.token = "t"
+            autostart = false
+            update.type = "manifest"
+            update.manifest_url = "https://example.com/manifest"
+            "#,
+        )
+        .unwrap();
+        let watchdog = Arc::new(Watchdog::new(
+            Arc::new(cfg),
+            db,
+            "http://127.0.0.1:5000".into(),
+            "unused".into(),
+        ));
+        let app = router(AppState {
+            watchdog: watchdog.clone(),
+            admin_token: Some(GOOD.into()),
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let shutdown = CancellationToken::new();
+        let stop = shutdown.clone();
+        let server = tokio::spawn(async move {
+            axum::serve(listener, app)
+                .with_graceful_shutdown(async move { stop.cancelled().await })
+                .await
+        });
+
+        let tail = reqwest::Client::new()
+            .get(format!("http://127.0.0.1:{port}/instances/a/logs"))
+            .bearer_auth(GOOD)
+            .send()
+            .await
+            .unwrap();
+        assert!(tail.status().is_success());
+
+        // the same order as daemon()
+        watchdog.shutdown_all().await;
+        shutdown.cancel();
+        tokio::time::timeout(std::time::Duration::from_secs(5), server)
+            .await
+            .expect("api server kept waiting for an open `logs -f`")
+            .unwrap()
+            .unwrap();
+        drop(tail);
     }
 
     #[test]
