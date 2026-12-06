@@ -438,7 +438,7 @@ async fn list_instances(State(state): State<AppState>) -> Json<Vec<InstanceEntry
     for (key, sup) in state.watchdog.iter() {
         out.push(InstanceEntry {
             key: key.clone(),
-            name: sup.display_name().to_string(),
+            name: sup.display_name(),
             status: sup.status().await,
         });
     }
@@ -452,7 +452,7 @@ async fn instance_status(
     let sup = state.watchdog.get(&key).ok_or_else(not_found)?;
     Ok(Json(InstanceEntry {
         key,
-        name: sup.display_name().to_string(),
+        name: sup.display_name(),
         status: sup.status().await,
     }))
 }

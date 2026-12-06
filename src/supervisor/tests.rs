@@ -235,6 +235,18 @@ async fn autostart_runs_and_stop_stops() {
 }
 
 #[tokio::test]
+async fn reload_applies_the_display_name() {
+    let h = harness::Harness::new("autostart = false", Some("v1")).await;
+    let renamed: crate::config::ServerConfig = toml::from_str(
+        "name = \"renamed\"\napi.token = \"t\"\nupdate.type = \"manifest\"\n\
+         update.manifest_url = \"https://example.com/manifest\"",
+    )
+    .unwrap();
+    h.sup.apply_config(renamed);
+    assert_eq!(h.sup.display_name(), "renamed");
+}
+
+#[tokio::test]
 async fn update_installs_on_demand_server_without_starting_it() {
     let h = harness::Harness::new("autostart = false", Some("v1")).await;
     h.updater.set_latest("v2");

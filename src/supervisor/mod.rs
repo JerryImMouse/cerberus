@@ -65,7 +65,6 @@ pub struct Supervisor {
 
 struct Inner {
     key: String,
-    display_name: String,
     // swappable so reload picks up new values on the next spawn without
     // disturbing the running process
     server: StdRwLock<Arc<ServerConfig>>,
@@ -152,7 +151,6 @@ impl Supervisor {
             .expect("build reqwest client");
         let inner = Arc::new(Inner {
             key,
-            display_name: server.name.clone(),
             server: StdRwLock::new(server),
             state: Mutex::new(InternalState::Stopped),
             last_ping: Mutex::new(None),
@@ -176,8 +174,8 @@ impl Supervisor {
     pub fn key(&self) -> &str {
         &self.inner.key
     }
-    pub fn display_name(&self) -> &str {
-        &self.inner.display_name
+    pub fn display_name(&self) -> String {
+        self.inner.server().name.clone()
     }
     pub fn api_token(&self) -> String {
         self.inner.server().api.token.clone()
