@@ -38,7 +38,6 @@
     list.id = "language-list";
     list.className = "theme-popup";
     list.setAttribute("role", "menu");
-    list.hidden = true;
 
     for (const language of languages) {
         const item = document.createElement("li");
@@ -63,14 +62,17 @@
     wrapper.appendChild(list);
     bar.appendChild(wrapper);
 
-    function show(open) {
-        list.hidden = !open;
-        toggle.setAttribute("aria-expanded", String(open));
+    // mdBook's .theme-popup is display: none, so `hidden` alone can't show it
+    let open = false;
+    function show(want) {
+        open = want;
+        list.style.display = want ? "block" : "none";
+        toggle.setAttribute("aria-expanded", String(want));
     }
 
     toggle.addEventListener("click", (event) => {
         event.stopPropagation();
-        show(list.hidden);
+        show(!open);
     });
     document.addEventListener("click", () => show(false));
     document.addEventListener("keydown", (event) => {

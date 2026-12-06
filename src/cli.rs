@@ -304,7 +304,7 @@ impl Cli {
         }
 
         // last-resort fallback: local daemon config on disk. only if we have
-        // nothing else — a bare `cerberus list` on a host running a daemon
+        // nothing else: a bare `cerberus list` on a host running a daemon
         // Just Works without any CLI config.
         if daemons.is_empty()
             && let Some(c) = &daemon_cfg
@@ -373,7 +373,7 @@ impl DaemonCtx {
         self.daemons.len() > 1
     }
 
-    // for reload etc. — needs exactly one daemon
+    // for reload etc., needs exactly one daemon
     fn pick_single(&self) -> Result<(&str, &HttpClient), Box<dyn std::error::Error>> {
         let name = self.selected.as_deref().ok_or_else(|| {
             format!(

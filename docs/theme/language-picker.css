@@ -4,14 +4,27 @@
 }
 
 #language-toggle {
-    font-size: 1.3rem;
-    font-weight: 600;
     width: auto;
     padding: 0 6px;
+    font-size: 1.4rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    color: var(--icons);
+}
+
+#language-toggle:hover {
+    color: var(--icons-hover);
 }
 
 #language-list {
     left: 0;
     top: calc(var(--menu-bar-height) - 12px);
     min-width: 9em;
+}
+
+/* mdBook styles its theme menu items as buttons; these are links */
+#language-list .theme {
+    display: block;
+    box-sizing: border-box;
+    text-decoration: none;
 }
