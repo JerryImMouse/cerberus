@@ -26,12 +26,39 @@ jobs:
       - uses: actions/checkout@v7
       - uses: taiki-e/install-action@v2
         with:
-          tool: mdbook@0.5.4
-      - run: mdbook build docs
+          tool: mdbook@0.5.4,mdbook-i18n-helpers@0.4.0
+      - name: Install gettext
+        run: sudo apt-get install -y --no-install-recommends gettext
+      - name: Build the English book
+        run: mdbook build docs
+      - name: Build the translations
+        working-directory: docs
+        run: |
+          for po in po/*.po; do
+            lang=$(basename "$po" .po)
+            msgfmt -c -o /dev/null "$po"
+            MDBOOK_BOOK__LANGUAGE=$lang MDBOOK_OUTPUT__HTML__SITE_URL=/cerberus/$lang/ \
+              mdbook build -d "book/$lang"
+          done
+      - name: Report translation coverage
+        working-directory: docs
+        run: |
+          MDBOOK_OUTPUT='{"xgettext": {}}' mdbook build -d po
+          echo "### Translations" >> "$GITHUB_STEP_SUMMARY"
+          for po in po/*.po; do
+            lang=$(basename "$po" .po)
+            # against the current English text, not the one it was last merged with
+            stats=$(msgmerge --quiet --output-file=- "$po" po/messages.pot \
+              | msgfmt --statistics -o /dev/null - 2>&1)
+            echo "- \`$lang\`: $stats" >> "$GITHUB_STEP_SUMMARY"
+            case "$stats" in
+              *fuzzy*|*untranslated*) echo "::warning file=docs/$po::$lang: $stats. Paragraphs without a current translation show in English; see docs/po/README.md" ;;
+            esac
+          done
       - name: Check links between pages
         uses: lycheeverse/lychee-action@v2
         with:
-          args: --offline --include-fragments --no-progress --exclude-path docs/book/404.html 'docs/book/**/*.html'
+          args: --offline --include-fragments --no-progress --exclude-path docs/book/404.html --exclude-path 'docs/book/[a-z][a-z]/404.html' 'docs/book/**/*.html'
           fail: true
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'

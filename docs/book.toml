@@ -11,9 +11,15 @@ default-theme = "light"
 preferred-dark-theme = "navy"
 git-repository-url = "https://github.com/JerryImMouse/cerberus"
 edit-url-template = "https://github.com/JerryImMouse/cerberus/edit/master/docs/{path}"
+additional-js = ["theme/language-picker.js"]
+additional-css = ["theme/language-picker.css"]
 
 [output.html.search]
 enable = true
 
 [output.html.print]
 enable = true
+
+# translations live in po/<language>.po; see po/README.md
+[preprocessor.gettext]
+after = ["links"]

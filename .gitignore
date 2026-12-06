@@ -4,3 +4,4 @@ db.sqlite*
 /data
 .env
 /docs/book
+/docs/po/messages.pot
