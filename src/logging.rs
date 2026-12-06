@@ -4,7 +4,8 @@ use tokio::task::JoinHandle;
 use tracing::level_filters::LevelFilter;
 use tracing_loki::BackgroundTaskController;
 use tracing_subscriber::{
-    Layer, filter::Targets, layer::SubscriberExt, registry::Registry, util::SubscriberInitExt,
+    Layer, filter::Targets, fmt::MakeWriter, layer::SubscriberExt, registry::Registry,
+    util::SubscriberInitExt,
 };
 
 use crate::config::{ConsoleLoggingConfig, LokiLoggingConfig, SharedWatchdogConfig};
@@ -40,7 +41,12 @@ pub fn setup(
     if let Some(console) = &c.logging.console
         && console.enabled
     {
-        layers.push(console_layer(console, level, &c.logging.overrides));
+        layers.push(console_layer(
+            console,
+            level,
+            &c.logging.overrides,
+            std::io::stdout,
+        ));
     }
 
     let loki_data = if let Some(loki) = &c.logging.loki
@@ -60,16 +66,22 @@ pub fn setup(
     Ok(loki_data)
 }
 
-fn console_layer(
+fn console_layer<W>(
     c: &ConsoleLoggingConfig,
     default: LevelFilter,
     overrides: &HashMap<String, String>,
-) -> BoxLayer {
+    writer: W,
+) -> BoxLayer
+where
+    W: for<'w> MakeWriter<'w> + Send + Sync + 'static,
+{
     tracing_subscriber::fmt::layer()
+        .with_writer(writer)
         .with_level(true)
         .with_file(true)
         .with_ansi(c.ansi)
-        .with_ansi_sanitization(c.ansi)
+        // `ansi` is about our colours; server output is never trusted
+        .with_ansi_sanitization(true)
         .with_filter(build_filter(default, overrides))
         .boxed()
 }
@@ -92,4 +104,53 @@ fn loki_layer(
         handle,
         controller,
     ))
+}
+
+#[cfg(test)]
+mod test {
+    use std::sync::{Arc, Mutex};
+
+    use super::*;
+
+    #[derive(Clone, Default)]
+    struct Captured(Arc<Mutex<Vec<u8>>>);
+
+    impl std::io::Write for Captured {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().unwrap().extend_from_slice(buf);
+            Ok(buf.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    impl<'w> MakeWriter<'w> for Captured {
+        type Writer = Captured;
+        fn make_writer(&'w self) -> Captured {
+            self.clone()
+        }
+    }
+
+    fn console(toml: &str, log: impl FnOnce()) -> String {
+        let cfg: ConsoleLoggingConfig = toml::from_str(toml).unwrap();
+        let out = Captured::default();
+        let layer = console_layer(&cfg, LevelFilter::INFO, &HashMap::new(), out.clone());
+        tracing::subscriber::with_default(Registry::default().with(layer), log);
+        String::from_utf8(out.0.lock().unwrap().clone()).unwrap()
+    }
+
+    #[test]
+    fn server_output_cannot_drive_a_terminal_without_colours_either() {
+        for ansi in [true, false] {
+            let out = console(
+                &format!("enabled = true\nansi = {ansi}\ncompact = false"),
+                || {
+                    let line = "player: \x1b]52;c;ZXZpbA==\x07";
+                    tracing::info!(target: "instance", instance = "main", "{line}");
+                },
+            );
+            assert!(!out.contains("\x1b]52"), "ansi = {ansi}: {out:?}");
+        }
+    }
 }
