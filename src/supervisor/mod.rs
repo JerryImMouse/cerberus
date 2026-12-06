@@ -44,6 +44,7 @@ use totals::Totals;
 const RESTART_REASON: &str = "Restart requested by operator";
 
 enum Command {
+    Start(oneshot::Sender<()>),
     Stop(oneshot::Sender<()>),
     Kill(oneshot::Sender<()>),
     Restart(String, oneshot::Sender<()>),
@@ -263,6 +264,10 @@ impl Supervisor {
         state.snapshot(last_ping)
     }
 
+    /// Starts a server that isn't running; a running one is left alone.
+    pub async fn start(&self) -> Result<(), SupervisorError> {
+        self.request(Command::Start).await
+    }
     pub async fn stop(&self) -> Result<(), SupervisorError> {
         self.request(Command::Stop).await
     }

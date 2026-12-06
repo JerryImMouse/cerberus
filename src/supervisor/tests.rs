@@ -782,3 +782,24 @@ async fn failed_start_is_reported() {
     assert_eq!(kinds(&events), [EventKind::StartFailed]);
     assert!(events[0].1.contains("binary is broken"), "{}", events[0].1);
 }
+
+#[tokio::test]
+async fn start_runs_a_stopped_or_backing_off_server_and_leaves_a_running_one() {
+    let h = harness::Harness::new(
+        "autostart = false\nrestart_min_secs = 30\nrestart_max_secs = 30",
+        Some("v1"),
+    )
+    .await;
+    h.sup.start().await.unwrap();
+    h.wait_for("running", harness::running).await;
+    h.sup.start().await.unwrap();
+    sleep(Duration::from_millis(100)).await;
+    assert_eq!(h.spawns(), 1);
+    assert!(h.ended_by().is_empty());
+
+    h.instances.crash();
+    h.wait_for("backoff", harness::backing_off).await;
+    h.sup.start().await.unwrap();
+    h.wait_for("running again", harness::running).await;
+    assert_eq!(h.spawns(), 2);
+}

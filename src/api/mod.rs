@@ -480,7 +480,7 @@ async fn start_instance(
         .watchdog
         .get(&key)
         .ok_or_else(not_found)?
-        .restart(None)
+        .start()
         .await
         .map_err(sup_err)?;
     Ok(StatusCode::NO_CONTENT)

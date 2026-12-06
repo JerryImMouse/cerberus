@@ -147,6 +147,10 @@ impl Inner {
     // None keeps the server running
     async fn handle_running_command(&self, cmd: Command, proc: &mut Process) -> Option<RunOutcome> {
         match cmd {
+            Command::Start(rtx) => {
+                let _ = rtx.send(());
+                None
+            }
             Command::Stop(rtx) => {
                 self.record_admin("stop").await;
                 self.set_state(InternalState::Stopping).await;
