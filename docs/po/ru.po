@@ -1,8 +1,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Cerberus\n"
-"POT-Creation-Date: 2026-12-06T23:28:59+05:00\n"
-"PO-Revision-Date: 2026-12-06T23:28:59+05:00\n"
+"POT-Creation-Date: 2026-12-06T23:34:46+05:00\n"
+"PO-Revision-Date: 2026-12-06T23:34:46+05:00\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
 "MIME-Version: 1.0\n"
@@ -139,7 +139,7 @@ msgid ""
 "servers. It starts your game servers, keeps them running, updates them from "
 "a build manifest, and gives you a CLI and an HTTP API to control them."
 msgstr ""
-"Cerberus — это watchdog для серверов [Space Station 14](https://"
+"Cerberus - это watchdog для серверов [Space Station 14](https://"
 "spacestation14.com). Он запускает ваши игровые серверы, следит, чтобы они "
 "работали, обновляет их из манифеста сборок и даёт CLI и HTTP API для "
 "управления."
@@ -180,7 +180,7 @@ msgid ""
 "CLI. A CLI-only build on your laptop can talk to several cerberus hosts at "
 "once."
 msgstr ""
-"**CLI, который достаёт до каждого хоста.** Один и тот же бинарь — и демон, и "
+"**CLI, который достаёт до каждого хоста.** Один и тот же бинарь - и демон, и "
 "CLI. Сборка только с CLI на вашем ноутбуке умеет работать сразу с "
 "несколькими хостами cerberus."
 
@@ -234,7 +234,7 @@ msgid ""
 "[Keeping an eye on it](monitoring/history.md) is about knowing what your "
 "servers are doing: history, notifications, metrics and dashboards."
 msgstr ""
-"[Наблюдение](monitoring/history.md) — о том, как знать, что происходит с "
+"[Наблюдение](monitoring/history.md) - о том, как знать, что происходит с "
 "серверами: история, уведомления, метрики и дашборды."
 
 #: src/introduction.md:21
@@ -346,7 +346,7 @@ msgstr "ghcr.io/jerryimmouse/cerberus:1"
 #: src/getting-started/docker.md:41
 msgid "[Versions and upgrading](../appendix/versions.md) explains the tags."
 msgstr ""
-"Про теги образов — в главе [Версии и обновление cerberus](../appendix/"
+"Про теги образов - в главе [Версии и обновление cerberus](../appendix/"
 "versions.md)."
 
 #: src/getting-started/docker.md:43
@@ -435,7 +435,7 @@ msgid ""
 "are published on the `cerberus` service. Add a port mapping there for every "
 "server you configure."
 msgstr ""
-"Игровые серверы — это процессы внутри контейнера cerberus, поэтому их порты "
+"Игровые серверы - это процессы внутри контейнера cerberus, поэтому их порты "
 "публикуются у сервиса `cerberus`. Добавляйте туда проброс порта для каждого "
 "настроенного сервера."
 
@@ -495,7 +495,7 @@ msgstr ""
 
 #: src/getting-started/binary.md:3
 msgid "Cerberus is a single binary. Build it with Rust 1.94 or newer:"
-msgstr "Cerberus — это один бинарь. Соберите его Rust 1.94 или новее:"
+msgstr "Cerberus - это один бинарь. Соберите его Rust 1.94 или новее:"
 
 #: src/getting-started/binary.md:9
 msgid "and start the daemon:"
@@ -506,7 +506,7 @@ msgid ""
 "`daemon` is also what a plain `cerberus` does, and `--config` defaults to `./"
 "cerberus.toml`."
 msgstr ""
-"Просто `cerberus` тоже запускает `daemon`, а `--config` по умолчанию — `./"
+"Просто `cerberus` тоже запускает `daemon`, а `--config` по умолчанию - `./"
 "cerberus.toml`."
 
 #: src/getting-started/binary.md:17
@@ -515,7 +515,7 @@ msgid ""
 "current SS14 builds), installed on the host."
 msgstr ""
 "Игровым серверам нужен установленный на хосте рантайм .NET той версии, под "
-"которую собраны их сборки (для текущих сборок SS14 — .NET 10)."
+"которую собраны их сборки (для текущих сборок SS14 - .NET 10)."
 
 #: src/getting-started/binary.md:19
 msgid "The working directory matters"
@@ -557,7 +557,7 @@ msgid ""
 msgstr ""
 "Ctrl-C или SIGTERM штатно останавливает все серверы, прежде чем демон "
 "завершится. Второй Ctrl-C или SIGTERM убивает серверы и сразу выходит. "
-"Подробности — в главе [Остановка](../operating/shutdown.md)."
+"Подробности - в главе [Остановка](../operating/shutdown.md)."
 
 #: src/getting-started/remote-cli.md:3
 msgid ""
@@ -565,7 +565,7 @@ msgid ""
 "the daemon, `cerberus list` works without any setup: it reads "
 "`cerberus.toml` for the API address and admin token."
 msgstr ""
-"Бинарь cerberus — это и демон, и CLI. На хосте, где работает демон, "
+"Бинарь cerberus - это и демон, и CLI. На хосте, где работает демон, "
 "`cerberus list` работает без настройки: адрес API и админский токен он берёт "
 "из `cerberus.toml`."
 
@@ -654,7 +654,7 @@ msgid ""
 "A target is `key` or `daemon/key`. A bare key goes to `default`; if there's "
 "no `default` and more than one daemon, you have to name one."
 msgstr ""
-"Цель — это `key` или `daemon/key`. Ключ без демона уходит на `default`; если "
+"Цель - это `key` или `daemon/key`. Ключ без демона уходит на `default`; если "
 "`default` нет, а демонов больше одного, демон придётся указать."
 
 #: src/getting-started/remote-cli.md:42
@@ -678,7 +678,7 @@ msgid ""
 "They only work as a pair. Giving just one is an error, so a half-typed "
 "override never goes to your default daemon instead."
 msgstr ""
-"Работают они только парой. Указать один из них — ошибка, поэтому "
+"Работают они только парой. Указать один из них - ошибка, поэтому "
 "недописанное переопределение никогда не уйдёт вместо этого на демон по "
 "умолчанию."
 
@@ -697,7 +697,7 @@ msgid ""
 "example to start from."
 msgstr ""
 "Cerberus читает один TOML-файл: `cerberus.toml` в рабочем каталоге, если не "
-"передан `--config`. `cerberus.toml` из репозитория — пример с комментариями, "
+"передан `--config`. `cerberus.toml` из репозитория - пример с комментариями, "
 "с которого удобно начать."
 
 #: src/configuration/overview.md:5
@@ -787,7 +787,7 @@ msgid ""
 "everywhere: in the CLI, the API, metrics and on disk. See [Servers]"
 "(servers.md)."
 msgstr ""
-"`[servers.<key>]`: по таблице на игровой сервер. Ключ — имя сервера везде: в "
+"`[servers.<key>]`: по таблице на игровой сервер. Ключ - имя сервера везде: в "
 "CLI, API, метриках и на диске. См. [Серверы](servers.md)."
 
 #: src/configuration/overview.md:37
@@ -826,7 +826,7 @@ msgid ""
 "startup, and for server settings also on `reload`:"
 msgstr ""
 "Некоторые настройки работают, но рискованны. Cerberus пишет предупреждение о "
-"каждой при запуске, а о настройках серверов — ещё и при `reload`:"
+"каждой при запуске, а о настройках серверов - ещё и при `reload`:"
 
 #: src/configuration/overview.md:47
 msgid ""
@@ -844,7 +844,7 @@ msgstr "админский токен взят из примеров докум�
 
 #: src/configuration/overview.md:49
 msgid "a server's `manifest_url` is plain `http://` on anything but localhost."
-msgstr "`manifest_url` сервера — обычный `http://` не на localhost."
+msgstr "`manifest_url` сервера - обычный `http://` не на localhost."
 
 #: src/configuration/overview.md:51
 msgid "[Security](../appendix/security.md) explains why each matters."
@@ -858,7 +858,7 @@ msgid ""
 "`key=\"mymain\"` in metrics, and `instances/mymain/` on disk. Keep it short "
 "and use letters, digits, `-` and `_`."
 msgstr ""
-"Каждая таблица `[servers.<key>]` описывает один игровой сервер. Ключ — его "
+"Каждая таблица `[servers.<key>]` описывает один игровой сервер. Ключ - его "
 "имя везде: `cerberus restart mymain`, `/instances/mymain/status`, "
 "`key=\"mymain\"` в метриках и `instances/mymain/` на диске. Делайте его "
 "коротким, из латинских букв, цифр, `-` и `_`."
@@ -894,7 +894,7 @@ msgid ""
 "`name` is a display name shown by `list`, `status`, the dashboards and "
 "notifications."
 msgstr ""
-"`name` — отображаемое имя, его показывают `list`, `status`, дашборды и "
+"`name` - отображаемое имя, его показывают `list`, `status`, дашборды и "
 "уведомления."
 
 #: src/configuration/servers.md:18
@@ -904,7 +904,7 @@ msgid ""
 "heartbeat. Robust.Cdn uses it too, to tell cerberus a new build is out. Make "
 "it long and random."
 msgstr ""
-"`api.token` — секрет, которым игровой сервер подтверждает, что он это он. "
+"`api.token` - секрет, которым игровой сервер подтверждает, что он это он. "
 "Cerberus передаёт его серверу при запуске, а сервер присылает его обратно с "
 "каждым heartbeat. Им же пользуется Robust.Cdn, чтобы сообщить cerberus о "
 "новой сборке. Делайте его длинным и случайным."
@@ -917,11 +917,11 @@ msgid ""
 "server but has to stop it with signals, and `restart --at-round-end` isn't "
 "available. [Game server protocol](../reference/protocol.md) has the details."
 msgstr ""
-"`api.port` — собственный status-порт игрового сервера, тот, что в его "
+"`api.port` - собственный status-порт игрового сервера, тот, что в его "
 "`config.toml`. Через него cerberus просит сервер завершиться или обновиться "
 "и следит за концом раунда. Без него cerberus всё равно может запускать "
 "сервер, но останавливать его придётся сигналами, а `restart --at-round-end` "
-"будет недоступен. Подробности — в главе [Протокол игрового сервера](../"
+"будет недоступен. Подробности - в главе [Протокол игрового сервера](../"
 "reference/protocol.md)."
 
 #: src/configuration/servers.md:22 src/appendix/security.md:19
@@ -948,7 +948,7 @@ msgid ""
 "comes from the same manifest, so over plain http anyone on the way could "
 "hand cerberus a different build along with a matching hash."
 msgstr ""
-"Манифест — это JSON `builds`, который [Robust.Cdn](https://github.com/space-"
+"Манифест - это JSON `builds`, который [Robust.Cdn](https://github.com/space-"
 "wizards/SS14.Robust.Cdn) публикует для форка. Cerberus ставит самую свежую "
 "сборку под свою платформу и проверяет её sha256. Используйте `https://`: хеш "
 "приходит из того же манифеста, и по обычному http любой на пути мог бы "
@@ -1019,7 +1019,7 @@ msgid ""
 "the command line so it doesn't show up in `ps`. Put the server's "
 "`config.toml` in `instances/<key>/`."
 msgstr ""
-"с `ROBUST_CVAR_watchdog__token=<api.token>` в окружении — не в командной "
+"с `ROBUST_CVAR_watchdog__token=<api.token>` в окружении - не в командной "
 "строке, чтобы токен не светился в `ps`. Положите `config.toml` сервера в "
 "`instances/<key>/`."
 
@@ -1083,7 +1083,7 @@ msgstr ""
 "Привязка выставляется в дочернем процессе до старта, поэтому рантайм .NET "
 "видит только эти CPU, когда выбирает размер куч GC и пула потоков; "
 "`DOTNET_PROCESSOR_COUNT` не нужен. CPU должны быть доступны самому cerberus "
-"(под Docker — входить в cpuset контейнера). На других платформах опция "
+"(под Docker - входить в cpuset контейнера). На других платформах опция "
 "игнорируется с предупреждением."
 
 #: src/configuration/servers.md:80
@@ -1139,7 +1139,7 @@ msgid ""
 "the CLI, heartbeats from your game servers, update notifications from "
 "Robust.Cdn, Prometheus scrapes."
 msgstr ""
-"`bind` — адрес, который слушает HTTP API. Через него идёт всё: CLI, "
+"`bind` - адрес, который слушает HTTP API. Через него идёт всё: CLI, "
 "heartbeat от игровых серверов, уведомления об обновлениях от Robust.Cdn, "
 "опросы Prometheus."
 
@@ -1149,7 +1149,7 @@ msgid ""
 "Bearer <token>`. Without a token the admin API refuses everything; "
 "heartbeats and metrics still work."
 msgstr ""
-"`token` — админский токен. Каждому админскому запросу он нужен в виде "
+"`token` - админский токен. Каждому админскому запросу он нужен в виде "
 "`Authorization: Bearer <token>`. Без токена админский API отклоняет всё; "
 "heartbeat и метрики продолжают работать."
 
@@ -1258,9 +1258,9 @@ msgid ""
 "`[logging.overrides]` sets levels per target; `cerberus` is cerberus itself, "
 "`instance` is the output of your game servers."
 msgstr ""
-"`level` — уровень по умолчанию: `error`, `warn`, `info`, `debug` или "
-"`trace`. `[logging.overrides]` задаёт уровни по целям: `cerberus` — сам "
-"cerberus, `instance` — вывод игровых серверов."
+"`level` - уровень по умолчанию: `error`, `warn`, `info`, `debug` или "
+"`trace`. `[logging.overrides]` задаёт уровни по целям: `cerberus` - сам "
+"cerberus, `instance` - вывод игровых серверов."
 
 #: src/configuration/logging.md:23
 msgid "Console"
@@ -1311,7 +1311,7 @@ msgstr ""
 "`[logging.loki]` отправляет логи в [Loki](https://grafana.com/oss/loki/), "
 "откуда их читает панель Logs на дашборде сервера в Grafana. `labels` "
 "добавляются к каждому потоку; ещё Loki получает метку `level`, а каждая "
-"строка — это JSON с сообщением и его полями, среди них `instance`."
+"строка - это JSON с сообщением и его полями, среди них `instance`."
 
 #: src/configuration/logging.md:36
 msgid ""
@@ -1331,19 +1331,19 @@ msgstr "Каждая строка, которую печатает игрово�
 
 #: src/configuration/logging.md:42
 msgid "the live tail, `cerberus logs -f <key>`, always;"
-msgstr "в живой поток `cerberus logs -f <key>` — всегда;"
+msgstr "в живой поток `cerberus logs -f <key>` (всегда);"
 
 #: src/configuration/logging.md:43
 msgid "the crash output buffer that's stored with crashes, always;"
-msgstr "в буфер вывода, который сохраняется вместе с падениями, — всегда;"
+msgstr "в буфер вывода, который сохраняется вместе с падениями (всегда);"
 
 #: src/configuration/logging.md:44
 msgid "cerberus's own logs, console and Loki, unless the server is silenced."
-msgstr "в собственные логи cerberus, консоль и Loki — если сервер не заглушён."
+msgstr "в собственные логи cerberus, консоль и Loki (если сервер не заглушён)."
 
 #: src/configuration/logging.md:46
 msgid "Its stderr is logged at `warn`, its stdout at `info`."
-msgstr "Его stderr пишется с уровнем `warn`, stdout — с уровнем `info`."
+msgstr "Его stderr пишется с уровнем `warn`, stdout - с уровнем `info`."
 
 #: src/operating/supervision.md:3
 msgid ""
@@ -1446,7 +1446,7 @@ msgid ""
 "restart ends: it's started again right away, with no backoff and no failure "
 "counted."
 msgstr ""
-"**Чистый выход** с кодом 0 — так заканчиваются внутриигровой `shutdown` и "
+"**Чистый выход** с кодом 0 - так заканчиваются внутриигровой `shutdown` и "
 "перезапуск в конце раунда: сервер сразу запускается снова, без паузы и без "
 "засчитанного сбоя."
 
@@ -1455,7 +1455,7 @@ msgid ""
 "**Crash**, any other exit or a signal: it counts as a failure and waits out "
 "a backoff before the next start."
 msgstr ""
-"**Падение** — любой другой код выхода или сигнал: засчитывается сбой, и "
+"**Падение** - любой другой код выхода или сигнал: засчитывается сбой, и "
 "перед следующим запуском выдерживается пауза."
 
 #: src/operating/supervision.md:21
@@ -1574,7 +1574,7 @@ msgid ""
 msgstr ""
 "В это время сервер в состоянии `updating`, и его можно остановить: `stop` и "
 "остановка демона сразу отменяют скачивание. Если файлы уже распаковываются и "
-"подменяются, установка сначала доводится до конца — это мгновения, — чтобы "
+"подменяются, установка сначала доводится до конца (это мгновения), чтобы "
 "файлы на диске и версия, записанная cerberus, никогда не расходились."
 
 #: src/operating/commands.md:10
@@ -1657,7 +1657,7 @@ msgid ""
 msgstr ""
 "Вместо того чтобы прерывать раунд, cerberus ждёт его конца. Он проверяет "
 "статус игрового сервера каждые 5 секунд и перезапускает его, как только тот "
-"вернулся в предраундовое лобби или опустел, а если это уже так — сразу. До "
+"вернулся в предраундовое лобби или опустел, а если это уже так - сразу. До "
 "этого `status` и `list` показывают ожидающую причину в поле "
 "`restart_at_round_end`."
 
@@ -1808,8 +1808,8 @@ msgid ""
 "See [Servers](../configuration/servers.md#builds) for Basic auth on the "
 "manifest and where the credentials are sent."
 msgstr ""
-"Про Basic-авторизацию для манифеста и о том, куда уходят учётные данные, — в "
-"главе [Серверы](../configuration/servers.md#сборки)."
+"Про Basic-авторизацию для манифеста и о том, куда уходят учётные данные, "
+"рассказано в главе [Серверы](../configuration/servers.md#сборки)."
 
 #: src/operating/rollback.md:3
 msgid "Rolling back a bad build"
@@ -2094,7 +2094,7 @@ msgid ""
 "exits at once, for when a graceful shutdown takes too long."
 msgstr ""
 "**Второй SIGTERM или Ctrl-C** убивает все игровые серверы, запущенные "
-"cerberus, и сразу завершается — на случай, если штатная остановка затянулась."
+"cerberus, и сразу завершается - на случай, если штатная остановка затянулась."
 
 #: src/operating/shutdown.md:13
 msgid "Under Docker"
@@ -2121,7 +2121,7 @@ msgid ""
 "default, which is enough."
 msgstr ""
 "`systemctl stop` отправляет SIGTERM и ждёт `TimeoutStopSec`, по умолчанию 90 "
-"секунд, — этого хватает."
+"секунд, и этого хватает."
 
 #: src/monitoring/history.md:3
 msgid ""
@@ -2289,7 +2289,7 @@ msgid ""
 "Each `[notifications.<name>]` is one notifier; the name only shows up in "
 "logs and `test-notify`."
 msgstr ""
-"Каждая таблица `[notifications.<name>]` — один получатель; имя видно только "
+"Каждая таблица `[notifications.<name>]` - один получатель; имя видно только "
 "в логах и в `test-notify`."
 
 #: src/monitoring/notifications.md:20
@@ -2380,7 +2380,7 @@ msgid ""
 msgstr ""
 "О сервере, который сбоит раз за разом, сообщается о первых трёх сбоях "
 "подряд; в третьем сообщении это сказано, а остальные заглушаются, пока "
-"сервер не восстановится, — тогда приходит `recovered`. Череда падений не "
+"сервер не восстановится, и тогда приходит `recovered`. Череда падений не "
 "пишет в чат каждую минуту."
 
 #: src/monitoring/notifications.md:36
@@ -2392,7 +2392,7 @@ msgid ""
 "`webhook` is the URL from Server Settings → Integrations → Webhooks. "
 "Messages never ping anyone, even if a server's output contains `@everyone`."
 msgstr ""
-"`webhook` — URL из Настройки сервера → Интеграции → Вебхуки. Сообщения "
+"`webhook` - URL из Настройки сервера → Интеграции → Вебхуки. Сообщения "
 "никого не пингуют, даже если в выводе сервера есть `@everyone`."
 
 #: src/monitoring/notifications.md:40
@@ -2408,7 +2408,7 @@ msgid ""
 "`chat_id` is the chat to post to: a number, `-100...` for groups and "
 "channels, or `\"@channelname\"`. Add the bot to the chat first."
 msgstr ""
-"`chat_id` — чат, куда писать: число, `-100...` для групп и каналов, или "
+"`chat_id` - чат, куда писать: число, `-100...` для групп и каналов, или "
 "`\"@channelname\"`. Сначала добавьте бота в чат."
 
 #: src/monitoring/notifications.md:44
@@ -2447,7 +2447,7 @@ msgid ""
 "from your CDN don't use it."
 msgstr ""
 "Поддерживаются `http://`, `https://`, `socks5://` и `socks5h://`. С "
-"`socks5h` имена хостов тоже резолвит прокси — это то, что нужно, когда "
+"`socks5h` имена хостов тоже резолвит прокси - это то, что нужно, когда "
 "фильтруется и DNS. Прокси действует только на своего получателя, скачивание "
 "с вашего CDN через него не идёт."
 
@@ -2569,7 +2569,7 @@ msgstr "`cerberus_instance_failures`"
 
 #: src/monitoring/metrics.md:13
 msgid "Failures in a row, while backing off or failed."
-msgstr "Сбоев подряд — пока выжидает паузу или в состоянии failed."
+msgstr "Сбоев подряд - пока выжидает паузу или в состоянии failed."
 
 #: src/monitoring/metrics.md:14
 msgid "`cerberus_instance_silenced`"
@@ -2817,7 +2817,7 @@ msgid ""
 "CLI config; see [The CLI on your own machine](../getting-started/remote-"
 "cli.md)."
 msgstr ""
-"`<target>` — ключ сервера или `daemon/key`, чтобы указать демон из конфига "
+"`<target>` - ключ сервера или `daemon/key`, чтобы указать демон из конфига "
 "CLI; см. [CLI на своём компьютере](../getting-started/remote-cli.md)."
 
 #: src/reference/cli.md:9
@@ -3267,7 +3267,7 @@ msgstr "Heartbeat."
 
 #: src/reference/http-api.md:35
 msgid "An unknown key is a 404."
-msgstr "Неизвестный ключ — 404."
+msgstr "Неизвестный ключ - 404."
 
 #: src/reference/http-api.md:37
 msgid "Status"
@@ -3431,7 +3431,7 @@ msgid ""
 "`ts` is Unix time. `output` is set for crashes and lost heartbeats that "
 "still keep their output, and `null` otherwise."
 msgstr ""
-"`ts` — время Unix. `output` заполнено у падений и потерь heartbeat, у "
+"`ts` - время Unix. `output` заполнено у падений и потерь heartbeat, у "
 "которых вывод ещё хранится, иначе `null`."
 
 #: src/reference/config.md:3
@@ -3593,7 +3593,7 @@ msgid ""
 "The game server's status port, for graceful shutdowns, updates and round-end "
 "restarts."
 msgstr ""
-"Status-порт игрового сервера — для штатных остановок, обновлений и "
+"Status-порт игрового сервера - для штатных остановок, обновлений и "
 "перезапусков в конце раунда."
 
 #: src/reference/config.md:38
@@ -3935,9 +3935,9 @@ msgid ""
 "heartbeat Robust sends every few seconds. A wrong token is a 401, a key that "
 "doesn't match the URL a 403."
 msgstr ""
-"`POST /server_api/<key>/ping` с HTTP Basic-авторизацией `<key>:<token>` — "
-"это heartbeat, который Robust шлёт раз в несколько секунд. Неверный токен — "
-"401, ключ, не совпадающий с URL, — 403."
+"`POST /server_api/<key>/ping` с HTTP Basic-авторизацией `<key>:<token>` - "
+"это heartbeat, который Robust шлёт раз в несколько секунд. Неверный токен "
+"даёт 401, ключ, не совпадающий с URL, даёт 403."
 
 #: src/reference/protocol.md:22
 msgid "From cerberus to the server"
@@ -3991,8 +3991,8 @@ msgid ""
 "Status 0 means a clean exit, the way an in-game `shutdown` ends, and the "
 "server is started again at once. Anything else is a crash."
 msgstr ""
-"Код 0 означает чистый выход — так заканчивается внутриигровой `shutdown`, — "
-"и сервер сразу запускается снова. Всё остальное — падение."
+"Код 0 означает чистый выход (так заканчивается внутриигровой `shutdown`), и "
+"сервер сразу запускается снова. Всё остальное - падение."
 
 #: src/reference/protocol.md:36
 msgid "Robust.Cdn"
@@ -4073,7 +4073,7 @@ msgstr ""
 #: src/appendix/security.md:21
 msgid "A build is code cerberus will run, so where it comes from matters:"
 msgstr ""
-"Сборка — это код, который cerberus будет запускать, поэтому важно, откуда "
+"Сборка - это код, который cerberus будет запускать, поэтому важно, откуда "
 "она берётся:"
 
 #: src/appendix/security.md:23
@@ -4124,7 +4124,7 @@ msgid ""
 "Webhook URLs and bot tokens are secrets. Errors are logged without them, and "
 "Discord messages can't mention anyone."
 msgstr ""
-"URL вебхуков и токены ботов — секреты. Ошибки пишутся в лог без них, а "
+"URL вебхуков и токены ботов - секреты. Ошибки пишутся в лог без них, а "
 "сообщения в Discord не могут никого упомянуть."
 
 #: src/appendix/versions.md:3
@@ -4136,8 +4136,8 @@ msgid ""
 "database, and the game server protocol."
 msgstr ""
 "Cerberus следует [семантическому версионированию](https://semver.org). "
-"Ломающее изменение — всё, что может остановить рабочую установку после "
-"обновления, — выходит только в новой мажорной версии: ключи конфига и их "
+"Ломающее изменение (всё, что может остановить рабочую установку после "
+"обновления) выходит только в новой мажорной версии: ключи конфига и их "
 "смысл, HTTP API и JSON статуса, команды CLI и вывод, который читают скрипты, "
 "имена метрик, база данных и протокол игрового сервера."
 
@@ -4214,7 +4214,7 @@ msgid ""
 "`:1.2.3-dotnet11`, `:edge-dotnet11`. Pick the runtime your server builds "
 "target."
 msgstr ""
-"Игровые серверы работают на рантайме .NET внутри образа. В тегах выше — .NET "
+"Игровые серверы работают на рантайме .NET внутри образа. В тегах выше - .NET "
 "10. Для .NET 11 добавьте к любому тегу `-dotnet11`: `:1-dotnet11`, `:1.2.3-"
 "dotnet11`, `:edge-dotnet11`. Выбирайте рантайм, под который собраны ваши "
 "сборки."
