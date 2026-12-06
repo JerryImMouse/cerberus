@@ -278,6 +278,15 @@ const RELEASED_MIGRATIONS: &[(&str, &str)] = &[
         "20260924190000_incidents.sql",
         "7cde61e825a198a8da436d5c630db625c8f7331445ac0956ed54db69f60585e2",
     ),
+    // 1.2.0
+    (
+        "20261206160000_rollback.sql",
+        "f7cfe41cacdeff664a18ac2757235f4add651e665e1aee950a0cd4b25e2a0f5f",
+    ),
+    (
+        "20261207090000_incident_output.sql",
+        "976952d48d6c67936ef541453d420b82590237c1808a3146499bf910c529e5c7",
+    ),
 ];
 
 fn migration_files() -> Vec<String> {
