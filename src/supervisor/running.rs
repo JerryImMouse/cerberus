@@ -7,8 +7,9 @@ use std::{
 use tokio::{sync::mpsc, task::JoinHandle};
 use tokio_util::sync::CancellationToken;
 
-use super::{Command, Inner, run::RunOutcome, state::InternalState};
+use super::{Command, Inner, alerts::human, run::RunOutcome, state::InternalState};
 use crate::{
+    config::EventKind,
     db::incidents::Kind,
     instances::{InstanceHandle, OutputTail},
 };
@@ -79,6 +80,7 @@ impl Inner {
                 _ = ticker.tick() => {
                     if proc.started_at.elapsed() >= healthy_after {
                         self.passed_probation();
+                        self.notify_healthy(proc.started_at.elapsed());
                     }
                     if self.restart_if_round_over(&mut proc).await {
                         return RunOutcome::Restart;
@@ -89,7 +91,10 @@ impl Inner {
                         self.set_state(InternalState::Stopping).await;
                         proc.kill().await;
                         let detail = format!("uptime_s={}", uptime.as_secs());
-                        self.record_with_output(Kind::HeartbeatLost, Some(&detail), proc.last_output().as_deref()).await;
+                        let output = proc.last_output();
+                        self.record_with_output(Kind::HeartbeatLost, Some(&detail), output.as_deref()).await;
+                        let text = format!("No heartbeat for {timeout_secs}s; killed after {}.", human(uptime));
+                        self.notify_failure(EventKind::HeartbeatLost, text, output);
                         return RunOutcome::HeartbeatLost { uptime };
                     }
                 }
@@ -242,8 +247,15 @@ impl Inner {
             self.record(Kind::CleanExit, Some(&detail)).await;
             RunOutcome::CleanExit { uptime }
         } else {
-            self.record_with_output(Kind::Crashed, Some(&detail), proc.last_output().as_deref())
+            let output = proc.last_output();
+            self.record_with_output(Kind::Crashed, Some(&detail), output.as_deref())
                 .await;
+            let how = match &status {
+                Some(s) => format!("Exited with {s}"),
+                None => "Lost track of the process".to_string(),
+            };
+            let text = format!("{how} after {}.", human(uptime));
+            self.notify_failure(EventKind::Crashed, text, output);
             RunOutcome::Crashed { uptime, status }
         }
     }

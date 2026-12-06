@@ -7,6 +7,7 @@ use std::{
 use tokio::sync::mpsc;
 
 use super::{Command, Inner, state::InternalState};
+use crate::config::EventKind;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Desired {
@@ -79,12 +80,17 @@ impl Inner {
             if let Err(e) = self.run_update().await {
                 tracing::error!(instance = %key, error = %e, "queued update failed; retrying on next exit");
                 self.pending_update.store(true, Ordering::SeqCst);
+                let text = format!("{e}\nStarting the current build; retrying on the next exit.");
+                self.notify(EventKind::UpdateFailed, text, None);
             }
         }
         let outcome = match self.ensure_version().await {
             Ok(()) => self.run_once(rx).await,
             Err(e) => RunOutcome::SpawnFailed(format!("cannot install a version: {e}")),
         };
+        if let RunOutcome::SpawnFailed(reason) = &outcome {
+            self.notify_failure(EventKind::StartFailed, reason.clone(), None);
+        }
         match outcome {
             RunOutcome::Shutdown => Some(Desired::Shutdown),
             RunOutcome::StoppedByCommand => Some(Desired::Stopped),

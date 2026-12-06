@@ -27,6 +27,7 @@ daemon = [
     "dep:tracing-loki",
     "dep:tracing-subscriber",
     "dep:zip",
+    "reqwest/socks",
     "tokio/process",
     "tokio/signal",
     "tokio/sync",

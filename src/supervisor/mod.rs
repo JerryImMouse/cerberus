@@ -2,7 +2,10 @@
 
 use std::{
     path::PathBuf,
-    sync::{Arc, Mutex as StdMutex, RwLock as StdRwLock, atomic::AtomicBool},
+    sync::{
+        Arc, Mutex as StdMutex, RwLock as StdRwLock,
+        atomic::{AtomicBool, AtomicU32},
+    },
     time::{Duration, Instant},
 };
 
@@ -13,9 +16,11 @@ use crate::{
     config::ServerConfig,
     db::incidents::Kind,
     instances::{InstanceProvider, LogBus, ProcessInstanceProvider, SilenceRegistry},
+    notify::Notifier,
     updates::UpdateProvider,
 };
 
+mod alerts;
 mod game;
 mod run;
 mod running;
@@ -86,6 +91,9 @@ struct Inner {
     // failures of a freshly installed build that hasn't yet stayed up for
     // healthy_after_secs; None once it has, or when there is nothing to roll back to
     probation: StdMutex<Option<u32>>,
+    notifier: Notifier,
+    // failures reported since the server last stayed up for healthy_after_secs
+    alerted: AtomicU32,
     game_client: reqwest::Client,
     totals: tokio::sync::OnceCell<Totals>,
 }
@@ -115,6 +123,7 @@ struct Providers {
     instance: Arc<dyn InstanceProvider>,
     update: Arc<dyn UpdateProvider>,
     instance_root: PathBuf,
+    notifier: Notifier,
 }
 
 impl Supervisor {
@@ -125,6 +134,7 @@ impl Supervisor {
         admin_base_url: String,
         silenced: SilenceRegistry,
         log_bus: LogBus,
+        notifier: Notifier,
     ) -> Self {
         let providers = Providers {
             instance: Arc::new(ProcessInstanceProvider::new(
@@ -133,6 +143,7 @@ impl Supervisor {
             )),
             update: update::build_updater(&server),
             instance_root: PathBuf::from(INSTANCE_ROOT),
+            notifier,
         };
         Self::spawn_with(
             key,
@@ -173,6 +184,8 @@ impl Supervisor {
             log_bus,
             pending_update: AtomicBool::new(false),
             probation: StdMutex::new(None),
+            notifier: providers.notifier,
+            alerted: AtomicU32::new(0),
             game_client,
             totals: tokio::sync::OnceCell::new(),
         });

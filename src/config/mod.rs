@@ -17,6 +17,95 @@ pub struct WatchdogConfig {
     #[serde(default)]
     pub admin: AdminConfig,
     pub servers: HashMap<String, ServerConfig>,
+    #[serde(default)]
+    pub notifications: HashMap<String, NotifierConfig>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct NotifierConfig {
+    #[serde(flatten)]
+    pub target: NotifyTarget,
+    #[serde(default, deserialize_with = "deserialize_proxy")]
+    pub proxy: Option<Url>,
+    #[serde(default)]
+    pub events: Option<Vec<EventKind>>,
+    #[serde(default)]
+    pub servers: Option<Vec<String>>,
+}
+
+impl NotifierConfig {
+    pub fn wants(&self, kind: EventKind, server: &str) -> bool {
+        self.events.as_ref().is_none_or(|e| e.contains(&kind))
+            && self
+                .servers
+                .as_ref()
+                .is_none_or(|s| s.iter().any(|k| k == server))
+    }
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum NotifyTarget {
+    Discord {
+        webhook: Url,
+    },
+    Telegram {
+        bot_token: String,
+        chat_id: ChatId,
+        #[serde(default = "default_telegram_api")]
+        api_url: Url,
+    },
+}
+
+// a numeric id or an @channel name
+#[derive(Debug, Clone, Deserialize)]
+#[serde(untagged)]
+pub enum ChatId {
+    Id(i64),
+    Name(String),
+}
+
+impl std::fmt::Display for ChatId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Id(id) => write!(f, "{id}"),
+            Self::Name(name) => f.write_str(name),
+        }
+    }
+}
+
+fn default_telegram_api() -> Url {
+    Url::parse("https://api.telegram.org").expect("valid url")
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EventKind {
+    Crashed,
+    HeartbeatLost,
+    StartFailed,
+    Recovered,
+    RolledBack,
+    UpdateInstalled,
+    UpdateFailed,
+}
+
+const PROXY_SCHEMES: &[&str] = &["http", "https", "socks5", "socks5h"];
+
+fn deserialize_proxy<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Url>, D::Error> {
+    let url = Url::deserialize(d)?;
+    if !PROXY_SCHEMES.contains(&url.scheme()) {
+        return Err(serde::de::Error::custom(format!(
+            "proxy must be one of {}, got {}://",
+            PROXY_SCHEMES
+                .iter()
+                .map(|s| format!("{s}://"))
+                .collect::<Vec<_>>()
+                .join(", "),
+            url.scheme()
+        )));
+    }
+    Ok(Some(url))
 }
 
 #[derive(Debug, Deserialize)]
@@ -276,6 +365,49 @@ mod test {
         let w = warns("http://cdn.example.com/manifest");
         assert_eq!(w.len(), 1, "{w:?}");
         assert!(w[0].contains("main") && w[0].contains("https"), "{w:?}");
+    }
+
+    #[test]
+    fn notifications_parse_with_filters_and_proxies() {
+        let cfg: HashMap<String, NotifierConfig> = toml::from_str(
+            r#"
+            [ops]
+            type = "discord"
+            webhook = "https://discord.com/api/webhooks/1/abc"
+            proxy = "socks5h://user:pass@127.0.0.1:1080"
+            events = ["crashed", "rolled_back"]
+
+            [tg]
+            type = "telegram"
+            bot_token = "123:abc"
+            chat_id = -1001234
+            servers = ["main"]
+            "#,
+        )
+        .unwrap();
+        let ops = &cfg["ops"];
+        assert!(ops.wants(EventKind::Crashed, "anything"));
+        assert!(!ops.wants(EventKind::Recovered, "anything"));
+        let tg = &cfg["tg"];
+        assert!(tg.wants(EventKind::Recovered, "main"));
+        assert!(!tg.wants(EventKind::Recovered, "other"));
+        let NotifyTarget::Telegram {
+            chat_id, api_url, ..
+        } = &tg.target
+        else {
+            panic!("telegram");
+        };
+        assert_eq!(chat_id.to_string(), "-1001234");
+        assert_eq!(api_url.as_str(), "https://api.telegram.org/");
+    }
+
+    #[test]
+    fn notification_proxy_must_be_http_or_socks() {
+        let err = toml::from_str::<NotifierConfig>(
+            "type = \"discord\"\nwebhook = \"https://x/y\"\nproxy = \"ftp://p:21\"",
+        )
+        .unwrap_err();
+        assert!(err.to_string().contains("socks5h://"), "{err}");
     }
 
     #[test]

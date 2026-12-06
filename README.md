@@ -11,6 +11,7 @@ Does the same job as [SS14.Watchdog](https://github.com/space-wizards/SS14.Watch
 - One CLI can talk to multiple daemons at once. `cerberus list` aggregates all your servers across all cerberus hosts you configured.
 - Prometheus metrics at `/metrics`, ready for Grafana.
 - Live log tail: `cerberus logs -f <server>`.
+- Discord and Telegram notifications when a server crashes, recovers, updates or rolls back, through a proxy if you need one.
 - History of every start, exit, crash and admin command in SQLite. `cerberus history <server>` shows what happened at 3am, and `-o` shows what the server printed right before it crashed.
 - Silence noisy servers without touching the process: `cerberus silence <server>`.
 - Roll back a bad build in one command, or automatically when a fresh build keeps crashing. Pin a server to a version.
@@ -157,6 +158,40 @@ The pinned build is installed on the next start if another one is running, updat
 
 `cerberus status mymain` shows all of it under `builds`: `current`, `previous`, `skipped` and `pinned`.
 
+## Notifications
+
+Cerberus can tell Discord or Telegram when something happens:
+
+```toml
+[notifications.discord]
+type = "discord"
+webhook = "https://discord.com/api/webhooks/..."
+
+[notifications.ops]
+type = "telegram"
+bot_token = "123456:ABC..."
+chat_id = -1001234567890            # or "@channelname"
+proxy = "socks5h://user:pass@127.0.0.1:1080"
+events = ["crashed", "heartbeat_lost", "start_failed", "rolled_back"]
+servers = ["mymain"]
+```
+
+Events: `crashed`, `heartbeat_lost` and `start_failed` (with the last lines the server printed), `recovered`, `rolled_back`, `update_installed`, `update_failed`. `events` and `servers` narrow what a notifier gets; without them it gets everything.
+
+A server that keeps failing is reported three times, then muted until it stays up for `healthy_after_secs`, which sends `recovered`.
+
+`proxy` takes `http://`, `https://`, `socks5://` or `socks5h://` (the proxy resolves the host, which is what you want when DNS is filtered too). It applies to that notifier only; manifest and build downloads don't go through it. For Telegram, `api_url` points at a Bot API mirror or a local Bot API server instead of `https://api.telegram.org`.
+
+Delivery happens in the background and is retried on network errors, rate limits and server errors, so a dead Discord never holds up a restart. Errors are logged without the webhook URL or the bot token.
+
+Check the setup, proxy included:
+
+```bash
+cerberus test-notify
+```
+
+`reload` picks up changes to `[notifications]`.
+
 ## CLI
 
 Every command takes an instance target, either bare or `daemon/key` when you have multiple daemons:
@@ -179,6 +214,7 @@ cerberus history mymain -n 100
 cerberus history mymain -o        # with the last output lines before each crash
 cerberus logs -f mymain
 cerberus reload                   # re-read the config file
+cerberus test-notify              # send a test message to every notifier
 ```
 
 `update` does not force-restart. It waits for the round to end on its own. Same as upstream.
@@ -249,6 +285,7 @@ POST /instances/{key}/unsilence
 GET  /instances/{key}/history?limit=50
 GET  /instances/{key}/logs                      (SSE)
 POST /reload
+POST /notifications/test                        (sends a test message, reports each notifier)
 ```
 
 Game server routes take HTTP Basic auth with `user=<key>`, `pass=<api.token>`, matching upstream:
@@ -305,7 +342,6 @@ Needs Rust 1.94+.
 ## Not done yet
 
 - One container per instance. Right now all game servers are subprocesses of the cerberus container.
-- Notification hooks (Discord/Slack webhook when things go wrong).
 - Other supported update methods, only manifest for now. Because this method is the most powerful.
 
 ## License

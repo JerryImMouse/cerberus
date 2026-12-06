@@ -7,7 +7,7 @@ use serde::Serialize;
 
 use super::{Inner, state::InternalState};
 use crate::{
-    config::{ServerConfig, UpdateType},
+    config::{EventKind, ServerConfig, UpdateType},
     db::{self, incidents::Kind, server::Installed},
     updates::{UpdatePolicy, UpdateProvider, manifest::ManifestUpdateProvider},
 };
@@ -105,6 +105,8 @@ impl Inner {
                 instance = %self.key, %pin, error = %e,
                 "cannot install pinned version; starting {current}"
             );
+            let text = format!("Cannot install pinned version {pin}: {e}\nStarting {current}.");
+            self.notify(EventKind::UpdateFailed, text, None);
         }
     }
 
@@ -134,6 +136,11 @@ impl Inner {
         db::server::set_installed(&self.db, &self.key, &new_version, previous)
             .await
             .map_err(|e| e.to_string())?;
+        let text = match &current {
+            Some(old) => format!("{old} → {new_version}"),
+            None => format!("Installed {new_version}."),
+        };
+        self.notify(EventKind::UpdateInstalled, text, None);
         // only a build with something to fall back to is on probation
         if previous.is_some() {
             *self.probation.lock().expect("probation lock poisoned") = Some(0);
@@ -164,6 +171,7 @@ impl Inner {
             Ok(false) => UpdateOutcome::NoUpdate,
             Err(e) => {
                 tracing::error!(instance = %self.key, error = %e, "update failed");
+                self.notify(EventKind::UpdateFailed, e.clone(), None);
                 UpdateOutcome::Failed { reason: e }
             }
         };
@@ -239,6 +247,15 @@ impl Inner {
         let detail = format!("from={} to={} by={by}", plan.from, plan.to);
         self.record(Kind::Rollback, Some(&detail)).await;
         tracing::warn!(instance = %self.key, from = %plan.from, to = %plan.to, by, "rolled back");
+        let why = match by {
+            "auto" => "automatically: the new build kept failing",
+            _ => "by an operator",
+        };
+        let text = format!(
+            "{} → {}, {why}. Updates skip {} from now on.",
+            plan.from, plan.to, plan.from
+        );
+        self.notify(EventKind::RolledBack, text, None);
         Ok(plan)
     }
 
