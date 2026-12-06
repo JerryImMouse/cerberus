@@ -20,10 +20,10 @@ pub struct Cli {
     pub config: String,
 
     // one-shot override of the endpoint (api+token). ignores CLI config.
-    #[arg(long, global = true)]
+    #[arg(long, global = true, requires = "token")]
     pub api: Option<String>,
 
-    #[arg(long, global = true)]
+    #[arg(long, global = true, requires = "api")]
     pub token: Option<String>,
 
     // pick a named daemon from the CLI config
@@ -699,5 +699,55 @@ fn strip_cr(line: &[u8]) -> &[u8] {
     match line.split_last() {
         Some((&b'\r', head)) => head,
         _ => line,
+    }
+}
+
+#[cfg(all(test, feature = "daemon"))]
+mod test {
+    use super::*;
+
+    #[test]
+    fn api_and_token_only_work_together() {
+        let dir = tempfile::tempdir().unwrap();
+        let cli_config = dir.path().join("cli.toml");
+        std::fs::write(
+            &cli_config,
+            "default = \"prod\"\n[daemons.prod]\napi = \"https://prod.example:5000\"\ntoken = \"p\"\n",
+        )
+        .unwrap();
+        let cli_config = cli_config.to_str().unwrap();
+        for half in [
+            ["--api", "https://staging.example:5000"],
+            ["--token", "staging-token"],
+        ] {
+            let args = ["cerberus", "--cli-config", cli_config]
+                .into_iter()
+                .chain(half)
+                .chain(["stop", "main"]);
+            // must not fall back to the configured default daemon
+            let target = Cli::try_parse_from(args).map(|cli| {
+                let ctx = cli.resolve_daemons().unwrap();
+                ctx.resolve("main").unwrap().0.base.clone()
+            });
+            assert!(target.is_err(), "{half:?} went to {target:?}");
+        }
+
+        let both = Cli::try_parse_from([
+            "cerberus",
+            "--cli-config",
+            cli_config,
+            "--api",
+            "https://staging.example:5000",
+            "--token",
+            "s",
+            "stop",
+            "main",
+        ])
+        .unwrap();
+        let ctx = both.resolve_daemons().unwrap();
+        assert_eq!(
+            ctx.resolve("main").unwrap().0.base,
+            "https://staging.example:5000"
+        );
     }
 }
