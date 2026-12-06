@@ -58,6 +58,9 @@ mod harness {
             if self.broken.load(Ordering::SeqCst) {
                 return Err(std::io::Error::other("binary is broken").into());
             }
+            if !spec.cwd.join("bin").is_dir() {
+                return Err(std::io::Error::from(std::io::ErrorKind::NotFound).into());
+            }
             let n = self.spawns.fetch_add(1, Ordering::SeqCst);
             let stop = tokio_util::sync::CancellationToken::new();
             let kill = tokio_util::sync::CancellationToken::new();
@@ -115,7 +118,7 @@ mod harness {
         async fn run_update(
             &self,
             current: Option<String>,
-            _path: PathBuf,
+            path: PathBuf,
         ) -> UResult<Option<String>> {
             let latest = self.manifest()?.filter(|l| Some(l) != current.as_ref());
             if latest.is_some() && self.download_broken.load(Ordering::SeqCst) {
@@ -123,6 +126,9 @@ mod harness {
                     expected: "a".into(),
                     got: "b".into(),
                 });
+            }
+            if latest.is_some() {
+                std::fs::create_dir_all(path).unwrap();
             }
             Ok(latest)
         }
@@ -132,11 +138,11 @@ mod harness {
         pub sup: Supervisor,
         pub instances: Arc<FakeInstances>,
         pub updater: Arc<FakeUpdater>,
-        _dir: tempfile::TempDir,
+        pub dir: tempfile::TempDir,
     }
 
     impl Harness {
-        // `installed` seeds the db as if that version were already downloaded
+        // `installed` seeds the db and the files as if that version were already downloaded
         pub async fn new(extra_cfg: &str, installed: Option<&str>) -> Self {
             Self::with(extra_cfg, installed, |_, _| {}).await
         }
@@ -151,6 +157,7 @@ mod harness {
             let db = db::setup(dir.path().join("db.sqlite")).await.unwrap();
             if let Some(v) = installed {
                 db::server::create(&db, "test", v).await.unwrap();
+                std::fs::create_dir_all(dir.path().join("instances/test/bin")).unwrap();
             }
             let server: ServerConfig = toml::from_str(&format!(
                 "name = \"x\"\napi.token = \"t\"\nupdate.type = \"manifest\"\n\
@@ -170,13 +177,14 @@ mod harness {
                 Providers {
                     instance: instances.clone(),
                     update: updater.clone(),
+                    instance_root: dir.path().join("instances"),
                 },
             );
             Self {
                 sup,
                 instances,
                 updater,
-                _dir: dir,
+                dir,
             }
         }
 
@@ -416,4 +424,18 @@ async fn unreachable_manifest_is_reported_as_failed() {
             "{extra:?}: {outcome:?}"
         );
     }
+}
+
+#[tokio::test]
+async fn missing_install_is_reinstalled() {
+    // the db remembers v1, but its files are gone (volume recreated, daemon
+    // started from another directory, crash in the middle of a swap)
+    let h = harness::Harness::new("autostart = false", Some("v1")).await;
+    std::fs::remove_dir_all(h.dir.path().join("instances/test/bin")).unwrap();
+    h.updater.set_latest("v1");
+
+    h.sup.restart(None).await.unwrap();
+    h.wait_for("running", harness::running).await;
+    assert_eq!(h.installed().await.as_deref(), Some("v1"));
+    assert!(h.dir.path().join("instances/test/bin").is_dir());
 }

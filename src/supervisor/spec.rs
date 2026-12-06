@@ -14,6 +14,14 @@ pub fn instance_dir(key: &str) -> PathBuf {
 }
 
 impl Inner {
+    pub(super) fn instance_dir(&self) -> PathBuf {
+        self.instance_root.join(&self.key)
+    }
+
+    pub(super) fn bin_dir(&self) -> PathBuf {
+        self.instance_dir().join("bin")
+    }
+
     pub(super) fn build_spec(&self, version: &str) -> InstanceSpec {
         let cfg = self.server();
         // watchdog.token is sensitive so goes via env (ROBUST_CVAR_ maps __ -> .);
@@ -42,7 +50,7 @@ impl Inner {
         InstanceSpec {
             id: self.key.clone(),
             version: version.to_string(),
-            cwd: instance_dir(&self.key),
+            cwd: self.instance_dir(),
             program,
             args,
             env,
