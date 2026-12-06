@@ -7,7 +7,7 @@ use std::{
 use tokio::{sync::mpsc, task::JoinHandle};
 use tokio_util::sync::CancellationToken;
 
-use super::{Command, Inner, alerts::human, run::RunOutcome, state::InternalState};
+use super::{Command, Inner, alerts::human, run::RunOutcome, spec, state::InternalState};
 use crate::{
     config::EventKind,
     db::incidents::Kind,
@@ -109,7 +109,9 @@ impl Inner {
             Err(e) => return Err(format!("db error: {e}")),
         };
 
-        let handle = match self.provider.spawn(self.build_spec(&version)).await {
+        let spec = self.build_spec(&version);
+        let token = spec.env.get(spec::TOKEN_ENV).cloned();
+        let handle = match self.provider.spawn(spec).await {
             Ok(h) => h,
             Err(e) => {
                 let reason = e.to_string();
@@ -133,6 +135,10 @@ impl Inner {
             restart_at_round_end: None,
         })
         .await;
+        *self
+            .process_token
+            .lock()
+            .expect("process token lock poisoned") = token;
         self.record(Kind::Start, Some(&format!("pid={pid} version={version}")))
             .await;
         Ok(Process {

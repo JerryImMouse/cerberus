@@ -5,6 +5,8 @@ use crate::instances::InstanceSpec;
 
 pub const INSTANCE_ROOT: &str = "./instances";
 
+pub(super) const TOKEN_ENV: &str = "ROBUST_CVAR_watchdog__token";
+
 pub fn instance_bin_dir(key: &str) -> PathBuf {
     instance_dir(key).join("bin")
 }
@@ -27,10 +29,7 @@ impl Inner {
         // watchdog.token is sensitive so goes via env (ROBUST_CVAR_ maps __ -> .);
         // key and baseUrl are safe on the command line
         let mut env: HashMap<String, String> = HashMap::new();
-        env.insert(
-            "ROBUST_CVAR_watchdog__token".to_string(),
-            cfg.api.token.clone(),
-        );
+        env.insert(TOKEN_ENV.to_string(), cfg.api.token.clone());
         env.extend(cfg.environment.clone());
 
         let mut args: Vec<String> = vec![

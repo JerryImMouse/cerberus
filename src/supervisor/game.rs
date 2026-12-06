@@ -22,7 +22,7 @@ impl Inner {
         let mut req = self
             .game_client
             .post(format!("http://127.0.0.1:{port}/{endpoint}"))
-            .header("WatchdogToken", cfg.api.token.clone());
+            .header("WatchdogToken", self.game_token());
         if let Some(body) = body {
             req = req.json(&body);
         }

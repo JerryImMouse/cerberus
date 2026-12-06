@@ -18,6 +18,7 @@ Cerberus reads `cerberus.toml` again and applies what it can without disturbing 
 ## What changes
 
 - **Server settings** are swapped in at once, without touching a running server. What shapes the process itself (`run_command`, `arguments`, `environment`, `cpus`, `heartbeat_timeout`, `healthy_after_secs`, `update.pin`) takes effect at its next start. The rest applies right away: `name`, backoff limits, and the manifest URL and credentials.
+- **A new `api.token`** is used from the server's next start. Until then the running server still sends the token it was started with, and cerberus accepts both, so rotating a token never gets a server killed for missing heartbeats.
 - **Silencing** is rebuilt from `silent` in the config, undoing `cerberus silence` and `unsilence`.
 - **Notifications** are replaced by the new `[notifications]`.
 - **Warnings** for risky server settings are logged again.
