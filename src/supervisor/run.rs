@@ -4,10 +4,13 @@ use std::{
     time::{Duration, Instant},
 };
 
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, oneshot};
+use tokio_util::sync::CancellationToken;
 
-use super::{Command, Inner, state::InternalState};
+use super::{Command, Inner, Rollback, UpdateOutcome, state::InternalState};
 use crate::config::EventKind;
+
+const BUSY_INSTALLING: &str = "a build is being installed; try again when it's done";
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Desired {
@@ -75,17 +78,9 @@ impl Inner {
         rx: &mut mpsc::Receiver<Command>,
     ) -> Option<Desired> {
         let key = &self.key;
-        if self.pending_update.swap(false, Ordering::SeqCst) {
-            self.set_state(InternalState::Updating).await;
-            if let Err(e) = self.run_update().await {
-                tracing::error!(instance = %key, error = %e, "queued update failed; retrying on next exit");
-                self.pending_update.store(true, Ordering::SeqCst);
-                let text = format!("{e}\nStarting the current build; retrying on the next exit.");
-                self.notify(EventKind::UpdateFailed, text, None);
-            }
-        }
-        let outcome = match self.ensure_version().await {
-            Ok(()) => self.run_once(rx).await,
+        let outcome = match self.prepare_or_stop(rx).await {
+            Ok(Some(stopped)) => return Some(stopped),
+            Ok(None) => self.run_once(rx).await,
             Err(e) => RunOutcome::SpawnFailed(format!("cannot install a version: {e}")),
         };
         if let RunOutcome::SpawnFailed(reason) = &outcome {
@@ -145,6 +140,118 @@ impl Inner {
                 })
                 .await;
                 self.wait_until(retry_at, rx).await
+            }
+        }
+    }
+
+    // installs what this start needs while still answering commands, so a
+    // stop never waits for a download. Some(_) when a command ended it.
+    async fn prepare_or_stop(
+        &self,
+        rx: &mut mpsc::Receiver<Command>,
+    ) -> Result<Option<Desired>, String> {
+        let cancel = CancellationToken::new();
+        *self
+            .install_cancel
+            .lock()
+            .expect("install cancel lock poisoned") = cancel.clone();
+        let prepare = self.prepare();
+        tokio::pin!(prepare);
+        let mut stop = None;
+        let mut replies = Vec::new();
+        let mut rx_open = true;
+        let prepared = loop {
+            tokio::select! {
+                res = &mut prepare => break res,
+                cmd = rx.recv(), if rx_open => {
+                    let wants = match cmd {
+                        Some(cmd) => self.handle_installing_command(cmd, &mut replies).await,
+                        None => {
+                            rx_open = false;
+                            Some(Desired::Shutdown)
+                        }
+                    };
+                    if let Some(wants) = wants {
+                        cancel.cancel();
+                        if stop != Some(Desired::Shutdown) {
+                            stop = Some(wants);
+                        }
+                    }
+                }
+            }
+        };
+        // a later idle `update` installs with a token nobody has cancelled
+        *self
+            .install_cancel
+            .lock()
+            .expect("install cancel lock poisoned") = CancellationToken::new();
+        if let Some(stop) = stop {
+            self.set_state(InternalState::Stopped).await;
+            for reply in replies {
+                let _ = reply.send(());
+            }
+            return Ok(Some(stop));
+        }
+        prepared.map(|()| None)
+    }
+
+    async fn prepare(&self) -> Result<(), String> {
+        if self.pending_update.swap(false, Ordering::SeqCst)
+            && let Err(e) = self.run_update().await
+        {
+            self.pending_update.store(true, Ordering::SeqCst);
+            if !self.install_cancelled() {
+                tracing::error!(instance = %self.key, error = %e, "queued update failed; retrying on next exit");
+                let text = format!("{e}\nStarting the current build; retrying on the next exit.");
+                self.notify(EventKind::UpdateFailed, text, None);
+            }
+        }
+        self.ensure_version().await
+    }
+
+    // stop, kill and shutdown are answered once the install has wound down
+    async fn handle_installing_command(
+        &self,
+        cmd: Command,
+        replies: &mut Vec<oneshot::Sender<()>>,
+    ) -> Option<Desired> {
+        match cmd {
+            Command::Stop(rtx) => {
+                self.record_admin("stop").await;
+                replies.push(rtx);
+                Some(Desired::Stopped)
+            }
+            Command::Kill(rtx) => {
+                self.record_admin("kill").await;
+                replies.push(rtx);
+                Some(Desired::Stopped)
+            }
+            Command::Shutdown(rtx) => {
+                self.record_admin("shutdown").await;
+                replies.push(rtx);
+                Some(Desired::Shutdown)
+            }
+            // it is about to start anyway
+            Command::Start(rtx)
+            | Command::Restart(_, rtx)
+            | Command::RestartAtRoundEnd(_, rtx)
+            | Command::ForceRestart(rtx) => {
+                let _ = rtx.send(());
+                None
+            }
+            Command::CancelRestart(rtx) => {
+                let _ = rtx.send(false);
+                None
+            }
+            Command::Update(rtx) => {
+                let _ = rtx.send(UpdateOutcome::Failed {
+                    reason: BUSY_INSTALLING.into(),
+                });
+                None
+            }
+            Command::Rollback(rtx) => {
+                let _ = rtx.send(Err::<Rollback, _>(BUSY_INSTALLING.into()));
+                None
             }
         }
     }

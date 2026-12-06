@@ -11,6 +11,7 @@ use std::{
 
 use sqlx::SqlitePool;
 use tokio::sync::{Mutex, broadcast, mpsc, oneshot};
+use tokio_util::sync::CancellationToken;
 
 use crate::{
     config::ServerConfig,
@@ -92,6 +93,8 @@ struct Inner {
     // failures of a freshly installed build that hasn't yet stayed up for
     // healthy_after_secs; None once it has, or when there is nothing to roll back to
     probation: StdMutex<Option<u32>>,
+    // cancels the download of the install in progress, if any
+    install_cancel: StdMutex<CancellationToken>,
     notifier: Notifier,
     // failures reported since the server last stayed up for healthy_after_secs
     alerted: AtomicU32,
@@ -185,6 +188,7 @@ impl Supervisor {
             log_bus,
             pending_update: AtomicBool::new(false),
             probation: StdMutex::new(None),
+            install_cancel: StdMutex::new(CancellationToken::new()),
             notifier: providers.notifier,
             alerted: AtomicU32::new(0),
             game_client,

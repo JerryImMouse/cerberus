@@ -17,6 +17,9 @@ pub enum UpdateError {
     #[error("pinned version `{0}` is not in the manifest")]
     PinNotFound(String),
 
+    #[error("cancelled")]
+    Cancelled,
+
     #[error("invalid hash, expected `{expected}`, got `{got}`")]
     HashMismatch { expected: String, got: String },
 }
