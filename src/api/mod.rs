@@ -13,7 +13,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::{
     config::SharedWatchdogConfig,
-    supervisor::{Status, SupervisorError, Watchdog},
+    supervisor::{Builds, Rollback, Status, SupervisorError, Watchdog},
 };
 
 #[derive(Clone)]
@@ -41,6 +41,7 @@ pub fn router(state: AppState) -> Router {
             "/instances/{key}/force-restart",
             post(force_restart_instance),
         )
+        .route("/instances/{key}/rollback", post(rollback_instance))
         .route("/instances/{key}/silence", post(silence_instance))
         .route("/instances/{key}/unsilence", post(unsilence_instance))
         .route("/instances/{key}/history", get(instance_history))
@@ -205,6 +206,11 @@ async fn metrics(State(state): State<AppState>) -> impl IntoResponse {
         "# HELP cerberus_instance_heartbeat_lost_total Times heartbeat timeout forced a restart."
     );
     let _ = writeln!(buf, "# TYPE cerberus_instance_heartbeat_lost_total counter");
+    let _ = writeln!(
+        buf,
+        "# HELP cerberus_instance_rollbacks_total Switches back to the previous build, by an operator or automatically."
+    );
+    let _ = writeln!(buf, "# TYPE cerberus_instance_rollbacks_total counter");
 
     for (key, sup) in state.watchdog.iter() {
         let label = format!("key=\"{}\"", escape(key));
@@ -256,6 +262,7 @@ async fn metrics(State(state): State<AppState>) -> impl IntoResponse {
         let crashes = total(Kind::Crashed).await;
         let clean_exits = total(Kind::CleanExit).await;
         let hb_lost = total(Kind::HeartbeatLost).await;
+        let rollbacks = total(Kind::Rollback).await;
         let _ = writeln!(buf, "cerberus_instance_starts_total{{{label}}} {starts}");
         let _ = writeln!(buf, "cerberus_instance_crashes_total{{{label}}} {crashes}");
         let _ = writeln!(
@@ -265,6 +272,10 @@ async fn metrics(State(state): State<AppState>) -> impl IntoResponse {
         let _ = writeln!(
             buf,
             "cerberus_instance_heartbeat_lost_total{{{label}}} {hb_lost}"
+        );
+        let _ = writeln!(
+            buf,
+            "cerberus_instance_rollbacks_total{{{label}}} {rollbacks}"
         );
     }
 
@@ -431,6 +442,7 @@ struct InstanceEntry {
     name: String,
     #[serde(flatten)]
     status: Status,
+    builds: Builds,
 }
 
 async fn list_instances(State(state): State<AppState>) -> Json<Vec<InstanceEntry>> {
@@ -440,6 +452,7 @@ async fn list_instances(State(state): State<AppState>) -> Json<Vec<InstanceEntry
             key: key.clone(),
             name: sup.display_name(),
             status: sup.status().await,
+            builds: sup.builds().await,
         });
     }
     Json(out)
@@ -451,9 +464,10 @@ async fn instance_status(
 ) -> Result<Json<InstanceEntry>, Response> {
     let sup = state.watchdog.get(&key).ok_or_else(not_found)?;
     Ok(Json(InstanceEntry {
-        key,
         name: sup.display_name(),
         status: sup.status().await,
+        builds: sup.builds().await,
+        key,
     }))
 }
 
@@ -565,6 +579,20 @@ async fn update_instance(
     Ok(Json(outcome))
 }
 
+async fn rollback_instance(
+    State(state): State<AppState>,
+    Path(key): Path<String>,
+) -> Result<Json<Rollback>, Response> {
+    let rollback = state
+        .watchdog
+        .get(&key)
+        .ok_or_else(not_found)?
+        .rollback()
+        .await
+        .map_err(sup_err)?;
+    Ok(Json(rollback))
+}
+
 async fn ping_instance(State(state): State<AppState>, Path(key): Path<String>) -> StatusCode {
     if let Some(sup) = state.watchdog.get(&key) {
         sup.record_ping().await;
@@ -667,7 +695,7 @@ fn not_found() -> Response {
 fn sup_err(e: SupervisorError) -> Response {
     let status = match e {
         SupervisorError::TaskGone => StatusCode::SERVICE_UNAVAILABLE,
-        SupervisorError::NoApiPort => StatusCode::CONFLICT,
+        SupervisorError::NoApiPort | SupervisorError::Rollback(_) => StatusCode::CONFLICT,
     };
     (status, e.to_string()).into_response()
 }
@@ -706,8 +734,15 @@ mod test {
         }
     }
 
-    #[tokio::test]
-    async fn shutdown_does_not_wait_for_log_tails() {
+    struct TestApi {
+        watchdog: Arc<Watchdog>,
+        port: u16,
+        shutdown: CancellationToken,
+        server: tokio::task::JoinHandle<std::io::Result<()>>,
+        _dir: tempfile::TempDir,
+    }
+
+    async fn test_api() -> TestApi {
         let dir = tempfile::tempdir().unwrap();
         let db = crate::db::setup(dir.path().join("db.sqlite"))
             .await
@@ -744,6 +779,55 @@ mod test {
                 .with_graceful_shutdown(async move { stop.cancelled().await })
                 .await
         });
+        TestApi {
+            watchdog,
+            port,
+            shutdown,
+            server,
+            _dir: dir,
+        }
+    }
+
+    #[tokio::test]
+    async fn rollback_route_and_builds_in_status() {
+        let api = test_api().await;
+        let client = reqwest::Client::new();
+        let res = client
+            .post(format!(
+                "http://127.0.0.1:{}/instances/a/rollback",
+                api.port
+            ))
+            .bearer_auth(GOOD)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::CONFLICT);
+        assert!(res.text().await.unwrap().contains("no previous build"));
+
+        let status: serde_json::Value = client
+            .get(format!("http://127.0.0.1:{}/instances/a/status", api.port))
+            .bearer_auth(GOOD)
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        let builds = &status["builds"];
+        for field in ["current", "previous", "skipped", "pinned"] {
+            assert!(builds.get(field).is_some(), "builds.{field} in {status}");
+        }
+    }
+
+    #[tokio::test]
+    async fn shutdown_does_not_wait_for_log_tails() {
+        let TestApi {
+            watchdog,
+            port,
+            shutdown,
+            server,
+            _dir,
+        } = test_api().await;
 
         let tail = reqwest::Client::new()
             .get(format!("http://127.0.0.1:{port}/instances/a/logs"))

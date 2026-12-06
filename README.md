@@ -13,6 +13,7 @@ Does the same job as [SS14.Watchdog](https://github.com/space-wizards/SS14.Watch
 - Live log tail: `cerberus logs -f <server>`.
 - History of every start, exit, crash and admin command in SQLite. `cerberus history <server>` shows what happened at 3am.
 - Silence noisy servers without touching the process: `cerberus silence <server>`.
+- Roll back a bad build in one command, or automatically when a fresh build keeps crashing. Pin a server to a version.
 - Reload the config without restarting the daemon. Running servers keep going; new config kicks in when they next stop.
 - Talks to SS14 game servers exactly like the C# watchdog does (same `watchdog.token` cvar, same `/server_api/{key}/ping`, same `/shutdown` and `/update` on the game server), so existing SS14 configs drop in unchanged.
 
@@ -121,6 +122,36 @@ autostart = true            # false = stay stopped until `cerberus start`
 
 With `autostart = false` the server is not started when the daemon starts. It stays stopped until `cerberus start <key>`, then it is supervised as usual. Handy for sandbox and mapping servers you bring up on demand. An `update` on such a server while it is stopped installs the new build but does not start it.
 
+## Rolling back a bad build
+
+An update keeps the build it replaces in `instances/<key>/bin.prev`. When the new one misbehaves:
+
+```bash
+cerberus rollback mymain
+```
+
+That stops the server the normal way, switches to the previous build and starts it again (a stopped server stays stopped). The version you left is skipped from then on: `update` and Robust.Cdn notifications won't install it again, the next newer build installs as usual. Run `rollback` once more to go back to it.
+
+To have cerberus do it for you:
+
+```toml
+[servers.mymain]
+update.auto_rollback_after = 3   # failures in a row
+```
+
+A freshly installed build that crashes, loses its heartbeat or fails to start that many times in a row without ever staying up for `healthy_after_secs` is rolled back and started right away. Off unless set.
+
+To hold a server on one version:
+
+```toml
+[servers.mymain]
+update.pin = "1a2b3c4d"
+```
+
+The pinned build is installed on the next start if another one is running, updates never move away from it, and `rollback` refuses until you remove the pin. If the pinned version can't be installed, the current build starts anyway and the error is logged.
+
+`cerberus status mymain` shows all of it under `builds`: `current`, `previous`, `skipped` and `pinned`.
+
 ## CLI
 
 Every command takes an instance target, either bare or `daemon/key` when you have multiple daemons:
@@ -135,6 +166,7 @@ cerberus restart mymain --at-round-end --reason "Applying config"   # wait for t
 cerberus cancel-restart mymain    # drop a pending --at-round-end restart
 cerberus force-restart mymain     # SIGKILL now
 cerberus stop mymain              # graceful stop, don't restart
+cerberus rollback mymain          # back to the previous build, see "Rolling back a bad build"
 cerberus update mymain            # checks the manifest; if there is an update, tells the server to shut down when it wants and applies on exit. If no update, does nothing.
 cerberus silence mymain
 cerberus unsilence mymain
@@ -205,6 +237,7 @@ POST /instances/{key}/restart-at-round-end      (optional body {"reason": "..."}
 POST /instances/{key}/cancel-restart            (409 if nothing is pending)
 POST /instances/{key}/force-restart
 POST /instances/{key}/update
+POST /instances/{key}/rollback                  (409 if there is nothing to roll back to)
 POST /instances/{key}/silence
 POST /instances/{key}/unsilence
 GET  /instances/{key}/history?limit=50
@@ -235,6 +268,7 @@ cerberus_instance_starts_total
 cerberus_instance_crashes_total
 cerberus_instance_clean_exits_total
 cerberus_instance_heartbeat_lost_total
+cerberus_instance_rollbacks_total
 ```
 
 Crash counter only bumps on non-zero exits and signal deaths. When someone shuts a server down cleanly in-game, that goes into `clean_exits_total` and does not spend backoff budget.
@@ -266,7 +300,6 @@ Needs Rust 1.94+.
 
 - One container per instance. Right now all game servers are subprocesses of the cerberus container.
 - Notification hooks (Discord/Slack webhook when things go wrong).
-- Version pin and rollback.
 - Other supported update methods, only manifest for now. Because this method is the most powerful.
 
 ## License

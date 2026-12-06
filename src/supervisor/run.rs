@@ -97,6 +97,14 @@ impl Inner {
                 *failures = 0;
                 None
             }
+            RunOutcome::Crashed { .. }
+            | RunOutcome::HeartbeatLost { .. }
+            | RunOutcome::SpawnFailed(_)
+                if self.auto_rollback().await =>
+            {
+                *failures = 0;
+                None
+            }
             RunOutcome::Crashed { uptime, status } => {
                 let wait = self.next_backoff(failures, uptime);
                 tracing::warn!(
@@ -174,6 +182,15 @@ impl Inner {
                 let _ = rtx.send(self.update_stopped().await);
                 // an update never decides whether the server runs: a stopped
                 // server stays stopped, a failed or backing-off one keeps retrying
+                None
+            }
+            Command::Rollback(rtx) => {
+                let rolled = match self.plan_rollback().await {
+                    Ok(plan) => self.roll_back(plan, "operator").await,
+                    Err(e) => Err(e),
+                };
+                let _ = rtx.send(rolled);
+                // like an update, it never decides whether the server runs
                 None
             }
             Command::Shutdown(rtx) => {
