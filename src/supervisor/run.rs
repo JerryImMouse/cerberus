@@ -152,6 +152,11 @@ impl Inner {
     // idle = no process: stopped, backing off or waiting to retry a failed start
     pub(super) async fn handle_idle_command(&self, cmd: Command) -> Option<Desired> {
         match cmd {
+            Command::Start(rtx) => {
+                self.record_admin("start").await;
+                let _ = rtx.send(());
+                Some(Desired::Running)
+            }
             Command::Stop(rtx) => {
                 self.record_admin("stop").await;
                 self.set_state(InternalState::Stopped).await;
