@@ -2,7 +2,7 @@ use std::sync::{Arc, atomic::Ordering};
 
 use serde::Serialize;
 
-use super::{Inner, spec::instance_bin_dir, state::InternalState};
+use super::{Inner, state::InternalState};
 use crate::{
     config::{ServerConfig, UpdateType},
     db,
@@ -37,19 +37,31 @@ impl Inner {
     }
 
     pub(super) async fn ensure_version(&self) -> Result<(), String> {
+        let bin = self.bin_dir();
         match self.current_version().await? {
-            Some(_) => Ok(()),
-            None => self.run_update().await.map(|_| ()),
+            Some(_) if bin.is_dir() => Ok(()),
+            Some(recorded) => {
+                tracing::warn!(
+                    instance = %self.key, %recorded, bin = %bin.display(),
+                    "installed version is missing on disk; reinstalling"
+                );
+                self.install(None).await.map(|_| ())
+            }
+            None => self.install(None).await.map(|_| ()),
         }
     }
 
     // Ok(true) when a new version was installed, Ok(false) when already current
     pub(super) async fn run_update(&self) -> Result<bool, String> {
         let current = self.current_version().await?;
+        self.install(current).await
+    }
+
+    async fn install(&self, current: Option<String>) -> Result<bool, String> {
         // the provider creates the instance dir along with its staging dir
         let installed = self
             .updater()
-            .run_update(current.clone(), instance_bin_dir(&self.key))
+            .run_update(current.clone(), self.bin_dir())
             .await
             .map_err(|e| e.to_string())?;
         let Some(new_version) = installed else {
@@ -58,14 +70,9 @@ impl Inner {
                 None => Err("no version installed and the manifest has no builds".to_string()),
             };
         };
-        let res = if current.is_some() {
-            db::server::update_version(&self.db, &self.key, &new_version).await
-        } else {
-            db::server::create(&self.db, &self.key, &new_version)
-                .await
-                .map(|_| ())
-        };
-        res.map_err(|e| e.to_string())?;
+        db::server::set_version(&self.db, &self.key, &new_version)
+            .await
+            .map_err(|e| e.to_string())?;
         Ok(true)
     }
 

@@ -19,10 +19,15 @@ pub async fn create(d: &SqlitePool, key: &str, version: &str) -> DResult<Server>
     .await?)
 }
 
-pub async fn update_version(d: &SqlitePool, key: &str, version: &str) -> DResult<()> {
-    sqlx::query!("UPDATE servers SET version = ? WHERE key = ?", version, key)
-        .execute(d)
-        .await?;
+pub async fn set_version(d: &SqlitePool, key: &str, version: &str) -> DResult<()> {
+    sqlx::query(
+        "INSERT INTO servers (key, version) VALUES (?, ?)
+         ON CONFLICT (key) DO UPDATE SET version = excluded.version",
+    )
+    .bind(key)
+    .bind(version)
+    .execute(d)
+    .await?;
     Ok(())
 }
 

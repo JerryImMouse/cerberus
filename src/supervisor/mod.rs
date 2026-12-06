@@ -1,6 +1,7 @@
 //! one supervisor per server: spawns it, restarts on crash, honors admin commands.
 
 use std::{
+    path::PathBuf,
     sync::{Arc, RwLock as StdRwLock, atomic::AtomicBool},
     time::{Duration, Instant},
 };
@@ -75,6 +76,7 @@ struct Inner {
     provider: Arc<dyn InstanceProvider>,
     updater: StdRwLock<Arc<dyn UpdateProvider>>,
     admin_base_url: String,
+    instance_root: PathBuf,
     silenced: SilenceRegistry,
     log_bus: LogBus,
     // set by `update` when a new version is found and drained on next exit
@@ -107,6 +109,7 @@ impl Inner {
 struct Providers {
     instance: Arc<dyn InstanceProvider>,
     update: Arc<dyn UpdateProvider>,
+    instance_root: PathBuf,
 }
 
 impl Supervisor {
@@ -124,6 +127,7 @@ impl Supervisor {
                 log_bus.clone(),
             )),
             update: update::build_updater(&server),
+            instance_root: PathBuf::from(INSTANCE_ROOT),
         };
         Self::spawn_with(
             key,
@@ -160,6 +164,7 @@ impl Supervisor {
             provider: providers.instance,
             updater: StdRwLock::new(providers.update),
             admin_base_url,
+            instance_root: providers.instance_root,
             silenced,
             log_bus,
             pending_update: AtomicBool::new(false),
