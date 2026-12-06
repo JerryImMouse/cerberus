@@ -3,7 +3,7 @@ use std::{
     io,
     path::Path,
     process::{ExitStatus, Stdio},
-    sync::{Arc, RwLock},
+    sync::{Arc, LazyLock, Mutex, RwLock},
     time::Duration,
 };
 
@@ -20,6 +20,39 @@ use super::{IResult, InstanceHandle, InstanceProvider, InstanceSpec};
 const STOP_GRACE: Duration = Duration::from_secs(30);
 
 const LOG_BROADCAST_CAP: usize = 256;
+
+// every running server, so a forced exit can take them down: kill_on_drop
+// doesn't run when the process exits
+static RUNNING: LazyLock<Mutex<HashSet<u32>>> = LazyLock::new(Default::default);
+
+/// SIGKILLs every server this process started that is still running.
+pub fn kill_all() {
+    let pids = RUNNING.lock().unwrap_or_else(|e| e.into_inner());
+    #[cfg(unix)]
+    for &pid in pids.iter() {
+        use nix::{
+            sys::signal::{Signal, kill},
+            unistd::Pid,
+        };
+        if let Ok(pid) = i32::try_from(pid) {
+            let _ = kill(Pid::from_raw(pid), Signal::SIGKILL);
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = pids;
+}
+
+fn set_running(pid: u32, running: bool) {
+    if pid == 0 {
+        return;
+    }
+    let mut pids = RUNNING.lock().unwrap_or_else(|e| e.into_inner());
+    if running {
+        pids.insert(pid);
+    } else {
+        pids.remove(&pid);
+    }
+}
 
 pub type SilenceRegistry = Arc<RwLock<HashSet<String>>>;
 pub type LogBus = Arc<RwLock<HashMap<String, broadcast::Sender<String>>>>;
@@ -68,6 +101,7 @@ impl InstanceProvider for ProcessInstanceProvider {
         let mut child = command.spawn()?;
 
         let pid = child.id().unwrap_or_default();
+        set_running(pid, true);
         let id = spec.id.clone();
         tracing::info!(
             instance = %id, version = %spec.version, pid,
@@ -99,22 +133,9 @@ impl InstanceProvider for ProcessInstanceProvider {
         let kill_c = kill.clone();
         let id_c = id.clone();
         let wait: JoinHandle<io::Result<ExitStatus>> = tokio::spawn(async move {
-            tokio::select! {
-                biased;
-                _ = kill_c.cancelled() => {
-                    tracing::warn!(instance = %id_c, "force kill requested");
-                    child.kill().await?;
-                    child.wait().await
-                }
-                _ = stop_c.cancelled() => terminate(&id_c, &mut child, pid, STOP_GRACE).await,
-                status = child.wait() => {
-                    match &status {
-                        Ok(s) => tracing::info!(instance = %id_c, status = %s, "instance exited on its own"),
-                        Err(e) => tracing::error!(instance = %id_c, error = %e, "waiting on instance failed"),
-                    }
-                    status
-                }
-            }
+            let status = supervise_child(&id_c, &mut child, pid, stop_c, kill_c).await;
+            set_running(pid, false);
+            status
         });
 
         Ok(InstanceHandle {
@@ -125,6 +146,31 @@ impl InstanceProvider for ProcessInstanceProvider {
             stop,
             kill,
         })
+    }
+}
+
+async fn supervise_child(
+    id: &str,
+    child: &mut Child,
+    pid: u32,
+    stop: CancellationToken,
+    kill: CancellationToken,
+) -> io::Result<ExitStatus> {
+    tokio::select! {
+        biased;
+        _ = kill.cancelled() => {
+            tracing::warn!(instance = %id, "force kill requested");
+            child.kill().await?;
+            child.wait().await
+        }
+        _ = stop.cancelled() => terminate(id, child, pid, STOP_GRACE).await,
+        status = child.wait() => {
+            match &status {
+                Ok(s) => tracing::info!(instance = %id, status = %s, "instance exited on its own"),
+                Err(e) => tracing::error!(instance = %id, error = %e, "waiting on instance failed"),
+            }
+            status
+        }
     }
 }
 

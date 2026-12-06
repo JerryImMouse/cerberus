@@ -249,6 +249,8 @@ cargo build --release
 ./target/release/cerberus --config ./cerberus.toml daemon
 ```
 
+Ctrl-C or SIGTERM stops every server gracefully before the daemon exits. A second one SIGKILLs the servers and exits right away.
+
 Needs Rust 1.94+.
 
 ## Not done yet
