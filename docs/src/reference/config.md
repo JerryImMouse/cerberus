@@ -20,7 +20,7 @@ Keys without a default are required.
 | Key | Default | Meaning |
 |---|---|---|
 | `level` | | Default level: `error`, `warn`, `info`, `debug`, `trace`. |
-| `overrides` | | Table of target = level. Required, may be empty. |
+| `overrides` | `{}` | Table of target = level. |
 | `console.enabled` | | Log to stdout. The `[logging.console]` table is optional, its keys are not. |
 | `console.ansi` | | Colours. |
 | `console.compact` | | The shorter line format. |
