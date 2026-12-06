@@ -38,6 +38,9 @@ mod daemon_impl {
     ) -> Result<(), Box<dyn std::error::Error>> {
         use crate::{api, db, logging};
         let loki_info = logging::setup(cfg.clone())?;
+        for warning in cfg.warnings() {
+            tracing::warn!("{warning}");
+        }
         let db = db::setup(&cfg.database.file).await?;
         let admin_base_url = local_base_url(&cfg.admin.bind);
 

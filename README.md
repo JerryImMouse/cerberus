@@ -82,6 +82,8 @@ update.manifest_url = "https://wizards.cdn.spacestation14.com/fork/wizards/manif
 
 `api.token` is what the game server proves its identity with. `api.port` is the game server's own status port (must match its `config.toml`) - cerberus uses it to send `/shutdown` and `/update`.
 
+Use `https://` for `manifest_url`. The build's sha256 comes from the same manifest, so over plain http anyone on the path can hand cerberus their own build. Cerberus warns at startup and on `reload` when a manifest is plain http on anything but localhost.
+
 For a private CDN with Basic auth:
 
 ```toml

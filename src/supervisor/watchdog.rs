@@ -114,6 +114,10 @@ impl Watchdog {
         let mut added_ignored = Vec::new();
         let mut removed_ignored = Vec::new();
 
+        for warning in new_cfg.warnings() {
+            tracing::warn!("{warning}");
+        }
+
         // config is source of truth for silence; runtime toggles are wiped by reload
         {
             let mut set = self.silenced.write().expect("silence registry poisoned");
