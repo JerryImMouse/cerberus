@@ -1,0 +1,19 @@
+[book]
+title = "Cerberus"
+description = "A watchdog and CLI for Space Station 14 servers"
+authors = ["JerryImMouse"]
+language = "en"
+src = "src"
+
+[output.html]
+site-url = "/cerberus/"
+default-theme = "light"
+preferred-dark-theme = "navy"
+git-repository-url = "https://github.com/JerryImMouse/cerberus"
+edit-url-template = "https://github.com/JerryImMouse/cerberus/edit/master/docs/{path}"
+
+[output.html.search]
+enable = true
+
+[output.html.print]
+enable = true
