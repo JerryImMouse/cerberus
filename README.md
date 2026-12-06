@@ -9,7 +9,7 @@ Does the same job as [SS14.Watchdog](https://github.com/space-wizards/SS14.Watch
 - Restarts servers when they die. If one keeps crashing, it backs off instead of hammering the CDN.
 - HTTP API and CLI. The CLI is the same binary as the daemon, or you can build a CLI-only binary and put it on your laptop.
 - One CLI can talk to multiple daemons at once. `cerberus list` aggregates all your servers across all cerberus hosts you configured.
-- Prometheus metrics at `/metrics`, ready for Grafana.
+- Prometheus metrics at `/metrics`, with Grafana dashboards and alert rules ready to use.
 - Live log tail: `cerberus logs -f <server>`.
 - Discord and Telegram notifications when a server crashes, recovers, updates or rolls back, through a proxy if you need one.
 - History of every start, exit, crash and admin command in SQLite. `cerberus history <server>` shows what happened at 3am, and `-o` shows what the server printed right before it crashed.
@@ -294,27 +294,37 @@ Game server routes take HTTP Basic auth with `user=<key>`, `pass=<api.token>`, m
 POST /server_api/{key}/ping
 ```
 
-## Grafana
+## Grafana and alerts
 
-`grafana/datasources.yml` wires up both Prometheus and Loki. Prometheus is the default. Open `http://localhost:3000`, anonymous admin is on. Try `cerberus_instance_up{key="mymain"}` in Explore.
+The compose stack comes with two dashboards, in a **Cerberus** folder at `http://localhost:3000` (anonymous admin is on):
 
-Available metrics:
+- **Cerberus overview**: every server at a glance. How many run, are down or stopped, a table with state, version, uptime and last heartbeat, a timeline of states, and crashes, lost heartbeats and starts over time. Rollbacks show up as annotations. Click a server to open it.
+- **Cerberus instance**: one server in detail, with its logs from Loki next to the numbers. The logs need `[logging.loki]` enabled in `cerberus.toml`.
+
+They're plain JSON in `grafana/dashboards/` and pick their datasources from variables, so you can import them into your own Grafana too (Dashboards → New → Import). The provisioned copies are read-only; save a copy to change them.
+
+`prometheus/alerts.yml` has alert rules, loaded by the compose Prometheus: cerberus unreachable, a server down for 10 minutes, a crash loop, a lost heartbeat, a rollback. Point an Alertmanager at Prometheus, or use them as a starting point for Grafana alerting. `prometheus/alerts_test.yml` tests them with `promtool test rules`.
+
+Available metrics, all labelled with the server's `key`:
 
 ```
-cerberus_instance_up
+cerberus_instance_up                    1 while running
+cerberus_instance_state                 1 for the current state, by state="running|starting|updating|stopping|stopped|backoff|failed"
+cerberus_instance_info                  always 1, with name="..." and version="..." (the installed build)
 cerberus_instance_uptime_seconds
-cerberus_instance_last_ping_seconds
+cerberus_instance_last_ping_seconds     -1 if it never pinged
 cerberus_instance_backoff_seconds
-cerberus_instance_failures
+cerberus_instance_failures              failures in a row
 cerberus_instance_silenced
 cerberus_instance_starts_total
 cerberus_instance_crashes_total
 cerberus_instance_clean_exits_total
 cerberus_instance_heartbeat_lost_total
 cerberus_instance_rollbacks_total
+cerberus_build_info                     always 1, with cerberus's own version="..."
 ```
 
-Crash counter only bumps on non-zero exits and signal deaths. When someone shuts a server down cleanly in-game, that goes into `clean_exits_total` and does not spend backoff budget.
+Crash counter only bumps on non-zero exits and signal deaths. When someone shuts a server down cleanly in-game, that goes into `clean_exits_total` and does not spend backoff budget. `cerberus_instance_up` can't tell a server you stopped from one that keeps crashing; `cerberus_instance_state` can.
 
 ## .NET version
 

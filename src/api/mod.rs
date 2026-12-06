@@ -212,10 +212,35 @@ async fn metrics(State(state): State<AppState>) -> impl IntoResponse {
         "# HELP cerberus_instance_rollbacks_total Switches back to the previous build, by an operator or automatically."
     );
     let _ = writeln!(buf, "# TYPE cerberus_instance_rollbacks_total counter");
+    let _ = writeln!(
+        buf,
+        "# HELP cerberus_instance_state 1 for the state the instance is in, 0 for the others."
+    );
+    let _ = writeln!(buf, "# TYPE cerberus_instance_state gauge");
+    let _ = writeln!(
+        buf,
+        "# HELP cerberus_instance_info Name and installed version of each instance; value is always 1."
+    );
+    let _ = writeln!(buf, "# TYPE cerberus_instance_info gauge");
 
     for (key, sup) in state.watchdog.iter() {
         let label = format!("key=\"{}\"", escape(key));
         let status = sup.status().await;
+        let current = status_name(&status);
+        for state in STATES {
+            let _ = writeln!(
+                buf,
+                "cerberus_instance_state{{{label},state=\"{state}\"}} {}",
+                u8::from(state == current)
+            );
+        }
+        let version = sup.builds().await.current.unwrap_or_default();
+        let _ = writeln!(
+            buf,
+            "cerberus_instance_info{{{label},name=\"{}\",version=\"{}\"}} 1",
+            escape(&sup.display_name()),
+            escape(&version)
+        );
         let (up, uptime, last_ping, backoff_s, failures) = match &status {
             Status::Running {
                 uptime_secs,
@@ -284,6 +309,23 @@ async fn metrics(State(state): State<AppState>) -> impl IntoResponse {
         [("Content-Type", "text/plain; version=0.0.4; charset=utf-8")],
         buf,
     )
+}
+
+// every state Status can report, as it names them in JSON
+const STATES: [&str; 7] = [
+    "stopped", "starting", "running", "backoff", "stopping", "updating", "failed",
+];
+
+fn status_name(status: &Status) -> &'static str {
+    match status {
+        Status::Stopped => "stopped",
+        Status::Starting => "starting",
+        Status::Running { .. } => "running",
+        Status::Backoff { .. } => "backoff",
+        Status::Stopping => "stopping",
+        Status::Updating => "updating",
+        Status::Failed { .. } => "failed",
+    }
 }
 
 fn escape(s: &str) -> String {
@@ -843,6 +885,64 @@ mod test {
         for field in ["current", "previous", "skipped", "pinned"] {
             assert!(builds.get(field).is_some(), "builds.{field} in {status}");
         }
+    }
+
+    #[test]
+    fn state_names_match_the_status_json() {
+        let cases = [
+            Status::Stopped,
+            Status::Starting,
+            Status::Running {
+                pid: 1,
+                version: "v".into(),
+                uptime_secs: 0,
+                last_ping_secs_ago: None,
+                restart_at_round_end: None,
+            },
+            Status::Backoff {
+                wait_secs: 0,
+                failures: 0,
+            },
+            Status::Stopping,
+            Status::Updating,
+            Status::Failed {
+                reason: String::new(),
+                retry_in_secs: 0,
+                failures: 0,
+            },
+        ];
+        for status in cases {
+            let json = serde_json::to_value(&status).unwrap();
+            assert_eq!(json["state"], status_name(&status));
+            assert!(STATES.contains(&status_name(&status)));
+        }
+    }
+
+    #[tokio::test]
+    async fn metrics_tell_the_state_and_version() {
+        let api = test_api().await;
+        let text = reqwest::get(format!("http://127.0.0.1:{}/metrics", api.port))
+            .await
+            .unwrap()
+            .text()
+            .await
+            .unwrap();
+        assert!(
+            text.contains("cerberus_instance_state{key=\"a\",state=\"stopped\"} 1"),
+            "{text}"
+        );
+        assert!(
+            text.contains("cerberus_instance_state{key=\"a\",state=\"running\"} 0"),
+            "{text}"
+        );
+        assert_eq!(
+            text.matches("cerberus_instance_state{key=\"a\"").count(),
+            STATES.len()
+        );
+        assert!(
+            text.contains("cerberus_instance_info{key=\"a\",name=\"a\",version=\"\"} 1"),
+            "{text}"
+        );
     }
 
     #[tokio::test]
