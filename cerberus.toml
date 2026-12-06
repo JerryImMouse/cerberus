@@ -46,3 +46,10 @@ autostart = true            # false -> stays stopped until `cerberus start syndi
 # cpus = "0-2,16-18"        # pin to these CPUs from the first instruction (Linux only)
 # [servers.syndicate.environment]
 # DOTNET_gcServer = "1"
+
+# Optional: tell Discord or Telegram when a server crashes, recovers, updates
+# or rolls back. See the README for events, filters and proxies.
+# [notifications.discord]
+# type = "discord"
+# webhook = "https://discord.com/api/webhooks/..."
+# proxy = "socks5h://127.0.0.1:1080"

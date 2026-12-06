@@ -72,6 +72,7 @@ pub enum Command {
     },
     // reload is a daemon-level op, not per-instance
     Reload,
+    TestNotify,
     Silence {
         target: String,
     },
@@ -131,6 +132,29 @@ impl Cli {
                 println!("{}", serde_json::to_string_pretty(&body)?);
             }
 
+            Command::TestNotify => {
+                let (_, client) = ctx.pick_single()?;
+                let body: Value = client
+                    .request(reqwest::Method::POST, "/notifications/test", None)
+                    .await?;
+                let results = body.as_object().cloned().unwrap_or_default();
+                if results.is_empty() {
+                    println!("no notifications configured");
+                }
+                let mut failed = 0;
+                for (name, result) in &results {
+                    match result.get("error").and_then(Value::as_str) {
+                        Some(error) => {
+                            failed += 1;
+                            println!("{name}: failed: {error}");
+                        }
+                        None => println!("{name}: sent"),
+                    }
+                }
+                if failed > 0 {
+                    return Err(format!("{failed} notifier(s) failed").into());
+                }
+            }
             Command::Status { target } => {
                 let (client, key) = ctx.resolve(&target)?;
                 let body: Value = client

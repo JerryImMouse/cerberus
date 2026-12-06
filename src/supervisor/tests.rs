@@ -26,6 +26,7 @@ mod harness {
         config::ServerConfig,
         db,
         instances::{IResult, InstanceHandle, InstanceProvider, InstanceSpec, OutputTail},
+        notify::{Event, Notifier},
         supervisor::{Providers, Status, Supervisor},
         updates::{UResult, UpdateError, UpdatePolicy, UpdateProvider},
     };
@@ -180,6 +181,7 @@ mod harness {
         pub instances: Arc<FakeInstances>,
         pub updater: Arc<FakeUpdater>,
         pub dir: tempfile::TempDir,
+        events: StdMutex<tokio::sync::mpsc::Receiver<Event>>,
     }
 
     impl Harness {
@@ -208,6 +210,7 @@ mod harness {
             let instances = Arc::new(FakeInstances::default());
             let updater = Arc::new(FakeUpdater::default());
             prepare(&instances, &updater);
+            let (notifier, events) = Notifier::capture();
             let sup = Supervisor::spawn_with(
                 "test".into(),
                 Arc::new(server),
@@ -219,6 +222,7 @@ mod harness {
                     instance: instances.clone(),
                     update: updater.clone(),
                     instance_root: dir.path().join("instances"),
+                    notifier,
                 },
             );
             Self {
@@ -226,6 +230,7 @@ mod harness {
                 instances,
                 updater,
                 dir,
+                events: StdMutex::new(events),
             }
         }
 
@@ -242,6 +247,15 @@ mod harness {
                     .join("version"),
             )
             .ok()
+        }
+
+        pub fn notified(&self) -> Vec<(crate::config::EventKind, String)> {
+            let mut events = self.events.lock().unwrap();
+            let mut out = Vec::new();
+            while let Ok(e) = events.try_recv() {
+                out.push((e.kind, e.text));
+            }
+            out
         }
 
         pub fn spawns(&self) -> usize {
@@ -684,4 +698,87 @@ async fn crash_output_can_be_turned_off() {
     h.instances.crash();
     h.wait_for("backoff", harness::backing_off).await;
     assert_eq!(last_incident(&h).await.output, None);
+}
+
+use crate::config::EventKind;
+
+fn kinds(events: &[(EventKind, String)]) -> Vec<EventKind> {
+    events.iter().map(|(k, _)| *k).collect()
+}
+
+#[tokio::test]
+async fn crash_loop_is_reported_three_times_then_muted() {
+    let h = harness::Harness::new("restart_min_secs = 1\nrestart_max_secs = 1", Some("v1")).await;
+    for _ in 0..4 {
+        h.wait_for("running", harness::running).await;
+        h.instances.crash();
+        h.wait_for("backoff", harness::backing_off).await;
+    }
+    let events = h.notified();
+    assert_eq!(kinds(&events), [EventKind::Crashed; 3]);
+    assert!(
+        events[0].1.starts_with("Exited with exit status: 1 after"),
+        "{}",
+        events[0].1
+    );
+    assert!(
+        events[2].1.contains("muting until it recovers"),
+        "{}",
+        events[2].1
+    );
+}
+
+#[tokio::test]
+async fn recovery_is_reported_once_it_stays_up() {
+    let h = harness::Harness::new("healthy_after_secs = 0", Some("v1")).await;
+    h.wait_for("running", harness::running).await;
+    // a healthy run without failures before it says nothing
+    sleep(Duration::from_millis(100)).await;
+    assert!(h.notified().is_empty());
+
+    h.instances.crash();
+    h.wait_for("backoff", harness::backing_off).await;
+    h.wait_for("running again", harness::running).await;
+    sleep(Duration::from_millis(100)).await;
+    let events = h.notified();
+    assert_eq!(kinds(&events), [EventKind::Crashed, EventKind::Recovered]);
+    assert!(events[1].1.contains("after 1 failure"), "{}", events[1].1);
+}
+
+#[tokio::test]
+async fn updates_and_rollbacks_are_reported() {
+    let h = harness::Harness::new("autostart = false", Some("v1")).await;
+    h.updater.set_latest("v2");
+    h.sup.update().await.unwrap();
+    h.sup.rollback().await.unwrap();
+    h.updater.set_latest("v3");
+    h.updater.download_broken.store(true, Ordering::SeqCst);
+    h.sup.update().await.unwrap();
+    let events = h.notified();
+    assert_eq!(
+        kinds(&events),
+        [
+            EventKind::UpdateInstalled,
+            EventKind::RolledBack,
+            EventKind::UpdateFailed
+        ]
+    );
+    assert_eq!(events[0].1, "v1 → v2");
+    assert!(
+        events[1].1.starts_with("v2 → v1, by an operator"),
+        "{}",
+        events[1].1
+    );
+}
+
+#[tokio::test]
+async fn failed_start_is_reported() {
+    let h = harness::Harness::with("", Some("v1"), |i, _| {
+        i.broken.store(true, Ordering::SeqCst);
+    })
+    .await;
+    h.wait_for("failed", harness::failed).await;
+    let events = h.notified();
+    assert_eq!(kinds(&events), [EventKind::StartFailed]);
+    assert!(events[0].1.contains("binary is broken"), "{}", events[0].1);
 }

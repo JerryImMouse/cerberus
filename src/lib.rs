@@ -14,6 +14,8 @@ pub mod instances;
 #[cfg(feature = "daemon")]
 pub mod logging;
 #[cfg(feature = "daemon")]
+pub mod notify;
+#[cfg(feature = "daemon")]
 pub mod supervisor;
 #[cfg(feature = "daemon")]
 pub mod updates;

@@ -47,6 +47,7 @@ pub fn router(state: AppState) -> Router {
         .route("/instances/{key}/history", get(instance_history))
         .route("/instances/{key}/logs", get(instance_logs))
         .route("/reload", post(reload_config))
+        .route("/notifications/test", post(test_notifications))
         .layer(middleware::from_fn_with_state(state.clone(), require_admin));
 
     // update accepts either admin bearer (from the CLI) or basic key:apiToken
@@ -688,6 +689,31 @@ async fn reload_config(
     }
 }
 
+#[derive(Serialize)]
+struct Delivery {
+    ok: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    error: Option<String>,
+}
+
+async fn test_notifications(
+    State(state): State<AppState>,
+) -> Json<std::collections::BTreeMap<String, Delivery>> {
+    let results = state.watchdog.notifier().test().await;
+    Json(
+        results
+            .into_iter()
+            .map(|(name, res)| {
+                let delivery = Delivery {
+                    ok: res.is_ok(),
+                    error: res.err(),
+                };
+                (name, delivery)
+            })
+            .collect(),
+    )
+}
+
 fn not_found() -> Response {
     (StatusCode::NOT_FOUND, "unknown instance").into_response()
 }
@@ -817,6 +843,22 @@ mod test {
         for field in ["current", "previous", "skipped", "pinned"] {
             assert!(builds.get(field).is_some(), "builds.{field} in {status}");
         }
+    }
+
+    #[tokio::test]
+    async fn notification_test_reports_each_notifier() {
+        let api = test_api().await;
+        let res = reqwest::Client::new()
+            .post(format!("http://127.0.0.1:{}/notifications/test", api.port))
+            .bearer_auth(GOOD)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::OK);
+        assert_eq!(
+            res.json::<serde_json::Value>().await.unwrap(),
+            serde_json::json!({})
+        );
     }
 
     #[tokio::test]

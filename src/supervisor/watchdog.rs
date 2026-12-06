@@ -13,6 +13,7 @@ use super::Supervisor;
 use crate::{
     config::{SharedWatchdogConfig, WatchdogConfig},
     instances::{LogBus, SilenceRegistry, new_log_broadcaster},
+    notify::Notifier,
 };
 
 pub struct Watchdog {
@@ -23,6 +24,7 @@ pub struct Watchdog {
     log_bus: LogBus,
     config_path: PathBuf,
     closing: CancellationToken,
+    notifier: Notifier,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -53,6 +55,7 @@ impl Watchdog {
             }
         }
 
+        let notifier = Notifier::new(&cfg.notifications);
         let supervisors = cfg
             .servers
             .iter()
@@ -64,6 +67,7 @@ impl Watchdog {
                     admin_base_url.clone(),
                     silenced.clone(),
                     log_bus.clone(),
+                    notifier.clone(),
                 );
                 (key.clone(), sup)
             })
@@ -74,6 +78,7 @@ impl Watchdog {
             log_bus,
             config_path,
             closing: CancellationToken::new(),
+            notifier,
         }
     }
 
@@ -89,6 +94,10 @@ impl Watchdog {
     /// tail can end and let the API server stop.
     pub fn closing(&self) -> CancellationToken {
         self.closing.clone()
+    }
+
+    pub fn notifier(&self) -> &Notifier {
+        &self.notifier
     }
 
     pub fn silenced_keys(&self) -> Vec<String> {
@@ -117,6 +126,7 @@ impl Watchdog {
         for warning in new_cfg.warnings() {
             tracing::warn!("{warning}");
         }
+        self.notifier.reload(&new_cfg.notifications);
 
         // config is source of truth for silence; runtime toggles are wiped by reload
         {
