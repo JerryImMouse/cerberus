@@ -60,9 +60,18 @@ impl Inner {
     }
 
     pub(super) async fn record(&self, kind: Kind, detail: Option<&str>) {
+        self.record_with_output(kind, detail, None).await;
+    }
+
+    pub(super) async fn record_with_output(
+        &self,
+        kind: Kind,
+        detail: Option<&str>,
+        output: Option<&str>,
+    ) {
         // load before inserting, so the new row isn't counted by the load and the bump
         let totals = self.totals().await;
-        db::incidents::record(&self.db, &self.key, kind, detail).await;
+        db::incidents::record_with_output(&self.db, &self.key, kind, detail, output).await;
         match totals {
             Ok(t) => {
                 if let Some(slot) = t.slot(kind) {

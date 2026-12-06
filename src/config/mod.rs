@@ -55,6 +55,9 @@ fn default_healthy_after_secs() -> u64 {
 fn default_autostart() -> bool {
     true
 }
+fn default_crash_output_lines() -> usize {
+    50
+}
 
 #[derive(Debug, Deserialize)]
 pub struct DatabaseConfig {
@@ -119,6 +122,9 @@ pub struct ServerConfig {
 
     #[serde(default = "default_autostart")]
     pub autostart: bool,
+
+    #[serde(default = "default_crash_output_lines")]
+    pub crash_output_lines: usize,
 }
 
 impl WatchdogConfig {

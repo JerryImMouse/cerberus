@@ -1,0 +1,1 @@
+ALTER TABLE incidents ADD COLUMN output TEXT NULL;
