@@ -15,7 +15,7 @@ use tokio::{
 };
 use url::Url;
 
-use super::UpdateProvider;
+use super::{UpdatePolicy, UpdateProvider};
 use crate::{
     config::ManifestAuth,
     updates::{UResult, UpdateError, utils::extract_build},
@@ -158,11 +158,7 @@ impl ManifestUpdateProvider {
                 let _ = std::fs::remove_dir_all(&staging);
                 return Err(e);
             }
-
-            if dest.exists() {
-                std::fs::remove_dir_all(&dest)?;
-            }
-            std::fs::rename(&staging, &dest)?;
+            swap_in(&staging, &dest)?;
             Ok(())
         })
         .await??;
@@ -183,6 +179,18 @@ fn sibling(path: &Path, suffix: &str) -> PathBuf {
     path.with_file_name(name)
 }
 
+// moves `staging` to `dest`, keeping what was at `dest` as `dest.prev`
+fn swap_in(staging: &Path, dest: &Path) -> std::io::Result<()> {
+    if dest.exists() {
+        let prev = sibling(dest, ".prev");
+        if prev.exists() {
+            std::fs::remove_dir_all(&prev)?;
+        }
+        std::fs::rename(dest, &prev)?;
+    }
+    std::fs::rename(staging, dest)
+}
+
 fn latest_version(manifest: &ManifestInfo) -> Option<&str> {
     manifest
         .builds
@@ -191,37 +199,51 @@ fn latest_version(manifest: &ManifestInfo) -> Option<&str> {
         .map(|(key, _)| key.as_str())
 }
 
+// only the newest build is ever a target, so skipping it means waiting for a
+// newer one rather than falling back to an older one
+fn target<'m>(manifest: &'m ManifestInfo, policy: &UpdatePolicy) -> UResult<Option<&'m str>> {
+    if let Some(pin) = &policy.pin {
+        return match manifest.builds.get_key_value(pin) {
+            Some((version, _)) => Ok(Some(version.as_str())),
+            None => Err(UpdateError::PinNotFound(pin.clone())),
+        };
+    }
+    Ok(latest_version(manifest).filter(|latest| policy.skip.as_deref() != Some(*latest)))
+}
+
 #[async_trait::async_trait]
 impl UpdateProvider for ManifestUpdateProvider {
-    async fn check_for_updates(&self, current_version: Option<String>) -> UResult<bool> {
+    async fn check_for_updates(
+        &self,
+        current_version: Option<String>,
+        policy: &UpdatePolicy,
+    ) -> UResult<bool> {
         let manifest = self.fetch_manifest().await?;
-        Ok(match latest_version(&manifest) {
-            Some(latest) => current_version.as_deref() != Some(latest),
-            None => false,
-        })
+        Ok(target(&manifest, policy)?.is_some_and(|t| current_version.as_deref() != Some(t)))
     }
 
     async fn run_update(
         &self,
         current_version: Option<String>,
+        policy: &UpdatePolicy,
         path: PathBuf,
     ) -> UResult<Option<String>> {
         let manifest = self.fetch_manifest().await?;
 
-        let Some(latest) = latest_version(&manifest) else {
-            tracing::info!("no versions found, no updates");
+        let Some(wanted) = target(&manifest, policy)? else {
+            tracing::info!(?policy, "no build to install");
             return Ok(None);
         };
 
-        if current_version.as_deref() == Some(latest) {
-            tracing::info!(%latest, "already up to date");
+        if current_version.as_deref() == Some(wanted) {
+            tracing::info!(%wanted, "already up to date");
             return Ok(None);
         }
 
-        tracing::info!(%latest, current_version = ?current_version, "updating");
+        tracing::info!(%wanted, current_version = ?current_version, "updating");
 
-        let info = &manifest.builds[latest];
-        let v = self.download_and_install(latest, info, path).await?;
+        let info = &manifest.builds[wanted];
+        let v = self.download_and_install(wanted, info, path).await?;
         tracing::info!(version = %v, previous = ?current_version, "update installed");
         Ok(Some(v.to_string()))
     }
@@ -316,7 +338,7 @@ mod test {
         let dir = tempfile::tempdir().unwrap();
         // the stub build is not a zip, so the install itself always fails
         let _ = ManifestUpdateProvider::new(manifest, Some(auth))
-            .run_update(None, dir.path().join("bin"))
+            .run_update(None, &UpdatePolicy::default(), dir.path().join("bin"))
             .await;
     }
 
@@ -342,5 +364,60 @@ mod test {
         download(manifest, auth_for(&["LocalHost"])).await;
         let seen = seen.lock().unwrap().clone();
         assert!(seen[0].as_deref().is_some_and(|a| a.starts_with("Basic ")));
+    }
+
+    fn manifest() -> ManifestInfo {
+        serde_json::from_str(
+            r#"{"builds":{
+                "old":{"time":"2026-01-01T00:00:00Z","server":{}},
+                "new":{"time":"2026-02-01T00:00:00Z","server":{}}
+            }}"#,
+        )
+        .unwrap()
+    }
+
+    fn policy(pin: Option<&str>, skip: Option<&str>) -> UpdatePolicy {
+        UpdatePolicy {
+            pin: pin.map(str::to_string),
+            skip: skip.map(str::to_string),
+        }
+    }
+
+    #[test]
+    fn target_is_the_newest_build_unless_skipped_or_pinned() {
+        let m = manifest();
+        assert_eq!(target(&m, &policy(None, None)).unwrap(), Some("new"));
+        // a skipped newest build means no update, never a step back
+        assert_eq!(target(&m, &policy(None, Some("new"))).unwrap(), None);
+        assert_eq!(target(&m, &policy(None, Some("old"))).unwrap(), Some("new"));
+        assert_eq!(
+            target(&m, &policy(Some("old"), Some("old"))).unwrap(),
+            Some("old")
+        );
+        assert!(matches!(
+            target(&m, &policy(Some("gone"), None)),
+            Err(UpdateError::PinNotFound(_))
+        ));
+    }
+
+    #[test]
+    fn swap_keeps_the_replaced_build() {
+        let dir = tempfile::tempdir().unwrap();
+        let (bin, new) = (dir.path().join("bin"), dir.path().join("bin.new"));
+        let install = |version: &str| {
+            std::fs::create_dir_all(&new).unwrap();
+            std::fs::write(new.join("version"), version).unwrap();
+            swap_in(&new, &bin).unwrap();
+        };
+        let read =
+            |name: &str| std::fs::read_to_string(dir.path().join(name).join("version")).unwrap();
+
+        install("v1");
+        assert_eq!(read("bin"), "v1");
+        assert!(!dir.path().join("bin.prev").exists());
+        install("v2");
+        install("v3");
+        assert_eq!((read("bin"), read("bin.prev")), ("v3".into(), "v2".into()));
+        assert!(!new.exists());
     }
 }

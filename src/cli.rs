@@ -67,6 +67,9 @@ pub enum Command {
     Update {
         target: String,
     },
+    Rollback {
+        target: String,
+    },
     // reload is a daemon-level op, not per-instance
     Reload,
     Silence {
@@ -189,6 +192,28 @@ impl Cli {
                     )
                     .await?;
                 print_update_outcome(&body);
+            }
+            Command::Rollback { target } => {
+                let (client, key) = ctx.resolve(&target)?;
+                let body: Value = client
+                    .request(
+                        reqwest::Method::POST,
+                        &format!("/instances/{key}/rollback"),
+                        None,
+                    )
+                    .await?;
+                let version = |k: &str| {
+                    body.get(k)
+                        .and_then(Value::as_str)
+                        .unwrap_or("?")
+                        .to_string()
+                };
+                println!(
+                    "rolled back from {} to {}; updates skip {} from now on",
+                    version("from"),
+                    version("to"),
+                    version("from")
+                );
             }
             Command::Silence { target } => {
                 let (client, key) = ctx.resolve(&target)?;

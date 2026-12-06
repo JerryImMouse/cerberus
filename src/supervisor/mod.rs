@@ -2,7 +2,7 @@
 
 use std::{
     path::PathBuf,
-    sync::{Arc, RwLock as StdRwLock, atomic::AtomicBool},
+    sync::{Arc, Mutex as StdMutex, RwLock as StdRwLock, atomic::AtomicBool},
     time::{Duration, Instant},
 };
 
@@ -30,7 +30,7 @@ mod tests;
 
 pub use spec::{INSTANCE_ROOT, instance_bin_dir, instance_dir};
 pub use state::Status;
-pub use update::UpdateOutcome;
+pub use update::{Builds, Rollback, UpdateOutcome};
 pub use watchdog::{ReloadReport, Watchdog};
 
 use state::InternalState;
@@ -47,6 +47,7 @@ enum Command {
     CancelRestart(oneshot::Sender<bool>),
     ForceRestart(oneshot::Sender<()>),
     Update(oneshot::Sender<UpdateOutcome>),
+    Rollback(oneshot::Sender<Result<Rollback, String>>),
     Shutdown(oneshot::Sender<()>),
 }
 
@@ -56,6 +57,8 @@ pub enum SupervisorError {
     TaskGone,
     #[error("api.port is not set, so the round cannot be watched")]
     NoApiPort,
+    #[error("cannot roll back: {0}")]
+    Rollback(String),
 }
 
 #[derive(Clone)]
@@ -80,6 +83,9 @@ struct Inner {
     log_bus: LogBus,
     // set by `update` when a new version is found and drained on next exit
     pending_update: AtomicBool,
+    // failures of a freshly installed build that hasn't yet stayed up for
+    // healthy_after_secs; None once it has, or when there is nothing to roll back to
+    probation: StdMutex<Option<u32>>,
     game_client: reqwest::Client,
     totals: tokio::sync::OnceCell<Totals>,
 }
@@ -166,6 +172,7 @@ impl Supervisor {
             silenced,
             log_bus,
             pending_update: AtomicBool::new(false),
+            probation: StdMutex::new(None),
             game_client,
             totals: tokio::sync::OnceCell::new(),
         });
@@ -227,7 +234,7 @@ impl Supervisor {
     }
 
     /// All-time count of `kind` for this instance, as shown by the *_total
-    /// metrics. Only start, crashed, clean_exit and heartbeat_lost are kept;
+    /// metrics. Only start, crashed, clean_exit, heartbeat_lost and rollback are kept;
     /// other kinds return None, as does a database error.
     pub async fn incident_total(&self, kind: Kind) -> Option<u64> {
         self.inner.incident_total(kind).await
@@ -275,6 +282,18 @@ impl Supervisor {
     }
     pub async fn update(&self) -> Result<UpdateOutcome, SupervisorError> {
         self.request(Command::Update).await
+    }
+    pub async fn rollback(&self) -> Result<Rollback, SupervisorError> {
+        self.request(Command::Rollback)
+            .await?
+            .map_err(SupervisorError::Rollback)
+    }
+
+    pub async fn builds(&self) -> Builds {
+        self.inner.builds().await.unwrap_or_else(|e| {
+            tracing::warn!(instance = %self.inner.key, error = %e, "cannot read builds");
+            Builds::default()
+        })
     }
 
     async fn request<T>(

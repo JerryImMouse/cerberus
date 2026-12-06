@@ -16,6 +16,8 @@ const HEARTBEAT_CHECK: Duration = Duration::from_secs(5);
 
 const SHUTDOWN_REASON: &str = "Watchdog shutting down";
 
+const ROLLBACK_REASON: &str = "Rolling back to the previous build";
+
 struct Process {
     started_at: Instant,
     wait: JoinHandle<io::Result<ExitStatus>>,
@@ -42,6 +44,7 @@ impl Inner {
 
         // snapshot heartbeat_timeout: a mid-run reload never shifts the goalposts on a running process
         let timeout_secs = self.server().heartbeat_timeout;
+        let healthy_after = Duration::from_secs(self.server().healthy_after_secs);
         let mut ticker = tokio::time::interval(HEARTBEAT_CHECK);
         ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
 
@@ -63,6 +66,9 @@ impl Inner {
                 }
                 join = &mut proc.wait => return self.exited(join, proc.started_at).await,
                 _ = ticker.tick() => {
+                    if proc.started_at.elapsed() >= healthy_after {
+                        self.passed_probation();
+                    }
                     if self.restart_if_round_over(&mut proc).await {
                         return RunOutcome::Restart;
                     }
@@ -172,6 +178,19 @@ impl Inner {
                 self.record_admin("update").await;
                 let _ = rtx.send(self.update_running().await);
                 None
+            }
+            Command::Rollback(rtx) => {
+                let plan = match self.plan_rollback().await {
+                    Ok(plan) => plan,
+                    Err(e) => {
+                        let _ = rtx.send(Err(e));
+                        return None;
+                    }
+                };
+                self.set_state(InternalState::Stopping).await;
+                self.graceful_or_kill(proc, ROLLBACK_REASON).await;
+                let _ = rtx.send(self.roll_back(plan, "operator").await);
+                Some(RunOutcome::Restart)
             }
             Command::Shutdown(rtx) => {
                 self.record_admin("shutdown").await;

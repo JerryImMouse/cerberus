@@ -14,6 +14,9 @@ pub enum UpdateError {
     #[error("unable to find compatible build for a platform")]
     NoRid,
 
+    #[error("pinned version `{0}` is not in the manifest")]
+    PinNotFound(String),
+
     #[error("invalid hash, expected `{expected}`, got `{got}`")]
     HashMismatch { expected: String, got: String },
 }

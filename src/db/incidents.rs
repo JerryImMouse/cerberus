@@ -13,6 +13,7 @@ pub enum Kind {
     HeartbeatLost,
     Admin,
     SpawnFailed,
+    Rollback,
 }
 
 impl Kind {
@@ -24,6 +25,7 @@ impl Kind {
             Kind::HeartbeatLost => "heartbeat_lost",
             Kind::Admin => "admin",
             Kind::SpawnFailed => "spawn_failed",
+            Kind::Rollback => "rollback",
         }
     }
 }

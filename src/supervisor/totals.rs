@@ -3,11 +3,12 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use super::Inner;
 use crate::db::{self, incidents::Kind};
 
-const TRACKED: [Kind; 4] = [
+const TRACKED: [Kind; 5] = [
     Kind::Start,
     Kind::Crashed,
     Kind::CleanExit,
     Kind::HeartbeatLost,
+    Kind::Rollback,
 ];
 
 #[derive(Default)]
@@ -16,6 +17,7 @@ pub(super) struct Totals {
     crashes: AtomicU64,
     clean_exits: AtomicU64,
     heartbeat_lost: AtomicU64,
+    rollbacks: AtomicU64,
 }
 
 impl Totals {
@@ -25,6 +27,7 @@ impl Totals {
             Kind::Crashed => Some(&self.crashes),
             Kind::CleanExit => Some(&self.clean_exits),
             Kind::HeartbeatLost => Some(&self.heartbeat_lost),
+            Kind::Rollback => Some(&self.rollbacks),
             Kind::Admin | Kind::SpawnFailed => None,
         }
     }

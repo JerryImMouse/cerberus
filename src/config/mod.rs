@@ -208,6 +208,12 @@ pub struct ApiConfig {
 pub struct UpdateConfig {
     #[serde(flatten)]
     pub update_type: UpdateType,
+    #[serde(default)]
+    pub pin: Option<String>,
+    /// Roll a freshly installed build back after this many failures in a
+    /// row, if it never stayed up for healthy_after_secs. Off when unset.
+    #[serde(default)]
+    pub auto_rollback_after: Option<u32>,
 }
 
 #[derive(Debug, Clone, Deserialize)]

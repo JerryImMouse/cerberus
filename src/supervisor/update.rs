@@ -1,12 +1,15 @@
-use std::sync::{Arc, atomic::Ordering};
+use std::{
+    path::PathBuf,
+    sync::{Arc, atomic::Ordering},
+};
 
 use serde::Serialize;
 
 use super::{Inner, state::InternalState};
 use crate::{
     config::{ServerConfig, UpdateType},
-    db,
-    updates::{UpdateProvider, manifest::ManifestUpdateProvider},
+    db::{self, incidents::Kind, server::Installed},
+    updates::{UpdatePolicy, UpdateProvider, manifest::ManifestUpdateProvider},
 };
 
 #[derive(Debug, Clone, Serialize)]
@@ -17,6 +20,20 @@ pub enum UpdateOutcome {
     Notified { notification_sent: bool },
     Applied,
     Failed { reason: String },
+}
+
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct Builds {
+    pub current: Option<String>,
+    pub previous: Option<String>,
+    pub skipped: Option<String>,
+    pub pinned: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Rollback {
+    pub from: String,
+    pub to: String,
 }
 
 pub(super) fn build_updater(server: &ServerConfig) -> Arc<dyn UpdateProvider> {
@@ -30,16 +47,39 @@ pub(super) fn build_updater(server: &ServerConfig) -> Arc<dyn UpdateProvider> {
 
 impl Inner {
     pub(super) async fn current_version(&self) -> Result<Option<String>, String> {
-        db::server::find_by_key(&self.db, &self.key)
+        Ok(self.installed().await?.current)
+    }
+
+    async fn installed(&self) -> Result<Installed, String> {
+        db::server::installed(&self.db, &self.key)
             .await
-            .map(|row| row.and_then(|s| s.version))
             .map_err(|e| e.to_string())
+    }
+
+    pub(super) async fn builds(&self) -> Result<Builds, String> {
+        let installed = self.installed().await?;
+        Ok(Builds {
+            current: installed.current,
+            previous: installed.previous,
+            skipped: installed.skipped,
+            pinned: self.server().update.pin.clone(),
+        })
+    }
+
+    async fn policy(&self) -> Result<UpdatePolicy, String> {
+        Ok(UpdatePolicy {
+            pin: self.server().update.pin.clone(),
+            skip: self.installed().await?.skipped,
+        })
     }
 
     pub(super) async fn ensure_version(&self) -> Result<(), String> {
         let bin = self.bin_dir();
         match self.current_version().await? {
-            Some(_) if bin.is_dir() => Ok(()),
+            Some(current) if bin.is_dir() => {
+                self.follow_pin(&current).await;
+                Ok(())
+            }
             Some(recorded) => {
                 tracing::warn!(
                     instance = %self.key, %recorded, bin = %bin.display(),
@@ -51,6 +91,23 @@ impl Inner {
         }
     }
 
+    // a pin that can't be installed must not keep a working build from starting
+    async fn follow_pin(&self, current: &str) {
+        let Some(pin) = self.server().update.pin.clone() else {
+            return;
+        };
+        if pin == current {
+            return;
+        }
+        tracing::info!(instance = %self.key, %pin, %current, "installing pinned version");
+        if let Err(e) = self.run_update().await {
+            tracing::error!(
+                instance = %self.key, %pin, error = %e,
+                "cannot install pinned version; starting {current}"
+            );
+        }
+    }
+
     // Ok(true) when a new version was installed, Ok(false) when already current
     pub(super) async fn run_update(&self) -> Result<bool, String> {
         let current = self.current_version().await?;
@@ -58,21 +115,29 @@ impl Inner {
     }
 
     async fn install(&self, current: Option<String>) -> Result<bool, String> {
+        let policy = self.policy().await?;
+        let bin = self.bin_dir();
+        let replacing = bin.is_dir();
         // the provider creates the instance dir along with its staging dir
         let installed = self
             .updater()
-            .run_update(current.clone(), self.bin_dir())
+            .run_update(current.clone(), &policy, bin)
             .await
             .map_err(|e| e.to_string())?;
         let Some(new_version) = installed else {
             return match current {
                 Some(_) => Ok(false),
-                None => Err("no version installed and the manifest has no builds".to_string()),
+                None => Err("no version installed and nothing in the manifest to install".into()),
             };
         };
-        db::server::set_version(&self.db, &self.key, &new_version)
+        let previous = current.as_deref().filter(|_| replacing);
+        db::server::set_installed(&self.db, &self.key, &new_version, previous)
             .await
             .map_err(|e| e.to_string())?;
+        // only a build with something to fall back to is on probation
+        if previous.is_some() {
+            *self.probation.lock().expect("probation lock poisoned") = Some(0);
+        }
         Ok(true)
     }
 
@@ -109,11 +174,10 @@ impl Inner {
 
     // Ok when there is something to download, otherwise the final outcome
     async fn check_update(&self) -> Result<(), UpdateOutcome> {
-        let current = self
-            .current_version()
-            .await
-            .map_err(|reason| UpdateOutcome::Failed { reason })?;
-        match self.updater().check_for_updates(current).await {
+        let failed = |reason| UpdateOutcome::Failed { reason };
+        let current = self.current_version().await.map_err(failed)?;
+        let policy = self.policy().await.map_err(failed)?;
+        match self.updater().check_for_updates(current, &policy).await {
             Ok(true) => Ok(()),
             Ok(false) => Err(UpdateOutcome::NoUpdate),
             Err(e) => {
@@ -123,5 +187,92 @@ impl Inner {
                 })
             }
         }
+    }
+
+    fn prev_dir(&self) -> PathBuf {
+        self.instance_dir().join("bin.prev")
+    }
+
+    // what a rollback would do, checked before anything is stopped
+    pub(super) async fn plan_rollback(&self) -> Result<Rollback, String> {
+        if let Some(pin) = &self.server().update.pin {
+            return Err(format!(
+                "pinned to {pin}; change update.pin to run another version"
+            ));
+        }
+        let installed = self.installed().await?;
+        let (Some(from), Some(to)) = (installed.current, installed.previous) else {
+            return Err("no previous build to roll back to".into());
+        };
+        if !self.prev_dir().is_dir() {
+            return Err(format!("previous build {to} is no longer on disk"));
+        }
+        Ok(Rollback { from, to })
+    }
+
+    // the process must not be running: it would load files from the swapped dirs
+    pub(super) async fn roll_back(&self, plan: Rollback, by: &str) -> Result<Rollback, String> {
+        let (bin, prev) = (self.bin_dir(), self.prev_dir());
+        let aside = self.instance_dir().join("bin.rollback");
+        tokio::task::spawn_blocking(move || -> std::io::Result<()> {
+            if aside.exists() {
+                std::fs::remove_dir_all(&aside)?;
+            }
+            let had_bin = bin.exists();
+            if had_bin {
+                std::fs::rename(&bin, &aside)?;
+            }
+            std::fs::rename(&prev, &bin)?;
+            if had_bin {
+                std::fs::rename(&aside, &prev)?;
+            }
+            Ok(())
+        })
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| format!("swapping builds: {e}"))?;
+
+        db::server::set_rolled_back(&self.db, &self.key, &plan.to, &plan.from)
+            .await
+            .map_err(|e| e.to_string())?;
+        self.passed_probation();
+        let detail = format!("from={} to={} by={by}", plan.from, plan.to);
+        self.record(Kind::Rollback, Some(&detail)).await;
+        tracing::warn!(instance = %self.key, from = %plan.from, to = %plan.to, by, "rolled back");
+        Ok(plan)
+    }
+
+    // true when the failing build was rolled back and should start right away
+    pub(super) async fn auto_rollback(&self) -> bool {
+        let Some(limit) = self.server().update.auto_rollback_after else {
+            return false;
+        };
+        let failures = {
+            let mut probation = self.probation.lock().expect("probation lock poisoned");
+            let Some(n) = probation.as_mut() else {
+                return false;
+            };
+            *n += 1;
+            *n
+        };
+        if failures < limit.max(1) {
+            return false;
+        }
+        let rolled = match self.plan_rollback().await {
+            Ok(plan) => self.roll_back(plan, "auto").await,
+            Err(e) => Err(e),
+        };
+        match rolled {
+            Ok(_) => true,
+            Err(e) => {
+                tracing::error!(instance = %self.key, error = %e, "cannot roll back the failing build");
+                self.passed_probation();
+                false
+            }
+        }
+    }
+
+    pub(super) fn passed_probation(&self) {
+        *self.probation.lock().expect("probation lock poisoned") = None;
     }
 }

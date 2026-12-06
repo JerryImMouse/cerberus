@@ -27,7 +27,7 @@ mod harness {
         db,
         instances::{IResult, InstanceHandle, InstanceProvider, InstanceSpec},
         supervisor::{Providers, Status, Supervisor},
-        updates::{UResult, UpdateError, UpdateProvider},
+        updates::{UResult, UpdateError, UpdatePolicy, UpdateProvider},
     };
 
     // a process that runs until it is stopped, killed or crashed
@@ -109,29 +109,58 @@ mod harness {
         }
     }
 
+    impl FakeUpdater {
+        // any pinned version exists; the manifest's newest one is "latest"
+        fn target(&self, policy: &UpdatePolicy) -> UResult<Option<String>> {
+            let latest = self.manifest()?;
+            if let Some(pin) = &policy.pin {
+                return Ok(Some(pin.clone()));
+            }
+            Ok(latest.filter(|l| Some(l) != policy.skip.as_ref()))
+        }
+    }
+
     #[async_trait::async_trait]
     impl UpdateProvider for FakeUpdater {
-        async fn check_for_updates(&self, current: Option<String>) -> UResult<bool> {
-            let latest = self.manifest()?;
-            Ok(latest.is_some() && latest != current)
+        async fn check_for_updates(
+            &self,
+            current: Option<String>,
+            policy: &UpdatePolicy,
+        ) -> UResult<bool> {
+            let target = self.target(policy)?;
+            Ok(target.is_some() && target != current)
         }
         async fn run_update(
             &self,
             current: Option<String>,
+            policy: &UpdatePolicy,
             path: PathBuf,
         ) -> UResult<Option<String>> {
-            let latest = self.manifest()?.filter(|l| Some(l) != current.as_ref());
-            if latest.is_some() && self.download_broken.load(Ordering::SeqCst) {
+            let target = self.target(policy)?.filter(|t| Some(t) != current.as_ref());
+            let Some(version) = &target else {
+                return Ok(None);
+            };
+            if self.download_broken.load(Ordering::SeqCst) {
                 return Err(UpdateError::HashMismatch {
                     expected: "a".into(),
                     got: "b".into(),
                 });
             }
-            if latest.is_some() {
-                std::fs::create_dir_all(path).unwrap();
-            }
-            Ok(latest)
+            install_build(&path, version);
+            Ok(target)
         }
+    }
+
+    // what the manifest provider leaves on disk: the build, plus the one it
+    // replaced as bin.prev
+    pub fn install_build(bin: &std::path::Path, version: &str) {
+        if bin.exists() {
+            let prev = bin.with_file_name("bin.prev");
+            let _ = std::fs::remove_dir_all(&prev);
+            std::fs::rename(bin, prev).unwrap();
+        }
+        std::fs::create_dir_all(bin).unwrap();
+        std::fs::write(bin.join("version"), version).unwrap();
     }
 
     pub struct Harness {
@@ -157,7 +186,7 @@ mod harness {
             let db = db::setup(dir.path().join("db.sqlite")).await.unwrap();
             if let Some(v) = installed {
                 db::server::create(&db, "test", v).await.unwrap();
-                std::fs::create_dir_all(dir.path().join("instances/test/bin")).unwrap();
+                install_build(&dir.path().join("instances/test/bin"), v);
             }
             let server: ServerConfig = toml::from_str(&format!(
                 "name = \"x\"\napi.token = \"t\"\nupdate.type = \"manifest\"\n\
@@ -190,6 +219,17 @@ mod harness {
 
         pub fn ended_by(&self) -> Vec<&'static str> {
             self.instances.ended_by.lock().unwrap().clone()
+        }
+
+        pub fn on_disk(&self, dir: &str) -> Option<String> {
+            std::fs::read_to_string(
+                self.dir
+                    .path()
+                    .join("instances/test")
+                    .join(dir)
+                    .join("version"),
+            )
+            .ok()
         }
 
         pub fn spawns(&self) -> usize {
@@ -462,4 +502,126 @@ async fn missing_install_is_reinstalled() {
     h.wait_for("running", harness::running).await;
     assert_eq!(h.installed().await.as_deref(), Some("v1"));
     assert!(h.dir.path().join("instances/test/bin").is_dir());
+}
+
+fn running_version(s: &Status, want: &str) -> bool {
+    matches!(s, Status::Running { version, .. } if version == want)
+}
+
+#[tokio::test]
+async fn update_keeps_the_previous_build_and_rollback_restores_it() {
+    let h = harness::Harness::new("autostart = false", Some("v1")).await;
+    h.updater.set_latest("v2");
+    assert!(matches!(
+        h.sup.update().await.unwrap(),
+        UpdateOutcome::Applied
+    ));
+    assert_eq!(h.on_disk("bin.prev").as_deref(), Some("v1"));
+
+    let rollback = h.sup.rollback().await.unwrap();
+    assert_eq!((rollback.from.as_str(), rollback.to.as_str()), ("v2", "v1"));
+    assert_eq!(h.installed().await.as_deref(), Some("v1"));
+    assert_eq!(h.on_disk("bin").as_deref(), Some("v1"));
+    assert_eq!(h.on_disk("bin.prev").as_deref(), Some("v2"));
+    let builds = h.sup.builds().await;
+    assert_eq!(builds.previous.as_deref(), Some("v2"));
+    assert_eq!(builds.skipped.as_deref(), Some("v2"));
+    assert!(harness::stopped(&h.sup.status().await));
+    assert_eq!(h.spawns(), 0);
+
+    assert!(matches!(
+        h.sup.update().await.unwrap(),
+        UpdateOutcome::NoUpdate
+    ));
+    h.updater.set_latest("v3");
+    assert!(matches!(
+        h.sup.update().await.unwrap(),
+        UpdateOutcome::Applied
+    ));
+    assert_eq!(h.on_disk("bin").as_deref(), Some("v3"));
+    assert_eq!(h.sup.incident_total(Kind::Rollback).await, Some(1));
+}
+
+#[tokio::test]
+async fn rollback_restarts_a_running_server_on_the_previous_build() {
+    let h = harness::Harness::new("autostart = false", Some("v1")).await;
+    h.updater.set_latest("v2");
+    h.sup.update().await.unwrap();
+    h.sup.restart(None).await.unwrap();
+    h.wait_for("running v2", |s| running_version(s, "v2")).await;
+
+    h.sup.rollback().await.unwrap();
+    h.wait_for("running v1", |s| running_version(s, "v1")).await;
+    // stopped the normal way before the files moved
+    assert_eq!(h.ended_by(), ["sigterm"]);
+    assert_eq!(h.on_disk("bin").as_deref(), Some("v1"));
+}
+
+#[tokio::test]
+async fn rollback_without_a_previous_build_changes_nothing() {
+    let h = harness::Harness::new("", Some("v1")).await;
+    h.wait_for("running", harness::running).await;
+    let err = h.sup.rollback().await.unwrap_err();
+    assert!(matches!(err, super::SupervisorError::Rollback(_)), "{err}");
+    sleep(Duration::from_millis(100)).await;
+    assert!(running_version(&h.sup.status().await, "v1"));
+    assert_eq!(h.spawns(), 1);
+}
+
+#[tokio::test]
+async fn pin_is_installed_on_start_and_blocks_rollback() {
+    let h = harness::Harness::new("update.pin = \"v0\"", Some("v1")).await;
+    h.updater.set_latest("v2");
+    h.wait_for("running the pinned build", |s| running_version(s, "v0"))
+        .await;
+    assert_eq!(h.sup.builds().await.pinned.as_deref(), Some("v0"));
+    assert!(matches!(
+        h.sup.update().await.unwrap(),
+        UpdateOutcome::NoUpdate
+    ));
+    assert!(h.sup.rollback().await.is_err());
+    assert_eq!(h.spawns(), 1);
+}
+
+#[tokio::test]
+async fn failing_new_build_is_rolled_back_automatically() {
+    let h = harness::Harness::new(
+        "autostart = false\nupdate.auto_rollback_after = 2\nrestart_min_secs = 1\nrestart_max_secs = 1",
+        Some("v1"),
+    )
+    .await;
+    h.updater.set_latest("v2");
+    h.sup.update().await.unwrap();
+    h.sup.restart(None).await.unwrap();
+
+    h.wait_for("running v2", |s| running_version(s, "v2")).await;
+    h.instances.crash();
+    h.wait_for("backoff", harness::backing_off).await;
+    h.wait_for("running v2 again", |s| running_version(s, "v2"))
+        .await;
+    h.instances.crash();
+    // the second failure rolls back and starts right away, no backoff
+    h.wait_for("running v1", |s| running_version(s, "v1")).await;
+    let builds = h.sup.builds().await;
+    assert_eq!(builds.skipped.as_deref(), Some("v2"));
+    assert_eq!(h.sup.incident_total(Kind::Rollback).await, Some(1));
+}
+
+#[tokio::test]
+async fn build_that_stayed_up_is_not_rolled_back() {
+    let h = harness::Harness::new(
+        "autostart = false\nupdate.auto_rollback_after = 1\nhealthy_after_secs = 0",
+        Some("v1"),
+    )
+    .await;
+    h.updater.set_latest("v2");
+    h.sup.update().await.unwrap();
+    h.sup.restart(None).await.unwrap();
+    h.wait_for("running v2", |s| running_version(s, "v2")).await;
+    // let the first heartbeat tick see it as healthy
+    sleep(Duration::from_millis(100)).await;
+    h.instances.crash();
+    h.wait_for("backoff", harness::backing_off).await;
+    assert_eq!(h.installed().await.as_deref(), Some("v2"));
+    assert_eq!(h.sup.incident_total(Kind::Rollback).await, Some(0));
 }
