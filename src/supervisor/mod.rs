@@ -1,0 +1,288 @@
+//! one supervisor per server: spawns it, restarts on crash, honors admin commands.
+
+use std::{
+    sync::{Arc, RwLock as StdRwLock, atomic::AtomicBool},
+    time::{Duration, Instant},
+};
+
+use sqlx::SqlitePool;
+use tokio::sync::{Mutex, broadcast, mpsc, oneshot};
+
+use crate::{
+    config::ServerConfig,
+    db::incidents::Kind,
+    instances::{InstanceProvider, LogBus, ProcessInstanceProvider, SilenceRegistry},
+    updates::UpdateProvider,
+};
+
+mod game;
+mod run;
+mod running;
+mod spec;
+mod state;
+mod totals;
+mod update;
+mod watchdog;
+
+#[cfg(test)]
+mod tests;
+
+pub use spec::{INSTANCE_ROOT, instance_bin_dir, instance_dir};
+pub use state::Status;
+pub use update::UpdateOutcome;
+pub use watchdog::{ReloadReport, Watchdog};
+
+use state::InternalState;
+use totals::Totals;
+
+const RESTART_REASON: &str = "Restart requested by operator";
+
+enum Command {
+    Stop(oneshot::Sender<()>),
+    Kill(oneshot::Sender<()>),
+    Restart(String, oneshot::Sender<()>),
+    // shuts down with the reason once the server is back in the lobby or empty
+    RestartAtRoundEnd(String, oneshot::Sender<()>),
+    CancelRestart(oneshot::Sender<bool>),
+    ForceRestart(oneshot::Sender<()>),
+    Update(oneshot::Sender<UpdateOutcome>),
+    Shutdown(oneshot::Sender<()>),
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum SupervisorError {
+    #[error("supervisor task is not running")]
+    TaskGone,
+    #[error("api.port is not set, so the round cannot be watched")]
+    NoApiPort,
+}
+
+#[derive(Clone)]
+pub struct Supervisor {
+    inner: Arc<Inner>,
+    tx: mpsc::Sender<Command>,
+}
+
+struct Inner {
+    key: String,
+    display_name: String,
+    // swappable so reload picks up new values on the next spawn without
+    // disturbing the running process
+    server: StdRwLock<Arc<ServerConfig>>,
+    state: Mutex<InternalState>,
+    last_ping: Mutex<Option<Instant>>,
+    db: SqlitePool,
+    provider: Arc<dyn InstanceProvider>,
+    updater: StdRwLock<Arc<dyn UpdateProvider>>,
+    admin_base_url: String,
+    silenced: SilenceRegistry,
+    log_bus: LogBus,
+    // set by `update` when a new version is found and drained on next exit
+    pending_update: AtomicBool,
+    game_client: reqwest::Client,
+    totals: tokio::sync::OnceCell<Totals>,
+}
+
+impl Inner {
+    fn server(&self) -> Arc<ServerConfig> {
+        self.server
+            .read()
+            .expect("server config lock poisoned")
+            .clone()
+    }
+
+    fn updater(&self) -> Arc<dyn UpdateProvider> {
+        self.updater.read().expect("updater lock poisoned").clone()
+    }
+
+    async fn set_state(&self, s: InternalState) {
+        *self.state.lock().await = s;
+    }
+
+    async fn record_admin(&self, action: &str) {
+        self.record(Kind::Admin, Some(action)).await;
+    }
+}
+
+struct Providers {
+    instance: Arc<dyn InstanceProvider>,
+    update: Arc<dyn UpdateProvider>,
+}
+
+impl Supervisor {
+    pub fn spawn(
+        key: String,
+        server: Arc<ServerConfig>,
+        db: SqlitePool,
+        admin_base_url: String,
+        silenced: SilenceRegistry,
+        log_bus: LogBus,
+    ) -> Self {
+        let providers = Providers {
+            instance: Arc::new(ProcessInstanceProvider::new(
+                silenced.clone(),
+                log_bus.clone(),
+            )),
+            update: update::build_updater(&server),
+        };
+        Self::spawn_with(
+            key,
+            server,
+            db,
+            admin_base_url,
+            silenced,
+            log_bus,
+            providers,
+        )
+    }
+
+    fn spawn_with(
+        key: String,
+        server: Arc<ServerConfig>,
+        db: SqlitePool,
+        admin_base_url: String,
+        silenced: SilenceRegistry,
+        log_bus: LogBus,
+        providers: Providers,
+    ) -> Self {
+        let game_client = reqwest::Client::builder()
+            .connect_timeout(Duration::from_secs(2))
+            .timeout(Duration::from_secs(5))
+            .build()
+            .expect("build reqwest client");
+        let inner = Arc::new(Inner {
+            key,
+            display_name: server.name.clone(),
+            server: StdRwLock::new(server),
+            state: Mutex::new(InternalState::Stopped),
+            last_ping: Mutex::new(None),
+            db,
+            provider: providers.instance,
+            updater: StdRwLock::new(providers.update),
+            admin_base_url,
+            silenced,
+            log_bus,
+            pending_update: AtomicBool::new(false),
+            game_client,
+            totals: tokio::sync::OnceCell::new(),
+        });
+
+        let (tx, rx) = mpsc::channel(16);
+        tokio::spawn(run::run(inner.clone(), rx));
+
+        Self { inner, tx }
+    }
+
+    pub fn key(&self) -> &str {
+        &self.inner.key
+    }
+    pub fn display_name(&self) -> &str {
+        &self.inner.display_name
+    }
+    pub fn api_token(&self) -> String {
+        self.inner.server().api.token.clone()
+    }
+    pub fn db(&self) -> &SqlitePool {
+        &self.inner.db
+    }
+
+    pub fn apply_config(&self, new: ServerConfig) {
+        let new = Arc::new(new);
+        let updater = update::build_updater(&new);
+        *self
+            .inner
+            .server
+            .write()
+            .expect("server config lock poisoned") = new;
+        *self.inner.updater.write().expect("updater lock poisoned") = updater;
+    }
+
+    pub fn set_silent(&self, silent: bool) {
+        let mut set = self
+            .inner
+            .silenced
+            .write()
+            .expect("silence registry poisoned");
+        if silent {
+            set.insert(self.inner.key.clone());
+        } else {
+            set.remove(&self.inner.key);
+        }
+    }
+
+    pub fn subscribe_logs(&self) -> Option<broadcast::Receiver<String>> {
+        let guard = self.inner.log_bus.read().ok()?;
+        Some(guard.get(&self.inner.key)?.subscribe())
+    }
+
+    pub fn is_silent(&self) -> bool {
+        self.inner
+            .silenced
+            .read()
+            .map(|s| s.contains(&self.inner.key))
+            .unwrap_or(false)
+    }
+
+    /// All-time count of `kind` for this instance, as shown by the *_total
+    /// metrics. Only start, crashed, clean_exit and heartbeat_lost are kept;
+    /// other kinds return None, as does a database error.
+    pub async fn incident_total(&self, kind: Kind) -> Option<u64> {
+        self.inner.incident_total(kind).await
+    }
+
+    pub async fn record_ping(&self) {
+        *self.inner.last_ping.lock().await = Some(Instant::now());
+    }
+
+    pub async fn status(&self) -> Status {
+        let state = self.inner.state.lock().await;
+        let last_ping = *self.inner.last_ping.lock().await;
+        state.snapshot(last_ping)
+    }
+
+    pub async fn stop(&self) -> Result<(), SupervisorError> {
+        self.request(Command::Stop).await
+    }
+    pub async fn kill(&self) -> Result<(), SupervisorError> {
+        self.request(Command::Kill).await
+    }
+    pub async fn restart(&self, reason: Option<String>) -> Result<(), SupervisorError> {
+        let reason = reason.unwrap_or_else(|| RESTART_REASON.to_string());
+        self.request(|rtx| Command::Restart(reason, rtx)).await
+    }
+    pub async fn restart_at_round_end(
+        &self,
+        reason: Option<String>,
+    ) -> Result<(), SupervisorError> {
+        if self.inner.server().api.port.is_none() {
+            return Err(SupervisorError::NoApiPort);
+        }
+        let reason = reason.unwrap_or_else(|| RESTART_REASON.to_string());
+        self.request(|rtx| Command::RestartAtRoundEnd(reason, rtx))
+            .await
+    }
+    pub async fn cancel_restart(&self) -> Result<bool, SupervisorError> {
+        self.request(Command::CancelRestart).await
+    }
+    pub async fn force_restart(&self) -> Result<(), SupervisorError> {
+        self.request(Command::ForceRestart).await
+    }
+    pub async fn shutdown(&self) -> Result<(), SupervisorError> {
+        self.request(Command::Shutdown).await
+    }
+    pub async fn update(&self) -> Result<UpdateOutcome, SupervisorError> {
+        self.request(Command::Update).await
+    }
+
+    async fn request<T>(
+        &self,
+        make: impl FnOnce(oneshot::Sender<T>) -> Command,
+    ) -> Result<T, SupervisorError> {
+        let (rtx, rrx) = oneshot::channel();
+        self.tx
+            .send(make(rtx))
+            .await
+            .map_err(|_| SupervisorError::TaskGone)?;
+        rrx.await.map_err(|_| SupervisorError::TaskGone)
+    }
+}
