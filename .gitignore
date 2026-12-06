@@ -3,3 +3,4 @@
 db.sqlite*
 /data
 .env
+/docs/book

@@ -1,0 +1,37 @@
+# Updates
+
+Cerberus installs builds from the server's manifest: the newest one there, or the pinned one if [`update.pin`](rollback.md#pinning-a-version) is set.
+
+## Asking for an update
+
+```bash
+cerberus update mymain
+```
+
+What happens depends on the server:
+
+- **No newer build:** nothing. `no update available`.
+- **The server is running:** cerberus doesn't interrupt it. It queues the update and asks the server to wind down by itself, the way SS14.Watchdog does, so it restarts at the end of the round. The build is installed when the server next exits, for whatever reason. `update queued; server notified`.
+- **The server is stopped or backing off:** the build is installed right away. A stopped server stays stopped; a backing-off one tries the new build on its next attempt.
+
+If the download fails, the update stays queued and is tried again on the next exit, so a CDN hiccup doesn't lose it.
+
+## Updates from Robust.Cdn
+
+Robust.Cdn can tell cerberus when it publishes a build, the same way it tells SS14.Watchdog. Point it at:
+
+```text
+POST http://<cerberus>/instances/<key>/update
+```
+
+with HTTP Basic auth, the server's key as the username and its `api.token` as the password. It does exactly what `cerberus update` does.
+
+## What gets installed
+
+A build is downloaded, checked against the sha256 in the manifest, and unpacked next to the current one. Only then does it replace `bin/`, and the build it replaced is kept as `bin.prev/` so you can [roll back](rollback.md). A failed download or a bad archive never touches the installed build.
+
+Every instance keeps two builds on disk, the current and the previous one.
+
+## Private CDNs
+
+See [Servers](../configuration/servers.md#builds) for Basic auth on the manifest and where the credentials are sent.

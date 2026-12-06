@@ -30,6 +30,8 @@ jobs:
               # tests/observability.rs checks them against /metrics
               - 'grafana/**'
               - 'prometheus/**'
+              # tests/docs.rs loads the book's config examples
+              - 'docs/src/**'
             prometheus:
               - 'prometheus/**'
 
