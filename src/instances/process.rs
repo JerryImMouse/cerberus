@@ -188,8 +188,16 @@ async fn pump<R: AsyncRead + Unpin>(
     silenced: SilenceRegistry,
     log_bus: LogBus,
 ) {
-    let mut lines = BufReader::new(reader).lines();
-    while let Ok(Some(line)) = lines.next_line().await {
+    let mut reader = BufReader::new(reader);
+    let mut buf = Vec::new();
+    loop {
+        buf.clear();
+        match reader.read_until(b'\n', &mut buf).await {
+            Ok(0) | Err(_) => break,
+            Ok(_) => {}
+        }
+        // a server can print anything; one bad byte must not stop the pump
+        let line = String::from_utf8_lossy(trim_newline(&buf)).into_owned();
         if let Ok(guard) = log_bus.read()
             && let Some(tx) = guard.get(&id)
         {
@@ -204,6 +212,11 @@ async fn pump<R: AsyncRead + Unpin>(
             tracing::info!(target: "instance", instance = %id, "{line}");
         }
     }
+}
+
+fn trim_newline(line: &[u8]) -> &[u8] {
+    let line = line.strip_suffix(b"\n").unwrap_or(line);
+    line.strip_suffix(b"\r").unwrap_or(line)
 }
 
 #[cfg(unix)]
@@ -264,6 +277,28 @@ mod test {
             status.success(),
             "exited through its TERM handler: {status}"
         );
+    }
+
+    #[tokio::test]
+    async fn invalid_utf8_does_not_stop_the_pump() {
+        let bus: LogBus = Arc::new(RwLock::new(HashMap::new()));
+        let tx = new_log_broadcaster();
+        let mut rx = tx.subscribe();
+        bus.write().unwrap().insert("t".into(), tx);
+        let output: &[u8] = b"one\n\xff\xfe two\r\nthree";
+        pump(
+            "t".into(),
+            output,
+            false,
+            Arc::new(RwLock::new(HashSet::new())),
+            bus,
+        )
+        .await;
+        let mut lines = Vec::new();
+        while let Ok(line) = rx.try_recv() {
+            lines.push(line);
+        }
+        assert_eq!(lines, ["one", "\u{fffd}\u{fffd} two", "three"]);
     }
 
     #[tokio::test]
