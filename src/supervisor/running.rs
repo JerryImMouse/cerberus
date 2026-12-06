@@ -1,0 +1,300 @@
+use std::{
+    io,
+    process::ExitStatus,
+    time::{Duration, Instant},
+};
+
+use tokio::{sync::mpsc, task::JoinHandle};
+use tokio_util::sync::CancellationToken;
+
+use super::{Command, Inner, run::RunOutcome, state::InternalState};
+use crate::{db::incidents::Kind, instances::InstanceHandle};
+
+const SHUTDOWN_GRACE: Duration = Duration::from_secs(15);
+
+const HEARTBEAT_CHECK: Duration = Duration::from_secs(5);
+
+const SHUTDOWN_REASON: &str = "Watchdog shutting down";
+
+struct Process {
+    started_at: Instant,
+    wait: JoinHandle<io::Result<ExitStatus>>,
+    stop: CancellationToken,
+    kill: CancellationToken,
+}
+
+impl Process {
+    async fn kill(&mut self) {
+        self.kill.cancel();
+        let _ = (&mut self.wait).await;
+    }
+}
+
+impl Inner {
+    pub(super) async fn run_once(&self, rx: &mut mpsc::Receiver<Command>) -> RunOutcome {
+        self.set_state(InternalState::Starting).await;
+        *self.last_ping.lock().await = None;
+
+        let mut proc = match self.start().await {
+            Ok(proc) => proc,
+            Err(reason) => return RunOutcome::SpawnFailed(reason),
+        };
+
+        // snapshot heartbeat_timeout: a mid-run reload never shifts the goalposts on a running process
+        let timeout_secs = self.server().heartbeat_timeout;
+        let mut ticker = tokio::time::interval(HEARTBEAT_CHECK);
+        ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+
+        loop {
+            tokio::select! {
+                biased;
+                cmd = rx.recv() => {
+                    let outcome = match cmd {
+                        Some(cmd) => self.handle_running_command(cmd, &mut proc).await,
+                        None => {
+                            self.set_state(InternalState::Stopping).await;
+                            self.graceful_or_kill(&mut proc, SHUTDOWN_REASON).await;
+                            Some(RunOutcome::Shutdown)
+                        }
+                    };
+                    if let Some(outcome) = outcome {
+                        return outcome;
+                    }
+                }
+                join = &mut proc.wait => return self.exited(join, proc.started_at).await,
+                _ = ticker.tick() => {
+                    if self.restart_if_round_over(&mut proc).await {
+                        return RunOutcome::Restart;
+                    }
+                    let since_ping = self.last_ping.lock().await.map(|t| t.elapsed());
+                    if heartbeat_missed(timeout_secs, proc.started_at.elapsed(), since_ping) {
+                        let uptime = proc.started_at.elapsed();
+                        self.record(Kind::HeartbeatLost, Some(&format!("uptime_s={}", uptime.as_secs()))).await;
+                        self.set_state(InternalState::Stopping).await;
+                        proc.kill().await;
+                        return RunOutcome::HeartbeatLost { uptime };
+                    }
+                }
+            }
+        }
+    }
+
+    async fn start(&self) -> Result<Process, String> {
+        let version = match self.current_version().await {
+            Ok(Some(v)) => v,
+            Ok(None) => return Err("no version installed".to_string()),
+            Err(e) => return Err(format!("db error: {e}")),
+        };
+
+        let handle = match self.provider.spawn(self.build_spec(&version)).await {
+            Ok(h) => h,
+            Err(e) => {
+                let reason = e.to_string();
+                self.record(Kind::SpawnFailed, Some(&reason)).await;
+                return Err(reason);
+            }
+        };
+        let started_at = Instant::now();
+        let InstanceHandle {
+            pid,
+            wait,
+            stop,
+            kill,
+            ..
+        } = handle;
+        self.set_state(InternalState::Running {
+            pid,
+            started_at,
+            version: version.clone(),
+            restart_at_round_end: None,
+        })
+        .await;
+        self.record(Kind::Start, Some(&format!("pid={pid} version={version}")))
+            .await;
+        Ok(Process {
+            started_at,
+            wait,
+            stop,
+            kill,
+        })
+    }
+
+    // None keeps the server running
+    async fn handle_running_command(&self, cmd: Command, proc: &mut Process) -> Option<RunOutcome> {
+        match cmd {
+            Command::Stop(rtx) => {
+                self.record_admin("stop").await;
+                self.set_state(InternalState::Stopping).await;
+                self.graceful_or_kill(proc, "Stop requested by operator")
+                    .await;
+                self.set_state(InternalState::Stopped).await;
+                let _ = rtx.send(());
+                Some(RunOutcome::StoppedByCommand)
+            }
+            Command::Kill(rtx) => {
+                self.record_admin("kill").await;
+                self.set_state(InternalState::Stopping).await;
+                proc.kill().await;
+                self.set_state(InternalState::Stopped).await;
+                let _ = rtx.send(());
+                Some(RunOutcome::StoppedByCommand)
+            }
+            Command::Restart(reason, rtx) => {
+                self.record_admin("restart").await;
+                self.set_state(InternalState::Stopping).await;
+                self.graceful_or_kill(proc, &reason).await;
+                let _ = rtx.send(());
+                Some(RunOutcome::Restart)
+            }
+            Command::RestartAtRoundEnd(reason, rtx) => {
+                self.record_admin("restart_at_round_end").await;
+                self.set_restart_at_round_end(Some(reason)).await;
+                let restarted = self.restart_if_round_over(proc).await;
+                let _ = rtx.send(());
+                restarted.then_some(RunOutcome::Restart)
+            }
+            Command::CancelRestart(rtx) => {
+                let cancelled = self.set_restart_at_round_end(None).await.is_some();
+                if cancelled {
+                    self.record_admin("cancel_restart").await;
+                }
+                let _ = rtx.send(cancelled);
+                None
+            }
+            Command::ForceRestart(rtx) => {
+                self.record_admin("force_restart").await;
+                self.set_state(InternalState::Stopping).await;
+                proc.kill().await;
+                let _ = rtx.send(());
+                Some(RunOutcome::ForceRestart)
+            }
+            Command::Update(rtx) => {
+                self.record_admin("update").await;
+                let _ = rtx.send(self.update_running().await);
+                None
+            }
+            Command::Shutdown(rtx) => {
+                self.record_admin("shutdown").await;
+                self.set_state(InternalState::Stopping).await;
+                self.graceful_or_kill(proc, SHUTDOWN_REASON).await;
+                let _ = rtx.send(());
+                Some(RunOutcome::Shutdown)
+            }
+        }
+    }
+
+    // the process ended on its own; our own stop and kill paths never get here
+    async fn exited(
+        &self,
+        join: Result<io::Result<ExitStatus>, tokio::task::JoinError>,
+        started_at: Instant,
+    ) -> RunOutcome {
+        let status = match join {
+            Ok(Ok(s)) => Some(s),
+            Ok(Err(e)) => {
+                tracing::error!(instance = %self.key, error = %e, "instance io error");
+                None
+            }
+            Err(e) => {
+                tracing::error!(instance = %self.key, error = %e, "supervisor join error");
+                None
+            }
+        };
+        let uptime = started_at.elapsed();
+        let detail = match &status {
+            Some(s) => format!("status={s} uptime_s={}", uptime.as_secs()),
+            None => format!("io_error uptime_s={}", uptime.as_secs()),
+        };
+        if matches!(&status, Some(s) if s.success()) {
+            self.record(Kind::CleanExit, Some(&detail)).await;
+            RunOutcome::CleanExit { uptime }
+        } else {
+            self.record(Kind::Crashed, Some(&detail)).await;
+            RunOutcome::Crashed { uptime, status }
+        }
+    }
+
+    // Ask the server to shut down over HTTP and SIGKILL it if it doesn't exit in
+    // time. Without a working /shutdown (no api.port, or the call failed), send
+    // SIGTERM instead: the instance provider waits its own grace period and only
+    // then SIGKILLs.
+    async fn graceful_or_kill(&self, proc: &mut Process, reason: &str) {
+        if !self.send_shutdown_notification(reason).await {
+            tracing::info!(instance = %self.key, "no graceful /shutdown; sending SIGTERM");
+            proc.stop.cancel();
+            let _ = (&mut proc.wait).await;
+            return;
+        }
+        tokio::select! {
+            _ = &mut proc.wait => {}
+            _ = tokio::time::sleep(SHUTDOWN_GRACE) => {
+                tracing::warn!(instance = %self.key, "graceful shutdown timed out; killing");
+                proc.kill().await;
+            }
+        }
+    }
+
+    async fn restart_if_round_over(&self, proc: &mut Process) -> bool {
+        let Some(reason) = self.pending_restart_at_round_end().await else {
+            return false;
+        };
+        if !self.round_over().await {
+            return false;
+        }
+        tracing::info!(instance = %self.key, %reason, "round over; restarting");
+        self.set_state(InternalState::Stopping).await;
+        self.graceful_or_kill(proc, &reason).await;
+        true
+    }
+
+    async fn pending_restart_at_round_end(&self) -> Option<String> {
+        match &*self.state.lock().await {
+            InternalState::Running {
+                restart_at_round_end,
+                ..
+            } => restart_at_round_end.clone(),
+            _ => None,
+        }
+    }
+
+    // returns the request it replaced
+    async fn set_restart_at_round_end(&self, reason: Option<String>) -> Option<String> {
+        match &mut *self.state.lock().await {
+            InternalState::Running {
+                restart_at_round_end,
+                ..
+            } => std::mem::replace(restart_at_round_end, reason),
+            _ => None,
+        }
+    }
+}
+
+// a server that never pinged gets max(timeout, 30s) to boot first
+fn heartbeat_missed(timeout_secs: u64, uptime: Duration, since_ping: Option<Duration>) -> bool {
+    if timeout_secs == 0 {
+        return false;
+    }
+    match since_ping {
+        Some(t) => t >= Duration::from_secs(timeout_secs),
+        None => uptime >= Duration::from_secs(timeout_secs.max(30)),
+    }
+}
+
+#[cfg(test)]
+mod test {
+    use super::*;
+
+    #[test]
+    fn heartbeat_rules() {
+        let ago = Duration::from_secs;
+        assert!(!heartbeat_missed(0, ago(1000), None));
+        // booting: no ping yet, still inside the 30s floor
+        assert!(!heartbeat_missed(10, ago(20), None));
+        assert!(heartbeat_missed(10, ago(31), None));
+        assert!(!heartbeat_missed(60, ago(45), None));
+        assert!(!heartbeat_missed(10, ago(1000), Some(ago(5))));
+        assert!(heartbeat_missed(10, ago(1000), Some(ago(11))));
+        // a ping inside the boot window still counts against the plain timeout
+        assert!(heartbeat_missed(10, ago(20), Some(ago(15))));
+    }
+}

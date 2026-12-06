@@ -1,0 +1,407 @@
+#![cfg(unix)]
+
+use std::{sync::atomic::Ordering, time::Duration};
+
+use tokio::time::sleep;
+
+use super::{Status, UpdateOutcome};
+use crate::db::{self, incidents::Kind};
+
+mod harness {
+    use std::{
+        collections::{HashMap, HashSet},
+        os::unix::process::ExitStatusExt,
+        path::PathBuf,
+        process::ExitStatus,
+        sync::{
+            Arc, Mutex as StdMutex, RwLock as StdRwLock,
+            atomic::{AtomicBool, AtomicUsize, Ordering},
+        },
+        time::{Duration, Instant},
+    };
+
+    use tokio::time::sleep;
+
+    use crate::{
+        config::ServerConfig,
+        db,
+        instances::{IResult, InstanceHandle, InstanceProvider, InstanceSpec},
+        supervisor::{Providers, Status, Supervisor},
+        updates::{UResult, UpdateError, UpdateProvider},
+    };
+
+    // a process that runs until it is stopped, killed or crashed
+    #[derive(Default)]
+    pub struct FakeInstances {
+        pub spawns: AtomicUsize,
+        pub broken: AtomicBool,
+        // how each process ended: "sigterm", "sigkill" or "crash"
+        pub ended_by: Arc<StdMutex<Vec<&'static str>>>,
+        crash: StdMutex<Option<tokio_util::sync::CancellationToken>>,
+    }
+
+    impl FakeInstances {
+        // makes the running process exit with status 1
+        pub fn crash(&self) {
+            self.crash
+                .lock()
+                .unwrap()
+                .take()
+                .expect("nothing running")
+                .cancel();
+        }
+    }
+
+    #[async_trait::async_trait]
+    impl InstanceProvider for FakeInstances {
+        async fn spawn(&self, spec: InstanceSpec) -> IResult<InstanceHandle> {
+            if self.broken.load(Ordering::SeqCst) {
+                return Err(std::io::Error::other("binary is broken").into());
+            }
+            let n = self.spawns.fetch_add(1, Ordering::SeqCst);
+            let stop = tokio_util::sync::CancellationToken::new();
+            let kill = tokio_util::sync::CancellationToken::new();
+            let crash = tokio_util::sync::CancellationToken::new();
+            *self.crash.lock().unwrap() = Some(crash.clone());
+            let (s, k) = (stop.clone(), kill.clone());
+            let ended_by = self.ended_by.clone();
+            let wait = tokio::spawn(async move {
+                let (how, status) = tokio::select! {
+                    biased;
+                    _ = k.cancelled() => ("sigkill", ExitStatus::from_raw(9)),
+                    _ = s.cancelled() => ("sigterm", ExitStatus::from_raw(15)),
+                    _ = crash.cancelled() => ("crash", ExitStatus::from_raw(1 << 8)),
+                };
+                ended_by.lock().unwrap().push(how);
+                Ok(status)
+            });
+            Ok(InstanceHandle {
+                id: spec.id,
+                version: spec.version,
+                pid: 1000 + n as u32,
+                wait,
+                stop,
+                kill,
+            })
+        }
+    }
+
+    #[derive(Default)]
+    pub struct FakeUpdater {
+        pub latest: StdMutex<Option<String>>,
+        pub manifest_down: AtomicBool,
+        pub download_broken: AtomicBool,
+    }
+
+    impl FakeUpdater {
+        pub fn set_latest(&self, v: &str) {
+            *self.latest.lock().unwrap() = Some(v.to_string());
+        }
+
+        fn manifest(&self) -> UResult<Option<String>> {
+            if self.manifest_down.load(Ordering::SeqCst) {
+                return Err(UpdateError::NoRid);
+            }
+            Ok(self.latest.lock().unwrap().clone())
+        }
+    }
+
+    #[async_trait::async_trait]
+    impl UpdateProvider for FakeUpdater {
+        async fn check_for_updates(&self, current: Option<String>) -> UResult<bool> {
+            let latest = self.manifest()?;
+            Ok(latest.is_some() && latest != current)
+        }
+        async fn run_update(
+            &self,
+            current: Option<String>,
+            _path: PathBuf,
+        ) -> UResult<Option<String>> {
+            let latest = self.manifest()?.filter(|l| Some(l) != current.as_ref());
+            if latest.is_some() && self.download_broken.load(Ordering::SeqCst) {
+                return Err(UpdateError::HashMismatch {
+                    expected: "a".into(),
+                    got: "b".into(),
+                });
+            }
+            Ok(latest)
+        }
+    }
+
+    pub struct Harness {
+        pub sup: Supervisor,
+        pub instances: Arc<FakeInstances>,
+        pub updater: Arc<FakeUpdater>,
+        _dir: tempfile::TempDir,
+    }
+
+    impl Harness {
+        // `installed` seeds the db as if that version were already downloaded
+        pub async fn new(extra_cfg: &str, installed: Option<&str>) -> Self {
+            Self::with(extra_cfg, installed, |_, _| {}).await
+        }
+
+        // `prepare` runs on the fakes before the supervisor starts
+        pub async fn with(
+            extra_cfg: &str,
+            installed: Option<&str>,
+            prepare: impl FnOnce(&FakeInstances, &FakeUpdater),
+        ) -> Self {
+            let dir = tempfile::tempdir().unwrap();
+            let db = db::setup(dir.path().join("db.sqlite")).await.unwrap();
+            if let Some(v) = installed {
+                db::server::create(&db, "test", v).await.unwrap();
+            }
+            let server: ServerConfig = toml::from_str(&format!(
+                "name = \"x\"\napi.token = \"t\"\nupdate.type = \"manifest\"\n\
+                 update.manifest_url = \"https://example.com/manifest\"\n{extra_cfg}"
+            ))
+            .unwrap();
+            let instances = Arc::new(FakeInstances::default());
+            let updater = Arc::new(FakeUpdater::default());
+            prepare(&instances, &updater);
+            let sup = Supervisor::spawn_with(
+                "test".into(),
+                Arc::new(server),
+                db,
+                "http://127.0.0.1:5000".into(),
+                Arc::new(StdRwLock::new(HashSet::new())),
+                Arc::new(StdRwLock::new(HashMap::new())),
+                Providers {
+                    instance: instances.clone(),
+                    update: updater.clone(),
+                },
+            );
+            Self {
+                sup,
+                instances,
+                updater,
+                _dir: dir,
+            }
+        }
+
+        pub fn ended_by(&self) -> Vec<&'static str> {
+            self.instances.ended_by.lock().unwrap().clone()
+        }
+
+        pub fn spawns(&self) -> usize {
+            self.instances.spawns.load(Ordering::SeqCst)
+        }
+
+        pub async fn installed(&self) -> Option<String> {
+            self.sup.inner.current_version().await.unwrap()
+        }
+
+        pub async fn wait_for(&self, what: &str, pred: impl Fn(&Status) -> bool) {
+            let deadline = Instant::now() + Duration::from_secs(5);
+            loop {
+                let status = self.sup.status().await;
+                if pred(&status) {
+                    return;
+                }
+                assert!(
+                    Instant::now() < deadline,
+                    "timed out waiting for {what}; last status {status:?}"
+                );
+                sleep(Duration::from_millis(10)).await;
+            }
+        }
+    }
+
+    pub fn running(s: &Status) -> bool {
+        matches!(s, Status::Running { .. })
+    }
+
+    pub fn stopped(s: &Status) -> bool {
+        matches!(s, Status::Stopped)
+    }
+
+    pub fn backing_off(s: &Status) -> bool {
+        matches!(s, Status::Backoff { .. })
+    }
+
+    pub fn failed(s: &Status) -> bool {
+        matches!(s, Status::Failed { .. })
+    }
+}
+
+#[tokio::test]
+async fn autostart_runs_and_stop_stops() {
+    let h = harness::Harness::new("", Some("v1")).await;
+    h.wait_for("running", harness::running).await;
+    h.sup.stop().await.unwrap();
+    assert!(harness::stopped(&h.sup.status().await));
+    assert_eq!(h.spawns(), 1);
+}
+
+#[tokio::test]
+async fn update_installs_on_demand_server_without_starting_it() {
+    let h = harness::Harness::new("autostart = false", Some("v1")).await;
+    h.updater.set_latest("v2");
+    let outcome = h.sup.update().await.unwrap();
+    assert!(matches!(outcome, UpdateOutcome::Applied), "{outcome:?}");
+    assert_eq!(h.installed().await.as_deref(), Some("v2"));
+    assert!(harness::stopped(&h.sup.status().await));
+    assert_eq!(h.spawns(), 0);
+}
+
+#[tokio::test]
+async fn failed_download_is_reported_as_failed() {
+    let h = harness::Harness::new("autostart = false", Some("v1")).await;
+    h.updater.set_latest("v2");
+    h.updater.download_broken.store(true, Ordering::SeqCst);
+    let outcome = h.sup.update().await.unwrap();
+    assert!(
+        matches!(outcome, UpdateOutcome::Failed { .. }),
+        "{outcome:?}"
+    );
+    assert_eq!(h.installed().await.as_deref(), Some("v1"));
+    assert!(harness::stopped(&h.sup.status().await));
+    assert_eq!(h.spawns(), 0);
+}
+
+#[tokio::test]
+async fn update_does_not_start_operator_stopped_server() {
+    let h = harness::Harness::new("", Some("v1")).await;
+    h.wait_for("running", harness::running).await;
+    h.sup.stop().await.unwrap();
+    h.updater.set_latest("v2");
+    let outcome = h.sup.update().await.unwrap();
+    assert!(matches!(outcome, UpdateOutcome::Applied), "{outcome:?}");
+    assert_eq!(h.installed().await.as_deref(), Some("v2"));
+    // give a wrongly-restarted supervisor time to spawn
+    sleep(Duration::from_millis(100)).await;
+    assert!(harness::stopped(&h.sup.status().await));
+    assert_eq!(h.spawns(), 1);
+}
+
+#[tokio::test]
+async fn commands_do_not_cut_backoff_short() {
+    let h = harness::Harness::new("restart_min_secs = 2\nrestart_max_secs = 2", Some("v1")).await;
+    h.wait_for("running", harness::running).await;
+    h.instances.crash();
+    h.wait_for("backoff", harness::backing_off).await;
+
+    // neither of these changes whether the server should run
+    let outcome = h.sup.update().await.unwrap();
+    assert!(matches!(outcome, UpdateOutcome::NoUpdate), "{outcome:?}");
+    assert!(!h.sup.cancel_restart().await.unwrap());
+
+    sleep(Duration::from_millis(200)).await;
+    assert!(harness::backing_off(&h.sup.status().await));
+    assert_eq!(h.spawns(), 1);
+    h.wait_for("restart after backoff", harness::running).await;
+    assert_eq!(h.spawns(), 2);
+}
+
+#[tokio::test]
+async fn restart_during_backoff_starts_now() {
+    let h = harness::Harness::new("restart_min_secs = 30\nrestart_max_secs = 30", Some("v1")).await;
+    h.wait_for("running", harness::running).await;
+    h.instances.crash();
+    h.wait_for("backoff", harness::backing_off).await;
+    h.sup.restart(None).await.unwrap();
+    h.wait_for("running", harness::running).await;
+    assert_eq!(h.spawns(), 2);
+}
+
+#[tokio::test]
+async fn failed_install_retries_on_its_own() {
+    // fresh server, CDN unreachable at boot
+    let h = harness::Harness::with("", None, |_, u| {
+        u.manifest_down.store(true, Ordering::SeqCst);
+    })
+    .await;
+    h.wait_for("failed", harness::failed).await;
+    h.updater.set_latest("v1");
+    h.updater.manifest_down.store(false, Ordering::SeqCst);
+    h.wait_for("running without operator help", harness::running)
+        .await;
+    assert_eq!(h.installed().await.as_deref(), Some("v1"));
+}
+
+#[tokio::test]
+async fn failed_spawn_retries_on_its_own() {
+    let h = harness::Harness::with("", Some("v1"), |i, _| {
+        i.broken.store(true, Ordering::SeqCst);
+    })
+    .await;
+    h.wait_for("failed", harness::failed).await;
+    let Status::Failed { failures, .. } = h.sup.status().await else {
+        unreachable!()
+    };
+    assert_eq!(failures, 1);
+    h.instances.broken.store(false, Ordering::SeqCst);
+    h.wait_for("running without operator help", harness::running)
+        .await;
+}
+
+#[tokio::test]
+async fn incident_totals_include_history_and_track_new_incidents() {
+    let h = harness::Harness::new("autostart = false", Some("v1")).await;
+    // history from before this daemon started
+    for kind in [Kind::Start, Kind::Crashed, Kind::Crashed] {
+        db::incidents::record(h.sup.db(), "test", kind, None).await;
+    }
+    assert_eq!(h.sup.incident_total(Kind::Start).await, Some(1));
+    assert_eq!(h.sup.incident_total(Kind::Crashed).await, Some(2));
+    assert_eq!(h.sup.incident_total(Kind::Admin).await, None);
+
+    h.sup.restart(None).await.unwrap();
+    h.wait_for("running", harness::running).await;
+    h.instances.crash();
+    h.wait_for("backoff", harness::backing_off).await;
+    assert_eq!(h.sup.incident_total(Kind::Start).await, Some(2));
+    assert_eq!(h.sup.incident_total(Kind::Crashed).await, Some(3));
+
+    // same numbers the old per-scrape COUNT(*) gave
+    let counts = db::incidents::counts_by_kind(h.sup.db(), "test")
+        .await
+        .unwrap();
+    assert_eq!(counts["start"], 2);
+    assert_eq!(counts["crashed"], 3);
+
+    // and they come from memory, not the db
+    sqlx::query("DELETE FROM incidents")
+        .execute(h.sup.db())
+        .await
+        .unwrap();
+    assert_eq!(h.sup.incident_total(Kind::Crashed).await, Some(3));
+}
+
+#[tokio::test]
+async fn without_api_port_stop_and_restart_send_sigterm() {
+    // the harness config has no api.port, so there is no /shutdown to call
+    let h = harness::Harness::new("", Some("v1")).await;
+    h.wait_for("running", harness::running).await;
+    h.sup.restart(None).await.unwrap();
+    h.wait_for("running again", harness::running).await;
+    h.sup.stop().await.unwrap();
+    assert_eq!(h.ended_by(), ["sigterm", "sigterm"]);
+}
+
+#[tokio::test]
+async fn kill_and_force_restart_still_sigkill() {
+    let h = harness::Harness::new("", Some("v1")).await;
+    h.wait_for("running", harness::running).await;
+    h.sup.force_restart().await.unwrap();
+    h.wait_for("running again", harness::running).await;
+    h.sup.kill().await.unwrap();
+    assert_eq!(h.ended_by(), ["sigkill", "sigkill"]);
+}
+
+#[tokio::test]
+async fn unreachable_manifest_is_reported_as_failed() {
+    for extra in ["autostart = false", ""] {
+        let h = harness::Harness::new(extra, Some("v1")).await;
+        if extra.is_empty() {
+            h.wait_for("running", harness::running).await;
+        }
+        h.updater.manifest_down.store(true, Ordering::SeqCst);
+        let outcome = h.sup.update().await.unwrap();
+        assert!(
+            matches!(outcome, UpdateOutcome::Failed { .. }),
+            "{extra:?}: {outcome:?}"
+        );
+    }
+}

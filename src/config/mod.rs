@@ -85,7 +85,7 @@ pub struct LokiLoggingConfig {
     pub labels: HashMap<String, String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 pub struct ServerConfig {
     pub name: String,
     pub api: ApiConfig,
@@ -155,26 +155,26 @@ fn parse_cpu_list(raw: &str) -> Result<Vec<usize>, String> {
     Ok(cpus)
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 pub struct ApiConfig {
     pub token: String,
     #[serde(default)]
     pub port: Option<u16>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 pub struct UpdateConfig {
     #[serde(flatten)]
     pub update_type: UpdateType,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum UpdateType {
     Manifest(ManifestUpdateConfig),
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 pub struct ManifestUpdateConfig {
     pub manifest_url: Url,
     #[serde(default)]
