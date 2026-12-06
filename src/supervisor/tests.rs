@@ -25,7 +25,7 @@ mod harness {
     use crate::{
         config::ServerConfig,
         db,
-        instances::{IResult, InstanceHandle, InstanceProvider, InstanceSpec},
+        instances::{IResult, InstanceHandle, InstanceProvider, InstanceSpec, OutputTail},
         supervisor::{Providers, Status, Supervisor},
         updates::{UResult, UpdateError, UpdatePolicy, UpdateProvider},
     };
@@ -38,9 +38,18 @@ mod harness {
         // how each process ended: "sigterm", "sigkill" or "crash"
         pub ended_by: Arc<StdMutex<Vec<&'static str>>>,
         crash: StdMutex<Option<tokio_util::sync::CancellationToken>>,
+        output: StdMutex<Option<Arc<OutputTail>>>,
     }
 
     impl FakeInstances {
+        pub fn print(&self, lines: &[&str]) {
+            let output = self.output.lock().unwrap();
+            let output = output.as_ref().expect("nothing running");
+            for line in lines {
+                output.push(line);
+            }
+        }
+
         // makes the running process exit with status 1
         pub fn crash(&self) {
             self.crash
@@ -68,6 +77,8 @@ mod harness {
             *self.crash.lock().unwrap() = Some(crash.clone());
             let (s, k) = (stop.clone(), kill.clone());
             let ended_by = self.ended_by.clone();
+            let output = OutputTail::new(spec.output_lines);
+            *self.output.lock().unwrap() = Some(output.clone());
             let wait = tokio::spawn(async move {
                 let (how, status) = tokio::select! {
                     biased;
@@ -85,6 +96,7 @@ mod harness {
                 wait,
                 stop,
                 kill,
+                output,
             })
         }
     }
@@ -624,4 +636,52 @@ async fn build_that_stayed_up_is_not_rolled_back() {
     h.wait_for("backoff", harness::backing_off).await;
     assert_eq!(h.installed().await.as_deref(), Some("v2"));
     assert_eq!(h.sup.incident_total(Kind::Rollback).await, Some(0));
+}
+
+async fn last_incident(h: &harness::Harness) -> db::incidents::Incident {
+    db::incidents::list_recent(h.sup.db(), "test", 1)
+        .await
+        .unwrap()
+        .remove(0)
+}
+
+#[tokio::test]
+async fn crash_keeps_the_last_output_lines() {
+    let h = harness::Harness::new("crash_output_lines = 2", Some("v1")).await;
+    h.wait_for("running", harness::running).await;
+    h.instances
+        .print(&["loading map", "NullReferenceException", "  at Foo()"]);
+    h.instances.crash();
+    h.wait_for("backoff", harness::backing_off).await;
+    let crash = last_incident(&h).await;
+    assert_eq!(crash.kind, "crashed");
+    assert_eq!(
+        crash.output.as_deref(),
+        Some("NullReferenceException\n  at Foo()")
+    );
+}
+
+#[tokio::test]
+async fn lost_heartbeat_keeps_the_last_output_lines() {
+    let h = harness::Harness::new("heartbeat_timeout = 1", Some("v1")).await;
+    h.wait_for("running", harness::running).await;
+    // a ping skips the boot grace, so the next check (every 5s) finds it stale
+    h.sup.record_ping().await;
+    h.instances.print(&["deadlock?"]);
+    let deadline = std::time::Instant::now() + Duration::from_secs(10);
+    while last_incident(&h).await.kind != "heartbeat_lost" {
+        assert!(std::time::Instant::now() < deadline, "heartbeat never lost");
+        sleep(Duration::from_millis(50)).await;
+    }
+    assert_eq!(last_incident(&h).await.output.as_deref(), Some("deadlock?"));
+}
+
+#[tokio::test]
+async fn crash_output_can_be_turned_off() {
+    let h = harness::Harness::new("crash_output_lines = 0", Some("v1")).await;
+    h.wait_for("running", harness::running).await;
+    h.instances.print(&["secret stuff"]);
+    h.instances.crash();
+    h.wait_for("backoff", harness::backing_off).await;
+    assert_eq!(last_incident(&h).await.output, None);
 }

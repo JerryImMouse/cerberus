@@ -8,7 +8,10 @@ use tokio::{sync::mpsc, task::JoinHandle};
 use tokio_util::sync::CancellationToken;
 
 use super::{Command, Inner, run::RunOutcome, state::InternalState};
-use crate::{db::incidents::Kind, instances::InstanceHandle};
+use crate::{
+    db::incidents::Kind,
+    instances::{InstanceHandle, OutputTail},
+};
 
 const SHUTDOWN_GRACE: Duration = Duration::from_secs(15);
 
@@ -23,6 +26,14 @@ struct Process {
     wait: JoinHandle<io::Result<ExitStatus>>,
     stop: CancellationToken,
     kill: CancellationToken,
+    output: std::sync::Arc<OutputTail>,
+}
+
+impl Process {
+    fn last_output(&self) -> Option<String> {
+        let lines = self.output.snapshot();
+        (!lines.is_empty()).then(|| lines.join("\n"))
+    }
 }
 
 impl Process {
@@ -64,7 +75,7 @@ impl Inner {
                         return outcome;
                     }
                 }
-                join = &mut proc.wait => return self.exited(join, proc.started_at).await,
+                join = &mut proc.wait => return self.exited(join, &proc).await,
                 _ = ticker.tick() => {
                     if proc.started_at.elapsed() >= healthy_after {
                         self.passed_probation();
@@ -75,9 +86,10 @@ impl Inner {
                     let since_ping = self.last_ping.lock().await.map(|t| t.elapsed());
                     if heartbeat_missed(timeout_secs, proc.started_at.elapsed(), since_ping) {
                         let uptime = proc.started_at.elapsed();
-                        self.record(Kind::HeartbeatLost, Some(&format!("uptime_s={}", uptime.as_secs()))).await;
                         self.set_state(InternalState::Stopping).await;
                         proc.kill().await;
+                        let detail = format!("uptime_s={}", uptime.as_secs());
+                        self.record_with_output(Kind::HeartbeatLost, Some(&detail), proc.last_output().as_deref()).await;
                         return RunOutcome::HeartbeatLost { uptime };
                     }
                 }
@@ -106,6 +118,7 @@ impl Inner {
             wait,
             stop,
             kill,
+            output,
             ..
         } = handle;
         self.set_state(InternalState::Running {
@@ -122,6 +135,7 @@ impl Inner {
             wait,
             stop,
             kill,
+            output,
         })
     }
 
@@ -206,7 +220,7 @@ impl Inner {
     async fn exited(
         &self,
         join: Result<io::Result<ExitStatus>, tokio::task::JoinError>,
-        started_at: Instant,
+        proc: &Process,
     ) -> RunOutcome {
         let status = match join {
             Ok(Ok(s)) => Some(s),
@@ -219,7 +233,7 @@ impl Inner {
                 None
             }
         };
-        let uptime = started_at.elapsed();
+        let uptime = proc.started_at.elapsed();
         let detail = match &status {
             Some(s) => format!("status={s} uptime_s={}", uptime.as_secs()),
             None => format!("io_error uptime_s={}", uptime.as_secs()),
@@ -228,7 +242,8 @@ impl Inner {
             self.record(Kind::CleanExit, Some(&detail)).await;
             RunOutcome::CleanExit { uptime }
         } else {
-            self.record(Kind::Crashed, Some(&detail)).await;
+            self.record_with_output(Kind::Crashed, Some(&detail), proc.last_output().as_deref())
+                .await;
             RunOutcome::Crashed { uptime, status }
         }
     }

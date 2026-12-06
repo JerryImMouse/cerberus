@@ -82,6 +82,8 @@ pub enum Command {
         target: String,
         #[arg(short = 'n', long, default_value_t = 50)]
         limit: i64,
+        #[arg(short = 'o', long)]
+        output: bool,
     },
     Logs {
         target: String,
@@ -225,11 +227,15 @@ impl Cli {
                     .post_ok(&format!("/instances/{key}/unsilence"))
                     .await?
             }
-            Command::History { target, limit } => {
+            Command::History {
+                target,
+                limit,
+                output,
+            } => {
                 let (client, key) = ctx.resolve(&target)?;
                 let path = format!("/instances/{key}/history?limit={limit}");
                 let body: Value = client.request(reqwest::Method::GET, &path, None).await?;
-                print_history(&body);
+                print_history(&body, output);
             }
             Command::Logs { target, follow: _ } => {
                 let (client, key) = ctx.resolve(&target)?;
@@ -464,7 +470,7 @@ fn print_update_outcome(v: &Value) {
     }
 }
 
-fn print_history(v: &Value) {
+fn print_history(v: &Value, with_output: bool) {
     let Some(rows) = v.as_array() else {
         println!("{}", serde_json::to_string_pretty(v).unwrap_or_default());
         return;
@@ -479,6 +485,11 @@ fn print_history(v: &Value) {
         let kind = row.get("kind").and_then(|v| v.as_str()).unwrap_or("?");
         let detail = row.get("detail").and_then(|v| v.as_str()).unwrap_or("");
         println!("{:<20} {:<16} {}", format_ts(ts), kind, detail);
+        if with_output && let Some(output) = row.get("output").and_then(|v| v.as_str()) {
+            for line in output.lines() {
+                println!("    {line}");
+            }
+        }
     }
 }
 

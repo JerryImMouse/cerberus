@@ -15,11 +15,15 @@ use tokio::{
 };
 use tokio_util::sync::CancellationToken;
 
-use super::{IResult, InstanceHandle, InstanceProvider, InstanceSpec};
+use super::{IResult, InstanceHandle, InstanceProvider, InstanceSpec, OutputTail};
 
 const STOP_GRACE: Duration = Duration::from_secs(30);
 
 const LOG_BROADCAST_CAP: usize = 256;
+
+// how long an exited server's pipes get to drain into the output tail;
+// a grandchild holding them open must not delay the restart for long
+const PIPE_DRAIN: Duration = Duration::from_secs(2);
 
 // every running server, so a forced exit can take them down: kill_on_drop
 // doesn't run when the process exits
@@ -108,23 +112,27 @@ impl InstanceProvider for ProcessInstanceProvider {
             program = %program.display(), "instance started"
         );
 
+        let output = OutputTail::new(spec.output_lines);
+        let mut pumps = Vec::new();
         if let Some(out) = child.stdout.take() {
-            tokio::spawn(pump(
+            pumps.push(tokio::spawn(pump(
                 id.clone(),
                 out,
                 false,
                 self.silenced.clone(),
                 self.log_bus.clone(),
-            ));
+                output.clone(),
+            )));
         }
         if let Some(err) = child.stderr.take() {
-            tokio::spawn(pump(
+            pumps.push(tokio::spawn(pump(
                 id.clone(),
                 err,
                 true,
                 self.silenced.clone(),
                 self.log_bus.clone(),
-            ));
+                output.clone(),
+            )));
         }
 
         let stop = CancellationToken::new();
@@ -135,6 +143,13 @@ impl InstanceProvider for ProcessInstanceProvider {
         let wait: JoinHandle<io::Result<ExitStatus>> = tokio::spawn(async move {
             let status = supervise_child(&id_c, &mut child, pid, stop_c, kill_c).await;
             set_running(pid, false);
+            // the last lines, usually the reason it died, may still be in the pipe
+            let drained = async {
+                for pump in pumps {
+                    let _ = pump.await;
+                }
+            };
+            let _ = tokio::time::timeout(PIPE_DRAIN, drained).await;
             status
         });
 
@@ -145,6 +160,7 @@ impl InstanceProvider for ProcessInstanceProvider {
             wait,
             stop,
             kill,
+            output,
         })
     }
 }
@@ -233,6 +249,7 @@ async fn pump<R: AsyncRead + Unpin>(
     is_stderr: bool,
     silenced: SilenceRegistry,
     log_bus: LogBus,
+    tail: Arc<OutputTail>,
 ) {
     let mut reader = BufReader::new(reader);
     let mut buf = Vec::new();
@@ -244,6 +261,7 @@ async fn pump<R: AsyncRead + Unpin>(
         }
         // a server can print anything; one bad byte must not stop the pump
         let line = String::from_utf8_lossy(trim_newline(&buf)).into_owned();
+        tail.push(&line);
         if let Ok(guard) = log_bus.read()
             && let Some(tx) = guard.get(&id)
         {
@@ -308,6 +326,7 @@ mod test {
                 args: vec![],
                 env: HashMap::new(),
                 cpus: None,
+                output_lines: 0,
             })
             .await
             .unwrap();
@@ -332,19 +351,86 @@ mod test {
         let mut rx = tx.subscribe();
         bus.write().unwrap().insert("t".into(), tx);
         let output: &[u8] = b"one\n\xff\xfe two\r\nthree";
+        let tail = OutputTail::new(2);
         pump(
             "t".into(),
             output,
             false,
             Arc::new(RwLock::new(HashSet::new())),
             bus,
+            tail.clone(),
         )
         .await;
+        assert_eq!(tail.snapshot(), ["\u{fffd}\u{fffd} two", "three"]);
         let mut lines = Vec::new();
         while let Ok(line) = rx.try_recv() {
             lines.push(line);
         }
         assert_eq!(lines, ["one", "\u{fffd}\u{fffd} two", "three"]);
+    }
+
+    #[tokio::test]
+    async fn output_tail_keeps_the_last_lines_before_exit() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(
+            dir.path().join("run.sh"),
+            "#!/bin/sh\ni=1\nwhile [ $i -le 100 ]; do echo line $i; i=$((i+1)); done\n\
+             echo boom\nexit 3\n",
+        )
+        .unwrap();
+        let provider = ProcessInstanceProvider::new(
+            Arc::new(RwLock::new(HashSet::new())),
+            Arc::new(RwLock::new(HashMap::new())),
+        );
+        let handle = provider
+            .spawn(super::super::InstanceSpec {
+                id: "t".into(),
+                version: "v".into(),
+                cwd: dir.path().to_path_buf(),
+                program: "run.sh".into(),
+                args: vec![],
+                env: HashMap::new(),
+                cpus: None,
+                output_lines: 5,
+            })
+            .await
+            .unwrap();
+        let status = handle.wait.await.unwrap().unwrap();
+        assert_eq!(status.code(), Some(3));
+        assert_eq!(
+            handle.output.snapshot(),
+            ["line 97", "line 98", "line 99", "line 100", "boom"]
+        );
+    }
+
+    #[tokio::test]
+    async fn exit_waits_for_output_still_in_the_pipe() {
+        let dir = tempfile::tempdir().unwrap();
+        // the line arrives after the exit, well inside PIPE_DRAIN
+        std::fs::write(
+            dir.path().join("run.sh"),
+            "#!/bin/sh\necho dying\n(sleep 0.3; echo last words) &\nexit 3\n",
+        )
+        .unwrap();
+        let provider = ProcessInstanceProvider::new(
+            Arc::new(RwLock::new(HashSet::new())),
+            Arc::new(RwLock::new(HashMap::new())),
+        );
+        let handle = provider
+            .spawn(super::super::InstanceSpec {
+                id: "t".into(),
+                version: "v".into(),
+                cwd: dir.path().to_path_buf(),
+                program: "run.sh".into(),
+                args: vec![],
+                env: HashMap::new(),
+                cpus: None,
+                output_lines: 5,
+            })
+            .await
+            .unwrap();
+        handle.wait.await.unwrap().unwrap();
+        assert_eq!(handle.output.snapshot(), ["dying", "last words"]);
     }
 
     #[tokio::test]

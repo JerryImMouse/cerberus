@@ -11,7 +11,7 @@ Does the same job as [SS14.Watchdog](https://github.com/space-wizards/SS14.Watch
 - One CLI can talk to multiple daemons at once. `cerberus list` aggregates all your servers across all cerberus hosts you configured.
 - Prometheus metrics at `/metrics`, ready for Grafana.
 - Live log tail: `cerberus logs -f <server>`.
-- History of every start, exit, crash and admin command in SQLite. `cerberus history <server>` shows what happened at 3am.
+- History of every start, exit, crash and admin command in SQLite. `cerberus history <server>` shows what happened at 3am, and `-o` shows what the server printed right before it crashed.
 - Silence noisy servers without touching the process: `cerberus silence <server>`.
 - Roll back a bad build in one command, or automatically when a fresh build keeps crashing. Pin a server to a version.
 - Reload the config without restarting the daemon. Running servers keep going; new config kicks in when they next stop.
@@ -120,7 +120,10 @@ restart_max_secs = 60       # backoff ceiling
 healthy_after_secs = 30     # up this long, failure counter resets
 silent = false              # true = drop the server's stdout/stderr from logs
 autostart = true            # false = stay stopped until `cerberus start`
+crash_output_lines = 50     # last output lines kept with each crash, 0 = off
 ```
+
+A crash or lost heartbeat is stored with the last `crash_output_lines` lines the server printed, stdout and stderr, silenced or not. `cerberus history -o` prints them, the history API returns them as `output`. Only the newest 20 crashes of each server keep their output, so a crash loop doesn't grow the database.
 
 With `autostart = false` the server is not started when the daemon starts. It stays stopped until `cerberus start <key>`, then it is supervised as usual. Handy for sandbox and mapping servers you bring up on demand. An `update` on such a server while it is stopped installs the new build but does not start it.
 
@@ -173,6 +176,7 @@ cerberus update mymain            # checks the manifest; if there is an update, 
 cerberus silence mymain
 cerberus unsilence mymain
 cerberus history mymain -n 100
+cerberus history mymain -o        # with the last output lines before each crash
 cerberus logs -f mymain
 cerberus reload                   # re-read the config file
 ```

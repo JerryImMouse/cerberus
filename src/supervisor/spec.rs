@@ -55,6 +55,7 @@ impl Inner {
             args,
             env,
             cpus: cfg.cpus.clone(),
+            output_lines: cfg.crash_output_lines,
         }
     }
 }
