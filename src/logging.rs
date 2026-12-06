@@ -75,15 +75,19 @@ fn console_layer<W>(
 where
     W: for<'w> MakeWriter<'w> + Send + Sync + 'static,
 {
-    tracing_subscriber::fmt::layer()
+    let layer = tracing_subscriber::fmt::layer()
         .with_writer(writer)
         .with_level(true)
         .with_file(true)
         .with_ansi(c.ansi)
         // `ansi` is about our colours; server output is never trusted
-        .with_ansi_sanitization(true)
-        .with_filter(build_filter(default, overrides))
-        .boxed()
+        .with_ansi_sanitization(true);
+    let filter = build_filter(default, overrides);
+    if c.compact {
+        layer.compact().with_filter(filter).boxed()
+    } else {
+        layer.with_filter(filter).boxed()
+    }
 }
 
 fn loki_layer(
@@ -152,5 +156,18 @@ mod test {
             );
             assert!(!out.contains("\x1b]52"), "ansi = {ansi}: {out:?}");
         }
+    }
+
+    #[test]
+    fn compact_changes_the_console_format() {
+        let log = || {
+            let span = tracing::info_span!("download", version = "v2");
+            let _entered = span.enter();
+            tracing::info!(bytes = 10, "progress");
+        };
+        let full = console("enabled = true\nansi = false\ncompact = false", log);
+        let compact = console("enabled = true\nansi = false\ncompact = true", log);
+        assert!(full.contains("download{version=\"v2\"}"), "{full:?}");
+        assert!(!compact.contains("download{"), "{compact:?}");
     }
 }
