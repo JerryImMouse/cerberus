@@ -185,6 +185,10 @@ pub struct ManifestUpdateConfig {
 pub struct ManifestAuth {
     pub username: String,
     pub password: String,
+    /// Hosts besides the manifest's own that builds are downloaded from
+    /// with these credentials.
+    #[serde(default)]
+    pub hosts: Vec<String>,
 }
 
 #[cfg(test)]

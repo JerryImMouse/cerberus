@@ -90,6 +90,15 @@ username = "myuser"
 password = "mypass"
 ```
 
+The credentials go to the manifest's own host (same scheme, host and port), and to builds served from it. If your builds live on another host that needs them too, list it:
+
+```toml
+[servers.mymain.update.authentication]
+username = "myuser"
+password = "mypass"
+hosts = ["files.example.com"]
+```
+
 To pin a server to some CPUs (Linux only):
 
 ```toml

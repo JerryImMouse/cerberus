@@ -44,18 +44,35 @@ impl ManifestUpdateProvider {
         }
     }
 
-    fn get(&self, url: &str) -> reqwest::RequestBuilder {
-        let mut req = self.client.get(url);
+    fn get(&self, url: &Url) -> reqwest::RequestBuilder {
+        let mut req = self.client.get(url.clone());
         if let Some(auth) = &self.auth {
-            req = req.basic_auth(&auth.username, Some(&auth.password));
+            if self.trusted(auth, url) {
+                req = req.basic_auth(&auth.username, Some(&auth.password));
+            } else {
+                tracing::info!(
+                    %url,
+                    "not on the manifest's host; sending it without update.authentication \
+                     (list the host in update.authentication.hosts if it needs them)"
+                );
+            }
         }
         req
+    }
+
+    // the manifest decides where builds come from, so it must not be able to
+    // send the credentials anywhere it likes
+    fn trusted(&self, auth: &ManifestAuth, url: &Url) -> bool {
+        url.origin() == self.manifest_url.origin()
+            || url
+                .host_str()
+                .is_some_and(|host| auth.hosts.iter().any(|h| h.eq_ignore_ascii_case(host)))
     }
 
     pub async fn fetch_manifest(&self) -> UResult<ManifestInfo> {
         tracing::debug!(manifest_url = %self.manifest_url, "fetching build manifest");
         let res = self
-            .get(self.manifest_url.as_str())
+            .get(&self.manifest_url)
             .timeout(Duration::from_secs(30))
             .send()
             .await?;
@@ -76,7 +93,7 @@ impl ManifestUpdateProvider {
         tracing::Span::current().record("rid", rid.as_str());
         let build = &info.server[&rid];
 
-        let res = self.get(build.url.as_str()).send().await?;
+        let res = self.get(&build.url).send().await?;
         res.error_for_status_ref()?;
         let total = res.content_length();
         tracing::info!(url = %build.url, total, "downloading server binary");
@@ -225,4 +242,105 @@ pub struct VersionInfo {
 pub struct DownloadInfo {
     url: Url,
     sha256: String,
+}
+
+#[cfg(test)]
+mod test {
+    use std::sync::{Arc, Mutex};
+
+    use axum::{Router, http::HeaderMap, routing::get};
+
+    use super::*;
+
+    type Seen = Arc<Mutex<Vec<Option<String>>>>;
+
+    async fn serve(app: Router) -> u16 {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(async move { axum::serve(listener, app).await });
+        port
+    }
+
+    // a CDN on 127.0.0.1 whose manifest points the build at `build_host` on
+    // the same port; returns the manifest url and what each build request
+    // carried as Authorization
+    async fn cdn(build_host: &'static str) -> (Url, Seen) {
+        let seen: Seen = Default::default();
+        let record = seen.clone();
+        let port: Arc<Mutex<u16>> = Default::default();
+        let own_port = port.clone();
+        let rid = crate::utils::rid::runtime_identifier().unwrap();
+        let app = Router::new()
+            .route(
+                "/build.zip",
+                get(move |headers: HeaderMap| async move {
+                    let auth = headers
+                        .get("authorization")
+                        .map(|v| v.to_str().unwrap().to_string());
+                    record.lock().unwrap().push(auth);
+                    "not a zip"
+                }),
+            )
+            .route(
+                "/manifest",
+                get(move || async move {
+                    let url = format!(
+                        "http://{build_host}:{}/build.zip",
+                        own_port.lock().unwrap()
+                    );
+                    format!(
+                        r#"{{"builds":{{"v1":{{"time":"2026-01-01T00:00:00Z","server":{{"{rid}":{{"url":"{url}","sha256":"00"}}}}}}}}}}"#
+                    )
+                }),
+            );
+        let bound = serve(app).await;
+        *port.lock().unwrap() = bound;
+        let url = format!("http://127.0.0.1:{bound}/manifest")
+            .parse()
+            .unwrap();
+        (url, seen)
+    }
+
+    fn auth() -> ManifestAuth {
+        toml::from_str("username = \"cdn-user\"\npassword = \"cdn-secret\"").unwrap()
+    }
+
+    fn auth_for(hosts: &[&str]) -> ManifestAuth {
+        ManifestAuth {
+            hosts: hosts.iter().map(|h| h.to_string()).collect(),
+            ..auth()
+        }
+    }
+
+    async fn download(manifest: Url, auth: ManifestAuth) {
+        let dir = tempfile::tempdir().unwrap();
+        // the stub build is not a zip, so the install itself always fails
+        let _ = ManifestUpdateProvider::new(manifest, Some(auth))
+            .run_update(None, dir.path().join("bin"))
+            .await;
+    }
+
+    #[tokio::test]
+    async fn credentials_go_to_the_manifest_host() {
+        let (manifest, seen) = cdn("127.0.0.1").await;
+        download(manifest, auth()).await;
+        let seen = seen.lock().unwrap().clone();
+        assert_eq!(seen.len(), 1);
+        assert!(seen[0].as_deref().is_some_and(|a| a.starts_with("Basic ")));
+    }
+
+    #[tokio::test]
+    async fn credentials_stay_off_other_hosts() {
+        let (manifest, seen) = cdn("localhost").await;
+        download(manifest, auth()).await;
+        assert_eq!(*seen.lock().unwrap(), [None]);
+    }
+
+    #[tokio::test]
+    async fn credentials_go_to_listed_hosts() {
+        let (manifest, seen) = cdn("localhost").await;
+        download(manifest, auth_for(&["LocalHost"])).await;
+        let seen = seen.lock().unwrap().clone();
+        assert!(seen[0].as_deref().is_some_and(|a| a.starts_with("Basic ")));
+    }
 }
