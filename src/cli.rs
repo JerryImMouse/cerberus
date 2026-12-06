@@ -508,13 +508,28 @@ fn print_history(v: &Value, with_output: bool) {
         let ts = row.get("ts").and_then(|v| v.as_i64()).unwrap_or(0);
         let kind = row.get("kind").and_then(|v| v.as_str()).unwrap_or("?");
         let detail = row.get("detail").and_then(|v| v.as_str()).unwrap_or("");
-        println!("{:<20} {:<16} {}", format_ts(ts), kind, detail);
+        println!("{:<20} {:<16} {}", format_ts(ts), kind, printable(detail));
         if with_output && let Some(output) = row.get("output").and_then(|v| v.as_str()) {
             for line in output.lines() {
-                println!("    {line}");
+                println!("    {}", printable(line));
             }
         }
     }
+}
+
+// server output must not be able to drive the terminal it is shown in
+fn printable(s: &str) -> std::borrow::Cow<'_, str> {
+    if !s.chars().any(|c| c.is_control() && c != '\t') {
+        return s.into();
+    }
+    s.chars()
+        .map(|c| match c {
+            '\t' => c.to_string(),
+            c if c.is_control() => c.escape_unicode().to_string(),
+            c => c.to_string(),
+        })
+        .collect::<String>()
+        .into()
 }
 
 fn format_ts(ts: i64) -> String {
@@ -682,7 +697,7 @@ impl HttpClient {
                         .or_else(|| line.strip_prefix(b"data:"))
                         && let Ok(s) = std::str::from_utf8(rest)
                     {
-                        println!("{s}");
+                        println!("{}", printable(s));
                     }
                 }
             }
