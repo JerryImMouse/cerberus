@@ -77,7 +77,8 @@ impl Inner {
         if self.pending_update.swap(false, Ordering::SeqCst) {
             self.set_state(InternalState::Updating).await;
             if let Err(e) = self.run_update().await {
-                tracing::error!(instance = %key, error = %e, "queued update failed");
+                tracing::error!(instance = %key, error = %e, "queued update failed; retrying on next exit");
+                self.pending_update.store(true, Ordering::SeqCst);
             }
         }
         let outcome = match self.ensure_version().await {

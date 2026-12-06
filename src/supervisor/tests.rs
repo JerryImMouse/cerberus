@@ -276,6 +276,30 @@ async fn update_does_not_start_operator_stopped_server() {
 }
 
 #[tokio::test]
+async fn failed_queued_update_is_retried_on_next_exit() {
+    let h = harness::Harness::new("", Some("v1")).await;
+    h.wait_for("running", harness::running).await;
+    h.updater.set_latest("v2");
+    h.updater.download_broken.store(true, Ordering::SeqCst);
+    let outcome = h.sup.update().await.unwrap();
+    assert!(
+        matches!(outcome, UpdateOutcome::Notified { .. }),
+        "{outcome:?}"
+    );
+
+    // the download fails on this exit, so the old build comes back up
+    h.sup.force_restart().await.unwrap();
+    h.wait_for("running v1", harness::running).await;
+    assert_eq!(h.installed().await.as_deref(), Some("v1"));
+
+    // the operator was told it applies on exit, so it still has to
+    h.updater.download_broken.store(false, Ordering::SeqCst);
+    h.sup.force_restart().await.unwrap();
+    h.wait_for("running v2", harness::running).await;
+    assert_eq!(h.installed().await.as_deref(), Some("v2"));
+}
+
+#[tokio::test]
 async fn commands_do_not_cut_backoff_short() {
     let h = harness::Harness::new("restart_min_secs = 2\nrestart_max_secs = 2", Some("v1")).await;
     h.wait_for("running", harness::running).await;
