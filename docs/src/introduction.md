@@ -1,5 +1,7 @@
 # Introduction
 
+<p align="center"><img src="images/wordmark.svg" alt="cerberus" width="420"></p>
+
 Cerberus is a watchdog for [Space Station 14](https://spacestation14.com) servers. It starts your game servers, keeps them running, updates them from a build manifest, and gives you a CLI and an HTTP API to control them.
 
 It does the same job as the official [SS14.Watchdog](https://github.com/space-wizards/SS14.Watchdog) and talks to game servers the same way, so an existing SS14 server config works unchanged. What it adds:

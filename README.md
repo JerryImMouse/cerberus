@@ -1,4 +1,15 @@
-# cerberus
+<p align="center">
+  <img src="docs/src/images/wordmark.svg" alt="cerberus" width="480">
+</p>
+
+<p align="center">
+  <a href="https://github.com/JerryImMouse/cerberus/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/JerryImMouse/cerberus?sort=semver&color=8B5CF6"></a>
+  <a href="https://github.com/JerryImMouse/cerberus/pkgs/container/cerberus"><img alt="Docker image" src="https://github.com/JerryImMouse/cerberus/actions/workflows/publish.yml/badge.svg?branch=master"></a>
+  <a href="https://jerryimmouse.github.io/cerberus/"><img alt="Documentation" src="https://img.shields.io/badge/docs-read%20the%20book-8B5CF6"></a>
+  <a href="https://github.com/JerryImMouse/cerberus/actions/workflows/audit.yml"><img alt="Security audit" src="https://github.com/JerryImMouse/cerberus/actions/workflows/audit.yml/badge.svg?branch=master"></a>
+  <img alt="Rust 1.94+" src="https://img.shields.io/badge/rust-1.94%2B-8B5CF6">
+  <a href="LICENSE.TXT"><img alt="MIT license" src="https://img.shields.io/github/license/JerryImMouse/cerberus?color=8B5CF6"></a>
+</p>
 
 A watchdog and CLI for Space Station 14 servers.
 
