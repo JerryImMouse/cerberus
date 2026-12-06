@@ -107,6 +107,8 @@ mod harness {
         pub latest: StdMutex<Option<String>>,
         pub manifest_down: AtomicBool,
         pub download_broken: AtomicBool,
+        // downloads take 5s
+        pub slow: AtomicBool,
     }
 
     impl FakeUpdater {
@@ -148,11 +150,18 @@ mod harness {
             current: Option<String>,
             policy: &UpdatePolicy,
             path: PathBuf,
+            cancel: &tokio_util::sync::CancellationToken,
         ) -> UResult<Option<String>> {
             let target = self.target(policy)?.filter(|t| Some(t) != current.as_ref());
             let Some(version) = &target else {
                 return Ok(None);
             };
+            if self.slow.load(Ordering::SeqCst) {
+                tokio::select! {
+                    _ = tokio::time::sleep(Duration::from_secs(5)) => {}
+                    _ = cancel.cancelled() => return Err(UpdateError::Cancelled),
+                }
+            }
             if self.download_broken.load(Ordering::SeqCst) {
                 return Err(UpdateError::HashMismatch {
                     expected: "a".into(),
@@ -802,4 +811,69 @@ async fn start_runs_a_stopped_or_backing_off_server_and_leaves_a_running_one() {
     h.sup.start().await.unwrap();
     h.wait_for("running again", harness::running).await;
     assert_eq!(h.spawns(), 2);
+}
+
+fn updating(s: &Status) -> bool {
+    matches!(s, Status::Updating)
+}
+
+#[tokio::test]
+async fn stop_during_an_install_answers_at_once_and_keeps_the_server_down() {
+    let h = harness::Harness::with("", None, |_, u| {
+        u.set_latest("v1");
+        u.slow.store(true, Ordering::SeqCst);
+    })
+    .await;
+    h.wait_for("installing", updating).await;
+
+    tokio::time::timeout(Duration::from_secs(1), h.sup.stop())
+        .await
+        .expect("stop waited for the download")
+        .unwrap();
+    assert!(harness::stopped(&h.sup.status().await));
+    sleep(Duration::from_millis(100)).await;
+    assert_eq!(h.spawns(), 0);
+
+    h.updater.slow.store(false, Ordering::SeqCst);
+    h.sup.start().await.unwrap();
+    h.wait_for("running", harness::running).await;
+    assert_eq!(h.installed().await.as_deref(), Some("v1"));
+}
+
+#[tokio::test]
+async fn shutdown_during_an_install_does_not_wait_for_it() {
+    let h = harness::Harness::with("", None, |_, u| {
+        u.set_latest("v1");
+        u.slow.store(true, Ordering::SeqCst);
+    })
+    .await;
+    h.wait_for("installing", updating).await;
+    tokio::time::timeout(Duration::from_secs(1), h.sup.shutdown())
+        .await
+        .expect("shutdown waited for the download")
+        .unwrap();
+    assert_eq!(h.spawns(), 0);
+}
+
+#[tokio::test]
+async fn queued_update_interrupted_by_stop_stays_queued() {
+    let h = harness::Harness::new("restart_min_secs = 1\nrestart_max_secs = 1", Some("v1")).await;
+    h.wait_for("running", harness::running).await;
+    h.updater.set_latest("v2");
+    assert!(matches!(
+        h.sup.update().await.unwrap(),
+        UpdateOutcome::Notified { .. }
+    ));
+    h.updater.slow.store(true, Ordering::SeqCst);
+    h.instances.crash();
+    h.wait_for("installing the queued update", updating).await;
+    tokio::time::timeout(Duration::from_secs(1), h.sup.stop())
+        .await
+        .expect("stop waited for the download")
+        .unwrap();
+    assert_eq!(h.installed().await.as_deref(), Some("v1"));
+
+    h.updater.slow.store(false, Ordering::SeqCst);
+    h.sup.start().await.unwrap();
+    h.wait_for("running v2", |s| running_version(s, "v2")).await;
 }

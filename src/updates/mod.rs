@@ -2,6 +2,8 @@ mod error;
 mod utils;
 use std::path::PathBuf;
 
+use tokio_util::sync::CancellationToken;
+
 pub use error::{UResult, UpdateError};
 
 pub mod manifest;
@@ -24,11 +26,13 @@ pub trait UpdateProvider: Send + Sync {
     ) -> UResult<bool>;
     /// Installs the build `policy` aims for into `path`, keeping the one it
     /// replaces next to it as `<path>.prev`. `Ok(None)` means there was
-    /// nothing to install; any failure is an `Err`.
+    /// nothing to install; any failure is an `Err`. `cancel` ends it with
+    /// `UpdateError::Cancelled` while downloading, never once files move.
     async fn run_update(
         &self,
         current_version: Option<String>,
         policy: &UpdatePolicy,
         path: PathBuf,
+        cancel: &CancellationToken,
     ) -> UResult<Option<String>>;
 }

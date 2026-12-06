@@ -13,6 +13,7 @@ use tokio::{
     fs::File,
     io::{AsyncSeekExt, AsyncWriteExt},
 };
+use tokio_util::sync::CancellationToken;
 use url::Url;
 
 use super::{UpdatePolicy, UpdateProvider};
@@ -87,13 +88,14 @@ impl ManifestUpdateProvider {
         version: &'a str,
         info: &VersionInfo,
         path: P,
+        cancel: &CancellationToken,
     ) -> UResult<&'a str> {
         let keys: Vec<String> = info.server.keys().cloned().collect();
         let rid = utils::rid::find_rid(&keys, None).ok_or(UpdateError::NoRid)?;
         tracing::Span::current().record("rid", rid.as_str());
         let build = &info.server[&rid];
 
-        let res = self.get(&build.url).send().await?;
+        let res = cancellable(cancel, async { Ok(self.get(&build.url).send().await?) }).await?;
         res.error_for_status_ref()?;
         let total = res.content_length();
         tracing::info!(url = %build.url, total, "downloading server binary");
@@ -106,7 +108,7 @@ impl ManifestUpdateProvider {
         let mut last_log = start;
         let mut downloaded = 0u64;
 
-        while let Some(chunk) = stream.next().await {
+        while let Some(chunk) = cancellable(cancel, async { Ok(stream.next().await) }).await? {
             let chunk = chunk?;
             downloaded += chunk.len() as u64;
             hasher.update(&chunk);
@@ -173,6 +175,16 @@ impl ManifestUpdateProvider {
     }
 }
 
+async fn cancellable<T>(
+    cancel: &CancellationToken,
+    step: impl Future<Output = UResult<T>>,
+) -> UResult<T> {
+    tokio::select! {
+        res = step => res,
+        _ = cancel.cancelled() => Err(UpdateError::Cancelled),
+    }
+}
+
 fn sibling(path: &Path, suffix: &str) -> PathBuf {
     let mut name = path.file_name().unwrap_or_default().to_owned();
     name.push(suffix);
@@ -227,8 +239,9 @@ impl UpdateProvider for ManifestUpdateProvider {
         current_version: Option<String>,
         policy: &UpdatePolicy,
         path: PathBuf,
+        cancel: &CancellationToken,
     ) -> UResult<Option<String>> {
-        let manifest = self.fetch_manifest().await?;
+        let manifest = cancellable(cancel, self.fetch_manifest()).await?;
 
         let Some(wanted) = target(&manifest, policy)? else {
             tracing::info!(?policy, "no build to install");
@@ -243,7 +256,9 @@ impl UpdateProvider for ManifestUpdateProvider {
         tracing::info!(%wanted, current_version = ?current_version, "updating");
 
         let info = &manifest.builds[wanted];
-        let v = self.download_and_install(wanted, info, path).await?;
+        let v = self
+            .download_and_install(wanted, info, path, cancel)
+            .await?;
         tracing::info!(version = %v, previous = ?current_version, "update installed");
         Ok(Some(v.to_string()))
     }
@@ -338,7 +353,12 @@ mod test {
         let dir = tempfile::tempdir().unwrap();
         // the stub build is not a zip, so the install itself always fails
         let _ = ManifestUpdateProvider::new(manifest, Some(auth))
-            .run_update(None, &UpdatePolicy::default(), dir.path().join("bin"))
+            .run_update(
+                None,
+                &UpdatePolicy::default(),
+                dir.path().join("bin"),
+                &CancellationToken::new(),
+            )
             .await;
     }
 
@@ -419,5 +439,63 @@ mod test {
         install("v3");
         assert_eq!((read("bin"), read("bin.prev")), ("v3".into(), "v2".into()));
         assert!(!new.exists());
+    }
+
+    #[tokio::test]
+    async fn cancel_ends_a_stuck_download_without_touching_the_install() {
+        let rid = crate::utils::rid::runtime_identifier().unwrap();
+        let port: Arc<Mutex<u16>> = Default::default();
+        let own_port = port.clone();
+        let app = Router::new()
+            .route(
+                "/build.zip",
+                // a CDN that sends a little and then nothing, forever
+                get(|| async {
+                    let first = futures_util::stream::once(async {
+                        Ok::<_, std::io::Error>(axum::body::Bytes::from_static(b"PK"))
+                    });
+                    axum::body::Body::from_stream(first.chain(futures_util::stream::pending()))
+                }),
+            )
+            .route(
+                "/manifest",
+                get(move || async move {
+                    let url = format!("http://127.0.0.1:{}/build.zip", own_port.lock().unwrap());
+                    format!(
+                        r#"{{"builds":{{"v1":{{"time":"2026-01-01T00:00:00Z","server":{{"{rid}":{{"url":"{url}","sha256":"00"}}}}}}}}}}"#
+                    )
+                }),
+            );
+        let bound = serve(app).await;
+        *port.lock().unwrap() = bound;
+        let provider = ManifestUpdateProvider::new(
+            format!("http://127.0.0.1:{bound}/manifest")
+                .parse()
+                .unwrap(),
+            None,
+        );
+
+        let dir = tempfile::tempdir().unwrap();
+        let bin = dir.path().join("bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        let cancel = CancellationToken::new();
+        let stop = cancel.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+            stop.cancel();
+        });
+        let res = tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            provider.run_update(
+                Some("v0".into()),
+                &UpdatePolicy::default(),
+                bin.clone(),
+                &cancel,
+            ),
+        )
+        .await
+        .expect("cancel didn't end the download");
+        assert!(matches!(res, Err(UpdateError::Cancelled)), "{res:?}");
+        assert!(bin.is_dir() && !dir.path().join("bin.prev").exists());
     }
 }

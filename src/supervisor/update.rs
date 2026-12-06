@@ -101,6 +101,9 @@ impl Inner {
         }
         tracing::info!(instance = %self.key, %pin, %current, "installing pinned version");
         if let Err(e) = self.run_update().await {
+            if self.install_cancelled() {
+                return;
+            }
             tracing::error!(
                 instance = %self.key, %pin, error = %e,
                 "cannot install pinned version; starting {current}"
@@ -120,10 +123,16 @@ impl Inner {
         let policy = self.policy().await?;
         let bin = self.bin_dir();
         let replacing = bin.is_dir();
+        let cancel = self
+            .install_cancel
+            .lock()
+            .expect("install cancel lock poisoned")
+            .clone();
+        self.set_state(InternalState::Updating).await;
         // the provider creates the instance dir along with its staging dir
         let installed = self
             .updater()
-            .run_update(current.clone(), &policy, bin)
+            .run_update(current.clone(), &policy, bin, &cancel)
             .await
             .map_err(|e| e.to_string())?;
         let Some(new_version) = installed else {
@@ -287,6 +296,13 @@ impl Inner {
                 false
             }
         }
+    }
+
+    pub(super) fn install_cancelled(&self) -> bool {
+        self.install_cancel
+            .lock()
+            .expect("install cancel lock poisoned")
+            .is_cancelled()
     }
 
     pub(super) fn passed_probation(&self) {
