@@ -18,7 +18,7 @@ endpoint = "http://loki:3100"
 labels = { service = "cerberus" }
 ```
 
-`level` is the default level: `error`, `warn`, `info`, `debug` or `trace`. `[logging.overrides]` sets levels per target; `cerberus` is cerberus itself, `instance` is the output of your game servers. The table is required, even if it's empty.
+`level` is the default level: `error`, `warn`, `info`, `debug` or `trace`. `[logging.overrides]` sets levels per target; `cerberus` is cerberus itself, `instance` is the output of your game servers.
 
 ## Console
 

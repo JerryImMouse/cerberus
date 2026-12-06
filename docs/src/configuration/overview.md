@@ -15,8 +15,6 @@ token = "replace-with: openssl rand -hex 32"
 [logging]
 level = "info"
 
-[logging.overrides]
-
 [logging.console]
 enabled = true
 ansi = true

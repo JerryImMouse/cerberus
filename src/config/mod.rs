@@ -156,6 +156,7 @@ pub struct DatabaseConfig {
 #[derive(Debug, Deserialize)]
 pub struct LoggingConfig {
     pub level: String,
+    #[serde(default)]
     pub overrides: HashMap<String, String>,
 
     pub console: Option<ConsoleLoggingConfig>,
@@ -408,6 +409,15 @@ mod test {
         )
         .unwrap_err();
         assert!(err.to_string().contains("socks5h://"), "{err}");
+    }
+
+    #[test]
+    fn logging_needs_only_a_level() {
+        let cfg: WatchdogConfig = toml::from_str(
+            "[database]\nfile = \"db.sqlite\"\n[logging]\nlevel = \"info\"\n[servers]\n",
+        )
+        .unwrap();
+        assert!(cfg.logging.overrides.is_empty());
     }
 
     #[test]
