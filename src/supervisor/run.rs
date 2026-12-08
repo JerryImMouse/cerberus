@@ -86,6 +86,18 @@ impl Inner {
         if let RunOutcome::SpawnFailed(reason) = &outcome {
             self.notify_failure(EventKind::StartFailed, reason.clone(), None);
         }
+        // a server due to stop at the round end stays down however it went
+        // down: an exit, a crash or a restart all end the round anyway
+        if let Some(stop) = self.set_pending_stop(None)
+            && !matches!(outcome, RunOutcome::Shutdown)
+        {
+            if !matches!(outcome, RunOutcome::StoppedByCommand) {
+                tracing::info!(instance = %key, reason = %stop.reason.label(),
+                    "went down with a stop pending; staying down");
+            }
+            self.set_state(InternalState::Stopped).await;
+            return Some(Desired::Stopped);
+        }
         match outcome {
             RunOutcome::Shutdown => Some(Desired::Shutdown),
             RunOutcome::StoppedByCommand => Some(Desired::Stopped),
@@ -221,6 +233,12 @@ impl Inner {
                 replies.push(rtx);
                 Some(Desired::Stopped)
             }
+            // no round is being played while a build installs
+            Command::StopAtRoundEnd(_, rtx) => {
+                self.record_admin("stop_at_round_end").await;
+                replies.push(rtx);
+                Some(Desired::Stopped)
+            }
             Command::Kill(rtx) => {
                 self.record_admin("kill").await;
                 replies.push(rtx);
@@ -239,7 +257,7 @@ impl Inner {
                 let _ = rtx.send(());
                 None
             }
-            Command::CancelRestart(rtx) => {
+            Command::CancelRestart(rtx) | Command::CancelStop(rtx) => {
                 let _ = rtx.send(false);
                 None
             }
@@ -270,6 +288,13 @@ impl Inner {
                 let _ = rtx.send(());
                 Some(Desired::Stopped)
             }
+            // no round is being played without a process
+            Command::StopAtRoundEnd(_, rtx) => {
+                self.record_admin("stop_at_round_end").await;
+                self.set_state(InternalState::Stopped).await;
+                let _ = rtx.send(());
+                Some(Desired::Stopped)
+            }
             Command::Kill(rtx) => {
                 self.record_admin("kill").await;
                 self.set_state(InternalState::Stopped).await;
@@ -286,7 +311,7 @@ impl Inner {
                 let _ = rtx.send(());
                 Some(Desired::Running)
             }
-            Command::CancelRestart(rtx) => {
+            Command::CancelRestart(rtx) | Command::CancelStop(rtx) => {
                 let _ = rtx.send(false);
                 None
             }

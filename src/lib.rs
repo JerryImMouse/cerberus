@@ -60,6 +60,14 @@ mod daemon_impl {
             }
         });
 
+        // an admin's `cerberus shutdown` ends the daemon like SIGTERM does
+        let exit = watchdog.exit_requested();
+        let signal_shutdown = shutdown.clone();
+        tokio::spawn(async move {
+            exit.cancelled().await;
+            signal_shutdown.cancel();
+        });
+
         tracing::info!("watchdog ready");
         shutdown.cancelled().await;
         tracing::info!("shutdown requested; draining");

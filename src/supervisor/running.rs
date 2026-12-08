@@ -95,6 +95,9 @@ impl Inner {
                         self.schedule_restart(proc.started_at.elapsed()).await;
                     }
                     last_tick = now;
+                    if self.stop_if_due(&mut proc).await {
+                        return RunOutcome::StoppedByCommand;
+                    }
                     if self.restart_if_round_over(&mut proc).await {
                         return RunOutcome::Restart;
                     }
@@ -209,6 +212,21 @@ impl Inner {
                 let _ = rtx.send(cancelled);
                 None
             }
+            Command::StopAtRoundEnd(stop, rtx) => {
+                self.record_admin("stop_at_round_end").await;
+                self.set_pending_stop(Some(stop));
+                let stopped = self.stop_if_due(proc).await;
+                let _ = rtx.send(());
+                stopped.then_some(RunOutcome::StoppedByCommand)
+            }
+            Command::CancelStop(rtx) => {
+                let cancelled = self.set_pending_stop(None).is_some();
+                if cancelled {
+                    self.record_admin("cancel_stop").await;
+                }
+                let _ = rtx.send(cancelled);
+                None
+            }
             Command::ForceRestart(rtx) => {
                 self.record_admin("force_restart").await;
                 self.set_state(InternalState::Stopping).await;
@@ -301,6 +319,28 @@ impl Inner {
                 proc.kill().await;
             }
         }
+    }
+
+    // carries out a pending stop once the round is over or its deadline passed
+    async fn stop_if_due(&self, proc: &mut Process) -> bool {
+        let Some(stop) = self.pending_stop() else {
+            return false;
+        };
+        let late = stop.deadline.is_some_and(|d| Instant::now() >= d);
+        if !late && !self.round_over().await {
+            return false;
+        }
+        let reason = stop.reason.text(&self.key);
+        if late {
+            tracing::warn!(instance = %self.key, %reason,
+                "round still going at the stop timeout; stopping now");
+        } else {
+            tracing::info!(instance = %self.key, %reason, "round over; stopping");
+        }
+        self.set_state(InternalState::Stopping).await;
+        self.graceful_or_kill(proc, &reason).await;
+        self.set_state(InternalState::Stopped).await;
+        true
     }
 
     async fn restart_if_round_over(&self, proc: &mut Process) -> bool {

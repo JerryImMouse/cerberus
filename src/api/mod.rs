@@ -38,6 +38,11 @@ pub fn router(state: AppState) -> Router {
             post(cancel_restart_instance),
         )
         .route(
+            "/instances/{key}/stop-at-round-end",
+            post(stop_at_round_end_instance),
+        )
+        .route("/instances/{key}/cancel-stop", post(cancel_stop_instance))
+        .route(
             "/instances/{key}/force-restart",
             post(force_restart_instance),
         )
@@ -47,21 +52,26 @@ pub fn router(state: AppState) -> Router {
         .route("/instances/{key}/history", get(instance_history))
         .route("/instances/{key}/logs", get(instance_logs))
         .route("/reload", post(reload_config))
+        .route("/shutdown", post(shutdown_now))
+        .route("/shutdown-at-round-end", post(shutdown_at_round_end))
+        .route("/cancel-shutdown", post(cancel_shutdown))
+        .route("/stop-all-at-round-end", post(stop_all_at_round_end))
+        .route("/cancel-stop-all", post(cancel_stop_all))
         .route("/notifications/test", post(test_notifications))
-        .layer(middleware::from_fn_with_state(state.clone(), require_admin));
+        .route_layer(middleware::from_fn_with_state(state.clone(), require_admin));
 
     // update accepts either admin bearer (from the CLI) or basic key:apiToken
     // (from Robust.Cdn's NotifyWatchdogUpdateJob). Same handler either way.
     let update = Router::new()
         .route("/instances/{key}/update", post(update_instance))
-        .layer(middleware::from_fn_with_state(
+        .route_layer(middleware::from_fn_with_state(
             state.clone(),
             require_admin_or_instance_basic,
         ));
 
     let game = Router::new()
         .route("/server_api/{key}/ping", post(ping_instance))
-        .layer(middleware::from_fn_with_state(
+        .route_layer(middleware::from_fn_with_state(
             state.clone(),
             require_instance_basic,
         ));
@@ -495,6 +505,8 @@ struct InstanceEntry {
     builds: Builds,
     #[serde(skip_serializing_if = "Option::is_none")]
     next_scheduled_restart: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    stop_at_round_end: Option<String>,
 }
 
 async fn list_instances(State(state): State<AppState>) -> Json<Vec<InstanceEntry>> {
@@ -506,6 +518,7 @@ async fn list_instances(State(state): State<AppState>) -> Json<Vec<InstanceEntry
             status: sup.status().await,
             builds: sup.builds().await,
             next_scheduled_restart: next_scheduled_restart(sup),
+            stop_at_round_end: sup.pending_stop(),
         });
     }
     Json(out)
@@ -521,6 +534,7 @@ async fn instance_status(
         status: sup.status().await,
         builds: sup.builds().await,
         next_scheduled_restart: next_scheduled_restart(sup),
+        stop_at_round_end: sup.pending_stop(),
         key,
     }))
 }
@@ -561,6 +575,108 @@ async fn stop_instance(
 #[derive(serde::Deserialize)]
 struct RestartRequest {
     reason: Option<String>,
+}
+
+#[derive(serde::Deserialize, Default)]
+struct RoundEndStopRequest {
+    reason: Option<String>,
+    // stop anyway after this long, round or not
+    timeout_secs: Option<u64>,
+}
+
+impl RoundEndStopRequest {
+    fn timeout(&self) -> Option<std::time::Duration> {
+        self.timeout_secs.map(std::time::Duration::from_secs)
+    }
+}
+
+async fn stop_at_round_end_instance(
+    State(state): State<AppState>,
+    Path(key): Path<String>,
+    body: Option<Json<RoundEndStopRequest>>,
+) -> Result<StatusCode, Response> {
+    let body = body.map(|Json(b)| b).unwrap_or_default();
+    state
+        .watchdog
+        .get(&key)
+        .ok_or_else(not_found)?
+        .stop_at_round_end(body.reason.clone(), body.timeout())
+        .await
+        .map_err(sup_err)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn cancel_stop_instance(
+    State(state): State<AppState>,
+    Path(key): Path<String>,
+) -> Result<StatusCode, Response> {
+    let cancelled = state
+        .watchdog
+        .get(&key)
+        .ok_or_else(not_found)?
+        .cancel_stop()
+        .await
+        .map_err(sup_err)?;
+    if !cancelled {
+        return Err((StatusCode::CONFLICT, "no stop pending").into_response());
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn shutdown_now(State(state): State<AppState>) -> StatusCode {
+    tracing::info!("shutdown requested over the admin API");
+    state.watchdog.request_exit();
+    StatusCode::ACCEPTED
+}
+
+async fn shutdown_at_round_end(
+    State(state): State<AppState>,
+    body: Option<Json<RoundEndStopRequest>>,
+) -> Result<StatusCode, Response> {
+    let body = body.map(|Json(b)| b).unwrap_or_default();
+    if !state
+        .watchdog
+        .shutdown_at_round_end(body.reason.clone(), body.timeout())
+    {
+        return Err((
+            StatusCode::CONFLICT,
+            "a stop or shutdown at the end of the round is already under way",
+        )
+            .into_response());
+    }
+    Ok(StatusCode::ACCEPTED)
+}
+
+async fn stop_all_at_round_end(
+    State(state): State<AppState>,
+    body: Option<Json<RoundEndStopRequest>>,
+) -> Result<StatusCode, Response> {
+    let body = body.map(|Json(b)| b).unwrap_or_default();
+    if !state
+        .watchdog
+        .stop_all_at_round_end(body.reason.clone(), body.timeout())
+    {
+        return Err((
+            StatusCode::CONFLICT,
+            "a stop or shutdown at the end of the round is already under way",
+        )
+            .into_response());
+    }
+    Ok(StatusCode::ACCEPTED)
+}
+
+async fn cancel_stop_all(State(state): State<AppState>) -> Result<StatusCode, Response> {
+    if !state.watchdog.cancel_stop_all().await {
+        return Err((StatusCode::CONFLICT, "no stop of every server pending").into_response());
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn cancel_shutdown(State(state): State<AppState>) -> Result<StatusCode, Response> {
+    if !state.watchdog.cancel_shutdown().await {
+        return Err((StatusCode::CONFLICT, "no shutdown pending").into_response());
+    }
+    Ok(StatusCode::NO_CONTENT)
 }
 
 async fn restart_instance(
@@ -932,6 +1048,48 @@ mod test {
             assert_eq!(json["state"], status_name(&status));
             assert!(STATES.contains(&status_name(&status)));
         }
+    }
+
+    #[tokio::test]
+    async fn unknown_routes_are_404_and_new_routes_need_the_admin_token() {
+        let api = test_api().await;
+        let client = reqwest::Client::new();
+        let url = |path: &str| format!("http://127.0.0.1:{}{path}", api.port);
+        // an older daemon answered 400 here, which the CLI couldn't tell from a real error
+        let res = client
+            .post(url("/no-such-route"))
+            .bearer_auth(GOOD)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::NOT_FOUND);
+        for path in [
+            "/shutdown",
+            "/shutdown-at-round-end",
+            "/cancel-shutdown",
+            "/stop-all-at-round-end",
+            "/cancel-stop-all",
+            "/instances/a/stop-at-round-end",
+            "/instances/a/cancel-stop",
+        ] {
+            let res = client.post(url(path)).send().await.unwrap();
+            assert_eq!(res.status(), StatusCode::UNAUTHORIZED, "{path}");
+            let res = client
+                .post(url(path))
+                .bearer_auth("wrong")
+                .send()
+                .await
+                .unwrap();
+            assert_eq!(res.status(), StatusCode::UNAUTHORIZED, "{path}");
+        }
+        // nothing is running, so there is nothing to call off
+        let res = client
+            .post(url("/cancel-stop-all"))
+            .bearer_auth(GOOD)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::CONFLICT);
     }
 
     #[tokio::test]

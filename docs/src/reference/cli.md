@@ -23,7 +23,8 @@ A `<target>` is a server key, or `daemon/key` to name the daemon from your CLI c
 | `list` | Every server on every configured daemon, as JSON. The default of the CLI-only build. |
 | `status <target>` | One server's state, version and builds, as JSON. |
 | `start <target>` | Start a stopped or backing-off server. Leaves a running one alone. |
-| `stop <target>` | Stop gracefully and keep it stopped. |
+| `stop <target> \| --all [--at-round-end [--reason <text>] [--timeout <time>] [--wait]]` | Stop gracefully and keep it stopped, now or at the end of the round. |
+| `cancel-stop <target> \| --all` | Drop a pending `--at-round-end` stop. |
 | `restart <target> [--reason <text>] [--at-round-end]` | Restart gracefully, now or at the end of the round. |
 | `cancel-restart <target>` | Drop a pending `--at-round-end` restart. |
 | `force-restart <target>` | Kill and start again. |
@@ -33,6 +34,8 @@ A `<target>` is a server key, or `daemon/key` to name the daemon from your CLI c
 | `history <target> [-n <count>] [-o]` | Recent events, 50 by default; `-o` adds the output before each crash. |
 | `logs <target>` | Stream the server's output. `-f` is accepted and is the default. |
 | `reload` | Re-read the daemon's config file. |
+| `shutdown [--at-round-end [--reason <text>] [--timeout <time>]] [--wait]` | Stop every server and exit the daemon, now or once every round is over. |
+| `shutdown --cancel` | Call off a shutdown at the end of the round. |
 | `test-notify` | Send a test message through every notifier. |
 | `completions <shell>` | Print a completion script for `bash`, `zsh`, `fish`, `elvish` or `powershell`. |
 

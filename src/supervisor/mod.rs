@@ -44,6 +44,45 @@ use state::InternalState;
 use totals::Totals;
 
 const RESTART_REASON: &str = "Restart requested by operator";
+const STOP_REASON: &str = "Stop requested by operator";
+
+// a stop waiting for the round to end; it outlives the process, so a server
+// that exits or crashes before then stays down instead of coming back
+#[derive(Clone)]
+struct PendingStop {
+    reason: StopReason,
+    // stop anyway once this passes, round or not
+    deadline: Option<Instant>,
+}
+
+/// What players are told when a stop at the end of the round happens.
+#[derive(Clone)]
+pub enum StopReason {
+    Fixed(String),
+    /// Worded when the server actually stops, from its own key, so it can
+    /// say which other servers are still playing.
+    Later {
+        label: String,
+        text: Arc<dyn Fn(&str) -> String + Send + Sync>,
+    },
+}
+
+impl StopReason {
+    fn text(&self, key: &str) -> String {
+        match self {
+            Self::Fixed(s) => s.clone(),
+            Self::Later { text, .. } => text(key),
+        }
+    }
+
+    // for status and logs, before the stop happens
+    fn label(&self) -> &str {
+        match self {
+            Self::Fixed(s) => s,
+            Self::Later { label, .. } => label,
+        }
+    }
+}
 
 enum Command {
     Start(oneshot::Sender<()>),
@@ -53,6 +92,9 @@ enum Command {
     // shuts down with the reason once the server is back in the lobby or empty
     RestartAtRoundEnd(String, oneshot::Sender<()>),
     CancelRestart(oneshot::Sender<bool>),
+    // stops for good once the round is over, or at the deadline
+    StopAtRoundEnd(PendingStop, oneshot::Sender<()>),
+    CancelStop(oneshot::Sender<bool>),
     ForceRestart(oneshot::Sender<()>),
     Update(oneshot::Sender<UpdateOutcome>),
     Rollback(oneshot::Sender<Result<Rollback, String>>),
@@ -91,6 +133,7 @@ struct Inner {
     log_bus: LogBus,
     // set by `update` when a new version is found and drained on next exit
     pending_update: AtomicBool,
+    stop_at_round_end: StdMutex<Option<PendingStop>>,
     // failures of a freshly installed build that hasn't yet stayed up for
     // healthy_after_secs; None once it has, or when there is nothing to roll back to
     probation: StdMutex<Option<u32>>,
@@ -125,6 +168,24 @@ impl Inner {
     fn game_token(&self) -> String {
         self.process_token()
             .unwrap_or_else(|| self.server().api.token.clone())
+    }
+
+    fn pending_stop(&self) -> Option<PendingStop> {
+        self.stop_at_round_end
+            .lock()
+            .expect("pending stop lock poisoned")
+            .clone()
+    }
+
+    // returns the request it replaced
+    fn set_pending_stop(&self, stop: Option<PendingStop>) -> Option<PendingStop> {
+        std::mem::replace(
+            &mut *self
+                .stop_at_round_end
+                .lock()
+                .expect("pending stop lock poisoned"),
+            stop,
+        )
     }
 
     fn updater(&self) -> Arc<dyn UpdateProvider> {
@@ -204,6 +265,7 @@ impl Supervisor {
             silenced,
             log_bus,
             pending_update: AtomicBool::new(false),
+            stop_at_round_end: StdMutex::new(None),
             probation: StdMutex::new(None),
             process_token: StdMutex::new(None),
             install_cancel: StdMutex::new(CancellationToken::new()),
@@ -329,6 +391,40 @@ impl Supervisor {
     }
     pub async fn cancel_restart(&self) -> Result<bool, SupervisorError> {
         self.request(Command::CancelRestart).await
+    }
+    /// Stops the server once its round is over and keeps it stopped. With a
+    /// timeout, it stops then even if the round is still going. A server
+    /// that isn't running is stopped at once.
+    pub async fn stop_at_round_end(
+        &self,
+        reason: Option<String>,
+        timeout: Option<Duration>,
+    ) -> Result<(), SupervisorError> {
+        let reason = StopReason::Fixed(reason.unwrap_or_else(|| STOP_REASON.to_string()));
+        self.stop_at_round_end_with(reason, timeout).await
+    }
+    pub async fn stop_at_round_end_with(
+        &self,
+        reason: StopReason,
+        timeout: Option<Duration>,
+    ) -> Result<(), SupervisorError> {
+        if self.inner.server().api.port.is_none() {
+            return Err(SupervisorError::NoApiPort);
+        }
+        let stop = PendingStop {
+            reason,
+            deadline: timeout.map(|t| Instant::now() + t),
+        };
+        self.request(|rtx| Command::StopAtRoundEnd(stop, rtx)).await
+    }
+    pub async fn cancel_stop(&self) -> Result<bool, SupervisorError> {
+        self.request(Command::CancelStop).await
+    }
+    /// The reason of a stop waiting for the round to end, if there is one.
+    pub fn pending_stop(&self) -> Option<String> {
+        self.inner
+            .pending_stop()
+            .map(|s| s.reason.label().to_string())
     }
     pub async fn force_restart(&self) -> Result<(), SupervisorError> {
         self.request(Command::ForceRestart).await

@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Cerberus\n"
-"POT-Creation-Date: 2026-12-08T22:35:19+05:00\n"
+"POT-Creation-Date: 2026-12-08T23:06:14+05:00\n"
 "PO-Revision-Date: 2026-12-06T23:34:46+05:00\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -1459,7 +1459,7 @@ msgstr "`starting`"
 msgid "Being started."
 msgstr "Запускается."
 
-#: src/operating/supervision.md:10 src/reference/http-api.md:57
+#: src/operating/supervision.md:10 src/reference/http-api.md:64
 msgid "`running`"
 msgstr "`running`"
 
@@ -1479,7 +1479,7 @@ msgstr "`stopping`"
 msgid "Being stopped or restarted."
 msgstr "Останавливается или перезапускается."
 
-#: src/operating/supervision.md:12 src/reference/http-api.md:58
+#: src/operating/supervision.md:12 src/reference/http-api.md:65
 msgid "`backoff`"
 msgstr "`backoff`"
 
@@ -1487,7 +1487,7 @@ msgstr "`backoff`"
 msgid "Crashed or lost its heartbeat; waiting before the next start."
 msgstr "Упал или потерял heartbeat; ждёт перед следующим запуском."
 
-#: src/operating/supervision.md:13 src/reference/http-api.md:59
+#: src/operating/supervision.md:13 src/reference/http-api.md:66
 msgid "`failed`"
 msgstr "`failed`"
 
@@ -1687,10 +1687,85 @@ msgstr ""
 "этого работает, убивают."
 
 #: src/operating/commands.md:22
+msgid "`cerberus stop --all` stops every server on the daemon at once."
+msgstr "`cerberus stop --all` останавливает сразу все серверы демона."
+
+#: src/operating/commands.md:24
+msgid "Stopping at the end of the round"
+msgstr "Остановка в конце раунда"
+
+#: src/operating/commands.md:27
+msgid "\"Maintenance, back in an hour\""
+msgstr "\"Maintenance, back in an hour\""
+
+#: src/operating/commands.md:32
+msgid ""
+"The server plays out its round and stops when it's back in the pre-round "
+"lobby or has no players, the same check as `restart --at-round-end`. Once "
+"stopped, it stays stopped until you start it. If it goes down some other way "
+"first, an exit, a crash or a restart, it stays down too, since that ended "
+"the round anyway. A server that isn't running stops right away. Until then, "
+"`status` and `list` show the reason under `stop_at_round_end`."
+msgstr ""
+"Сервер доигрывает раунд и останавливается, когда возвращается в "
+"предраундовое лобби или в нём не остаётся игроков: та же проверка, что у "
+"`restart --at-round-end`. После остановки он остаётся остановленным, пока вы "
+"его не запустите. Если до этого он упадёт иначе (выйдет сам, крашнется или "
+"перезапустится), он тоже останется лежать, ведь раунд всё равно закончился. "
+"Сервер, который не запущен, останавливается сразу. До остановки `status` и "
+"`list` показывают причину в `stop_at_round_end`."
+
+#: src/operating/commands.md:34
+msgid ""
+"`--timeout` stops it anyway once that much time has passed, round or not: "
+"`90s`, `45m`, `2h`, `1h30m`. The round is checked every 5 seconds, so the "
+"stop can come a few seconds after the timeout. `--wait` keeps the command "
+"running until the servers have stopped, printing each one as it does. "
+"Pressing Ctrl-C stops the waiting, not the stop."
+msgstr ""
+"`--timeout` останавливает сервер по истечении этого времени, закончился "
+"раунд или нет: `90s`, `45m`, `2h`, `1h30m`. Раунд проверяется каждые 5 "
+"секунд, поэтому остановка может прийти на несколько секунд позже. `--wait` "
+"не даёт команде завершиться, пока серверы не остановятся, и печатает каждый "
+"по мере остановки. Ctrl-C прерывает ожидание, а не остановку."
+
+#: src/operating/commands.md:36
+msgid ""
+"It needs `api.port` to see the round. With `--all`, a server without it is "
+"stopped right away instead, and a server started while the others are still "
+"playing is asked to stop at the end of its round too."
+msgstr ""
+"Чтобы видеть раунд, нужен `api.port`. С `--all` сервер без него "
+"останавливается сразу, а сервер, запущенный, пока остальные ещё играют, тоже "
+"получит остановку в конце своего раунда."
+
+#: src/operating/commands.md:38
+msgid ""
+"Players see `--reason` as the shutdown message. Without it, `stop --all` "
+"tells them who is still playing, \"Shutting down for maintenance. We'll be "
+"back once the round is over on Sandbox.\", and the last server to stop says "
+"\"We'll be back in a few minutes.\""
+msgstr ""
+"Игроки видят `--reason` как сообщение о выключении. Без него `stop --all` "
+"сообщает, кто ещё играет: \"Shutting down for maintenance. We'll be back "
+"once the round is over on Sandbox.\", а последний остановившийся сервер "
+"говорит \"We'll be back in a few minutes.\""
+
+#: src/operating/commands.md:40
+msgid ""
+"`cancel-stop` calls off a pending stop, and `cancel-stop --all` calls off "
+"`stop --all`, or every pending stop on the daemon. Servers that have already "
+"stopped stay stopped."
+msgstr ""
+"`cancel-stop` отменяет ожидающую остановку, а `cancel-stop --all` отменяет "
+"`stop --all` или все ожидающие остановки на демоне. Уже остановленные "
+"серверы остаются остановленными."
+
+#: src/operating/commands.md:42
 msgid "restart"
 msgstr "restart"
 
-#: src/operating/commands.md:24
+#: src/operating/commands.md:44
 msgid ""
 "A graceful stop followed by a start. Players see the reason as the shutdown "
 "message:"
@@ -1698,19 +1773,19 @@ msgstr ""
 "Штатная остановка, а затем запуск. Причину игроки увидят в сообщении о "
 "выключении:"
 
-#: src/operating/commands.md:27
+#: src/operating/commands.md:47
 msgid "\"Applying config, back in a minute\""
 msgstr "\"Applying config, back in a minute\""
 
-#: src/operating/commands.md:30
+#: src/operating/commands.md:50 src/operating/shutdown.md:15
 msgid "At the end of the round"
 msgstr "В конце раунда"
 
-#: src/operating/commands.md:33
+#: src/operating/commands.md:53
 msgid "\"Restarting for an update\""
 msgstr "\"Restarting for an update\""
 
-#: src/operating/commands.md:37
+#: src/operating/commands.md:57
 msgid ""
 "Instead of interrupting a round, cerberus waits for it to end. It checks the "
 "game server's status every 5 seconds and restarts it as soon as it is back "
@@ -1724,7 +1799,7 @@ msgstr ""
 "этого `status` и `list` показывают ожидающую причину в поле "
 "`restart_at_round_end`."
 
-#: src/operating/commands.md:39
+#: src/operating/commands.md:59
 msgid ""
 "The request is dropped if the server stops or restarts for any other reason "
 "first. `cancel-restart` drops it on purpose, and fails if nothing is "
@@ -1734,7 +1809,7 @@ msgstr ""
 "другой причине. `cancel-restart` отменяет его намеренно и завершается "
 "ошибкой, если ничего не ожидает. Нужен `api.port`."
 
-#: src/operating/commands.md:41
+#: src/operating/commands.md:61
 msgid ""
 "To restart at the end of the round on a schedule, every morning for example, "
 "set [`restart_schedule`](../configuration/servers.md#scheduled-restarts)."
@@ -1743,11 +1818,11 @@ msgstr ""
 "утро, задайте [`restart_schedule`](../configuration/servers.md#перезапуск-по-"
 "расписанию)."
 
-#: src/operating/commands.md:43
+#: src/operating/commands.md:63
 msgid "force-restart"
 msgstr "force-restart"
 
-#: src/operating/commands.md:45
+#: src/operating/commands.md:65
 msgid ""
 "Kills the server at once and starts it again. For a server that's hung and "
 "won't shut down by itself."
@@ -1755,11 +1830,11 @@ msgstr ""
 "Сразу убивает сервер и запускает его снова. Для зависшего сервера, который "
 "сам не выключится."
 
-#: src/operating/commands.md:47
+#: src/operating/commands.md:67
 msgid "silence and unsilence"
 msgstr "silence и unsilence"
 
-#: src/operating/commands.md:54
+#: src/operating/commands.md:74
 msgid ""
 "Keep a noisy server's output out of cerberus's logs without touching the "
 "process. The setting lasts until the next `reload`, which goes back to "
@@ -1982,32 +2057,32 @@ msgstr ""
 msgid "Seeing where you are"
 msgstr "Как посмотреть, что установлено"
 
-#: src/operating/rollback.md:48 src/reference/http-api.md:49
+#: src/operating/rollback.md:48 src/reference/http-api.md:56
 msgid "\"builds\""
 msgstr "\"builds\""
 
-#: src/operating/rollback.md:49 src/reference/http-api.md:49
+#: src/operating/rollback.md:49 src/reference/http-api.md:56
 msgid "\"current\""
 msgstr "\"current\""
 
-#: src/operating/rollback.md:49 src/reference/http-api.md:49
+#: src/operating/rollback.md:49 src/reference/http-api.md:56
 msgid "\"3b07e15\""
 msgstr "\"3b07e15\""
 
-#: src/operating/rollback.md:50 src/reference/http-api.md:49
+#: src/operating/rollback.md:50 src/reference/http-api.md:56
 msgid "\"previous\""
 msgstr "\"previous\""
 
 #: src/operating/rollback.md:50 src/operating/rollback.md:51
-#: src/reference/http-api.md:45 src/reference/http-api.md:49
+#: src/reference/http-api.md:52 src/reference/http-api.md:56
 msgid "\"4f2a91c\""
 msgstr "\"4f2a91c\""
 
-#: src/operating/rollback.md:51 src/reference/http-api.md:49
+#: src/operating/rollback.md:51 src/reference/http-api.md:56
 msgid "\"skipped\""
 msgstr "\"skipped\""
 
-#: src/operating/rollback.md:52 src/reference/http-api.md:49
+#: src/operating/rollback.md:52 src/reference/http-api.md:56
 msgid "\"pinned\""
 msgstr "\"pinned\""
 
@@ -2029,12 +2104,12 @@ msgstr ""
 "Cerberus заново читает `cerberus.toml` и применяет всё, что можно применить, "
 "не трогая работающее."
 
-#: src/operating/reload.md:11 src/reference/http-api.md:69
+#: src/operating/reload.md:11 src/reference/http-api.md:78
 msgid "\"applied\""
 msgstr "\"applied\""
 
-#: src/operating/reload.md:11 src/reference/http-api.md:41
-#: src/reference/http-api.md:78
+#: src/operating/reload.md:11 src/reference/http-api.md:48
+#: src/reference/http-api.md:87
 msgid "\"mymain\""
 msgstr "\"mymain\""
 
@@ -2170,10 +2245,107 @@ msgstr ""
 "cerberus, и сразу завершается - на случай, если штатная остановка затянулась."
 
 #: src/operating/shutdown.md:13
+msgid ""
+"`cerberus shutdown` does the same as SIGTERM, from the CLI or another "
+"machine."
+msgstr ""
+"`cerberus shutdown` делает то же, что SIGTERM, из CLI или с другой машины."
+
+#: src/operating/shutdown.md:18
+msgid "\"Updating, back in a few minutes\""
+msgstr "\"Updating, back in a few minutes\""
+
+#: src/operating/shutdown.md:22
+msgid ""
+"Each server stops when its round is over, as with [`stop --at-round-end`]"
+"(commands.md#stopping-at-the-end-of-the-round), and cerberus exits once they "
+"all have. Servers that aren't running, and those without `api.port`, stop "
+"right away. A server started or restarted in the meantime is asked to stop "
+"at the end of its round too. With `--timeout`, servers still playing by then "
+"are stopped anyway."
+msgstr ""
+"Каждый сервер останавливается, когда заканчивается его раунд, как при [`stop "
+"--at-round-end`](commands.md#остановка-в-конце-раунда), и cerberus "
+"завершается, когда остановятся все. Незапущенные серверы и серверы без "
+"`api.port` останавливаются сразу. Сервер, запущенный или перезапущенный за "
+"это время, тоже получит остановку в конце своего раунда. С `--timeout` "
+"серверы, которые к этому моменту ещё играют, останавливаются принудительно."
+
+#: src/operating/shutdown.md:24
+msgid ""
+"A server whose round ends early stays down until the last one finishes. "
+"Otherwise it would start a new round and the wait would start over. Without "
+"`--reason`, its players are told so, the same way as with `stop --all`: who "
+"is still playing, or that you'll be back in a few minutes once it's the last."
+msgstr ""
+"Сервер, у которого раунд закончился раньше, лежит, пока не доиграет "
+"последний. Иначе он начал бы новый раунд, и ожидание началось бы заново. Без "
+"`--reason` его игрокам об этом скажут так же, как при `stop --all`: кто ещё "
+"играет или, если он последний, что вы вернётесь через несколько минут."
+
+#: src/operating/shutdown.md:26
+msgid ""
+"`--cancel` calls it off: pending stops are dropped and the servers it "
+"already stopped start again. `--wait` keeps the command running until "
+"cerberus has exited."
+msgstr ""
+"`--cancel` отменяет завершение: ожидающие остановки снимаются, а уже "
+"остановленные серверы запускаются снова. `--wait` не даёт команде "
+"завершиться, пока cerberus не выйдет."
+
+#: src/operating/shutdown.md:28
+msgid "Upgrading without cutting rounds short"
+msgstr "Обновление без прерывания раундов"
+
+#: src/operating/shutdown.md:30
+msgid "Under systemd, replace the binary, then:"
+msgstr "Под systemd замените бинарник, затем:"
+
+#: src/operating/shutdown.md:36
+msgid ""
+"cerberus exits once every round is over, and systemd starts the new binary, "
+"given `Restart=always`."
+msgstr ""
+"cerberus выйдет, когда закончатся все раунды, и systemd запустит новый "
+"бинарник, если стоит `Restart=always`."
+
+#: src/operating/shutdown.md:38
+msgid ""
+"Under Docker that doesn't work: the restart policy would start the same "
+"container on the old image again. Stop the servers at the end of their "
+"rounds instead, and let Compose replace the container once they're down:"
+msgstr ""
+"Под Docker так не выйдет: политика перезапуска снова поднимет тот же "
+"контейнер на старом образе. Вместо этого остановите серверы в конце их "
+"раундов, а когда все лягут, пусть Compose заменит контейнер:"
+
+#: src/operating/shutdown.md:41
+msgid ""
+"'docker compose pull \\\n"
+"  && docker compose exec -T cerberus cerberus stop --all --at-round-end --"
+"timeout 2h --wait \\\n"
+"  && docker compose up -d'"
+msgstr ""
+"'docker compose pull \\\n"
+"  && docker compose exec -T cerberus cerberus stop --all --at-round-end --"
+"timeout 2h --wait \\\n"
+"  && docker compose up -d'"
+
+#: src/operating/shutdown.md:46
+msgid ""
+"This runs in the background, so you can log out; `upgrade.log` shows the "
+"servers as they stop. Once they're all down, `docker compose up -d` replaces "
+"a container with nothing left to interrupt."
+msgstr ""
+"Команда работает в фоне, так что можно выйти из сессии; в `upgrade.log` "
+"видно, как останавливаются серверы. Когда все лягут, `docker compose up -d` "
+"заменит контейнер, в котором больше нечего прерывать."
+
+#: src/operating/shutdown.md:48
 msgid "Under Docker"
 msgstr "Под Docker"
 
-#: src/operating/shutdown.md:15
+#: src/operating/shutdown.md:50
 msgid ""
 "`docker stop` sends SIGTERM, waits for the container's stop timeout and then "
 "kills it. Give cerberus enough time to stop your servers: the compose file "
@@ -2184,11 +2356,11 @@ msgstr ""
 "compose-файле стоит `stop_grace_period: 45s`. По умолчанию у Docker 10 "
 "секунд."
 
-#: src/operating/shutdown.md:17
+#: src/operating/shutdown.md:52
 msgid "Under systemd"
 msgstr "Под systemd"
 
-#: src/operating/shutdown.md:19
+#: src/operating/shutdown.md:54
 msgid ""
 "`systemctl stop` sends SIGTERM and waits `TimeoutStopSec`, 90 seconds by "
 "default, which is enough."
@@ -2991,42 +3163,55 @@ msgstr ""
 "Запускает остановленный сервер или выжидающий паузу. Работающий не трогает."
 
 #: src/reference/cli.md:26
-msgid "`stop <target>`"
-msgstr "`stop <target>`"
+msgid ""
+"`stop <target> \\| --all [--at-round-end [--reason <text>] [--timeout "
+"<time>] [--wait]]`"
+msgstr ""
+"`stop <target> \\| --all [--at-round-end [--reason <text>] [--timeout "
+"<time>] [--wait]]`"
 
 #: src/reference/cli.md:26
-msgid "Stop gracefully and keep it stopped."
-msgstr "Штатно останавливает и держит остановленным."
+msgid "Stop gracefully and keep it stopped, now or at the end of the round."
+msgstr ""
+"Штатно останавливает и держит остановленным, сейчас или в конце раунда."
 
 #: src/reference/cli.md:27
+msgid "`cancel-stop <target> \\| --all`"
+msgstr "`cancel-stop <target> \\| --all`"
+
+#: src/reference/cli.md:27
+msgid "Drop a pending `--at-round-end` stop."
+msgstr "Отменяет ожидающую остановку `--at-round-end`."
+
+#: src/reference/cli.md:28
 msgid "`restart <target> [--reason <text>] [--at-round-end]`"
 msgstr "`restart <target> [--reason <text>] [--at-round-end]`"
 
-#: src/reference/cli.md:27
+#: src/reference/cli.md:28
 msgid "Restart gracefully, now or at the end of the round."
 msgstr "Штатно перезапускает, сейчас или в конце раунда."
 
-#: src/reference/cli.md:28
+#: src/reference/cli.md:29
 msgid "`cancel-restart <target>`"
 msgstr "`cancel-restart <target>`"
 
-#: src/reference/cli.md:28
+#: src/reference/cli.md:29
 msgid "Drop a pending `--at-round-end` restart."
 msgstr "Отменяет ожидающий перезапуск `--at-round-end`."
 
-#: src/reference/cli.md:29
+#: src/reference/cli.md:30
 msgid "`force-restart <target>`"
 msgstr "`force-restart <target>`"
 
-#: src/reference/cli.md:29
+#: src/reference/cli.md:30
 msgid "Kill and start again."
 msgstr "Убивает и запускает снова."
 
-#: src/reference/cli.md:30
+#: src/reference/cli.md:31
 msgid "`update <target>`"
 msgstr "`update <target>`"
 
-#: src/reference/cli.md:30
+#: src/reference/cli.md:31
 msgid ""
 "Install the newest build, or queue it for the next exit if the server is "
 "running."
@@ -3034,63 +3219,83 @@ msgstr ""
 "Ставит свежую сборку или, если сервер работает, откладывает её до его "
 "следующего выхода."
 
-#: src/reference/cli.md:31
+#: src/reference/cli.md:32
 msgid "`rollback <target>`"
 msgstr "`rollback <target>`"
 
-#: src/reference/cli.md:31
+#: src/reference/cli.md:32
 msgid "Switch to the previous build and skip the current one."
 msgstr "Переключает на предыдущую сборку и пропускает текущую."
 
-#: src/reference/cli.md:32
+#: src/reference/cli.md:33
 msgid "`silence <target>` / `unsilence <target>`"
 msgstr "`silence <target>` / `unsilence <target>`"
 
-#: src/reference/cli.md:32
+#: src/reference/cli.md:33
 msgid "Keep the server's output out of the logs, or stop doing so."
 msgstr "Убирают вывод сервера из логов или возвращают его."
 
-#: src/reference/cli.md:33
+#: src/reference/cli.md:34
 msgid "`history <target> [-n <count>] [-o]`"
 msgstr "`history <target> [-n <count>] [-o]`"
 
-#: src/reference/cli.md:33
+#: src/reference/cli.md:34
 msgid "Recent events, 50 by default; `-o` adds the output before each crash."
 msgstr ""
 "Последние события, по умолчанию 50; `-o` добавляет вывод перед каждым "
 "падением."
 
-#: src/reference/cli.md:34
+#: src/reference/cli.md:35
 msgid "`logs <target>`"
 msgstr "`logs <target>`"
 
-#: src/reference/cli.md:34
+#: src/reference/cli.md:35
 msgid "Stream the server's output. `-f` is accepted and is the default."
 msgstr ""
 "Показывает вывод сервера в реальном времени. `-f` принимается и включён по "
 "умолчанию."
 
-#: src/reference/cli.md:35
+#: src/reference/cli.md:36
 msgid "`reload`"
 msgstr "`reload`"
 
-#: src/reference/cli.md:35
+#: src/reference/cli.md:36
 msgid "Re-read the daemon's config file."
 msgstr "Перечитывает конфиг демона."
 
-#: src/reference/cli.md:36
+#: src/reference/cli.md:37
+msgid ""
+"`shutdown [--at-round-end [--reason <text>] [--timeout <time>]] [--wait]`"
+msgstr ""
+"`shutdown [--at-round-end [--reason <text>] [--timeout <time>]] [--wait]`"
+
+#: src/reference/cli.md:37
+msgid "Stop every server and exit the daemon, now or once every round is over."
+msgstr ""
+"Останавливает все серверы и завершает демон, сейчас или когда закончатся все "
+"раунды."
+
+#: src/reference/cli.md:38
+msgid "`shutdown --cancel`"
+msgstr "`shutdown --cancel`"
+
+#: src/reference/cli.md:38
+msgid "Call off a shutdown at the end of the round."
+msgstr "Отменяет завершение в конце раунда."
+
+#: src/reference/cli.md:39
 msgid "`test-notify`"
 msgstr "`test-notify`"
 
-#: src/reference/cli.md:36
+#: src/reference/cli.md:39
 msgid "Send a test message through every notifier."
 msgstr "Отправляет тестовое сообщение через каждого получателя уведомлений."
 
-#: src/reference/cli.md:37
+#: src/reference/cli.md:40
 msgid "`completions <shell>`"
 msgstr "`completions <shell>`"
 
-#: src/reference/cli.md:37
+#: src/reference/cli.md:40
 msgid ""
 "Print a completion script for `bash`, `zsh`, `fish`, `elvish` or "
 "`powershell`."
@@ -3098,7 +3303,7 @@ msgstr ""
 "Печатает скрипт автодополнения для `bash`, `zsh`, `fish`, `elvish` или "
 "`powershell`."
 
-#: src/reference/cli.md:39
+#: src/reference/cli.md:42
 msgid ""
 "Commands that change something print `ok` when done; `update`, `rollback` "
 "and `test-notify` print what happened. A failed request exits with a non-"
@@ -3156,7 +3361,7 @@ msgid "`GET /health`"
 msgstr "`GET /health`"
 
 #: src/reference/http-api.md:15 src/reference/http-api.md:16
-#: src/reference/http-api.md:60 src/reference/config.md:16
+#: src/reference/http-api.md:67 src/reference/config.md:16
 #: src/reference/config.md:37 src/reference/config.md:43
 #: src/reference/config.md:44 src/reference/config.md:56
 #: src/reference/config.md:67
@@ -3183,10 +3388,13 @@ msgstr "`GET /instances`"
 #: src/reference/http-api.md:19 src/reference/http-api.md:20
 #: src/reference/http-api.md:21 src/reference/http-api.md:22
 #: src/reference/http-api.md:23 src/reference/http-api.md:24
-#: src/reference/http-api.md:26 src/reference/http-api.md:27
+#: src/reference/http-api.md:25 src/reference/http-api.md:26
 #: src/reference/http-api.md:28 src/reference/http-api.md:29
 #: src/reference/http-api.md:30 src/reference/http-api.md:31
-#: src/reference/http-api.md:32
+#: src/reference/http-api.md:32 src/reference/http-api.md:33
+#: src/reference/http-api.md:34 src/reference/http-api.md:35
+#: src/reference/http-api.md:36 src/reference/http-api.md:37
+#: src/reference/http-api.md:38 src/reference/http-api.md:39
 msgid "admin"
 msgstr "админ"
 
@@ -3250,76 +3458,153 @@ msgstr ""
 "ожидает."
 
 #: src/reference/http-api.md:24
+msgid "`POST /instances/{key}/stop-at-round-end`"
+msgstr "`POST /instances/{key}/stop-at-round-end`"
+
+#: src/reference/http-api.md:24
+msgid ""
+"Stop once the round is over and keep it stopped. Optional body `{\"reason\": "
+"\"...\", \"timeout_secs\": 7200}`. 204, or 409 without `api.port`."
+msgstr ""
+"Остановить, когда закончится раунд, и держать остановленным. Необязательное "
+"тело `{\"reason\": \"...\", \"timeout_secs\": 7200}`. 204 или 409 без "
+"`api.port`."
+
+#: src/reference/http-api.md:25
+msgid "`POST /instances/{key}/cancel-stop`"
+msgstr "`POST /instances/{key}/cancel-stop`"
+
+#: src/reference/http-api.md:25
+msgid "Drop a pending round-end stop. 204, or 409 if none is pending."
+msgstr ""
+"Отменить ожидающую остановку в конце раунда. 204 или 409, если ничего не "
+"ожидает."
+
+#: src/reference/http-api.md:26
 msgid "`POST /instances/{key}/force-restart`"
 msgstr "`POST /instances/{key}/force-restart`"
 
-#: src/reference/http-api.md:24
+#: src/reference/http-api.md:26
 msgid "Kill and start again. 204."
 msgstr "Убить и запустить снова. 204."
 
-#: src/reference/http-api.md:25
+#: src/reference/http-api.md:27
 msgid "`POST /instances/{key}/update`"
 msgstr "`POST /instances/{key}/update`"
 
-#: src/reference/http-api.md:25
+#: src/reference/http-api.md:27
 msgid "admin or game server"
 msgstr "админ или игровой сервер"
 
-#: src/reference/http-api.md:25
+#: src/reference/http-api.md:27
 msgid "Update; see below."
 msgstr "Обновление; см. ниже."
 
-#: src/reference/http-api.md:26
+#: src/reference/http-api.md:28
 msgid "`POST /instances/{key}/rollback`"
 msgstr "`POST /instances/{key}/rollback`"
 
-#: src/reference/http-api.md:26
+#: src/reference/http-api.md:28
 msgid ""
 "`{\"from\": \"...\", \"to\": \"...\"}`, or 409 with the reason it can't."
 msgstr ""
 "`{\"from\": \"...\", \"to\": \"...\"}` или 409 с причиной, почему нельзя."
 
-#: src/reference/http-api.md:27
+#: src/reference/http-api.md:29
 msgid "`POST /instances/{key}/silence`"
 msgstr "`POST /instances/{key}/silence`"
 
-#: src/reference/http-api.md:27 src/reference/http-api.md:28
+#: src/reference/http-api.md:29 src/reference/http-api.md:30
 msgid "204."
 msgstr "204."
 
-#: src/reference/http-api.md:28
+#: src/reference/http-api.md:30
 msgid "`POST /instances/{key}/unsilence`"
 msgstr "`POST /instances/{key}/unsilence`"
 
-#: src/reference/http-api.md:29
+#: src/reference/http-api.md:31
 msgid "`GET /instances/{key}/history?limit=50`"
 msgstr "`GET /instances/{key}/history?limit=50`"
 
-#: src/reference/http-api.md:29
+#: src/reference/http-api.md:31
 msgid "Recent events, newest first. `limit` is 1 to 1000."
 msgstr "Последние события, сначала новые. `limit` от 1 до 1000."
 
-#: src/reference/http-api.md:30
+#: src/reference/http-api.md:32
 msgid "`GET /instances/{key}/logs`"
 msgstr "`GET /instances/{key}/logs`"
 
-#: src/reference/http-api.md:30
+#: src/reference/http-api.md:32
 msgid "The server's output as Server-Sent Events, one line per event."
 msgstr "Вывод сервера в виде Server-Sent Events, по строке на событие."
 
-#: src/reference/http-api.md:31
+#: src/reference/http-api.md:33
 msgid "`POST /reload`"
 msgstr "`POST /reload`"
 
-#: src/reference/http-api.md:31
+#: src/reference/http-api.md:33
 msgid "Re-read the config; see [Reloading the config](../operating/reload.md)."
 msgstr "Перечитать конфиг; см. [Перезагрузка конфига](../operating/reload.md)."
 
-#: src/reference/http-api.md:32
+#: src/reference/http-api.md:34
+msgid "`POST /shutdown`"
+msgstr "`POST /shutdown`"
+
+#: src/reference/http-api.md:34
+msgid "Stop every server and exit, as SIGTERM does. 202."
+msgstr "Остановить все серверы и выйти, как по SIGTERM. 202."
+
+#: src/reference/http-api.md:35
+msgid "`POST /shutdown-at-round-end`"
+msgstr "`POST /shutdown-at-round-end`"
+
+#: src/reference/http-api.md:35
+msgid ""
+"Stop each server at the end of its round, then exit. Optional body "
+"`{\"reason\": \"...\", \"timeout_secs\": 7200}`. 202, or 409 if one is "
+"already under way."
+msgstr ""
+"Остановить каждый сервер в конце его раунда, затем выйти. Необязательное "
+"тело `{\"reason\": \"...\", \"timeout_secs\": 7200}`. 202 или 409, если "
+"завершение уже идёт."
+
+#: src/reference/http-api.md:36
+msgid "`POST /stop-all-at-round-end`"
+msgstr "`POST /stop-all-at-round-end`"
+
+#: src/reference/http-api.md:36
+msgid ""
+"Stop each server at the end of its round and keep them stopped. Optional "
+"body `{\"reason\": \"...\", \"timeout_secs\": 7200}`. 202, or 409 if a group "
+"stop is already under way."
+msgstr ""
+"Остановить каждый сервер в конце его раунда и держать остановленными. "
+"Необязательное тело `{\"reason\": \"...\", \"timeout_secs\": 7200}`. 202 или "
+"409, если групповая остановка уже идёт."
+
+#: src/reference/http-api.md:37
+msgid "`POST /cancel-stop-all`"
+msgstr "`POST /cancel-stop-all`"
+
+#: src/reference/http-api.md:37
+msgid "Call off a stop of every server. 204, or 409 if none is under way."
+msgstr "Отменить остановку всех серверов. 204 или 409, если она не идёт."
+
+#: src/reference/http-api.md:38
+msgid "`POST /cancel-shutdown`"
+msgstr "`POST /cancel-shutdown`"
+
+#: src/reference/http-api.md:38
+msgid ""
+"Call off a shutdown at the end of the round. 204, or 409 if none is under "
+"way."
+msgstr "Отменить завершение в конце раунда. 204 или 409, если оно не идёт."
+
+#: src/reference/http-api.md:39
 msgid "`POST /notifications/test`"
 msgstr "`POST /notifications/test`"
 
-#: src/reference/http-api.md:32
+#: src/reference/http-api.md:39
 msgid ""
 "`{\"<notifier>\": {\"ok\": true}}` or `{\"ok\": false, \"error\": \"...\"}` "
 "for each notifier."
@@ -3327,97 +3612,104 @@ msgstr ""
 "`{\"<notifier>\": {\"ok\": true}}` или `{\"ok\": false, \"error\": \"...\"}` "
 "по каждому получателю."
 
-#: src/reference/http-api.md:33
+#: src/reference/http-api.md:40
 msgid "`POST /server_api/{key}/ping`"
 msgstr "`POST /server_api/{key}/ping`"
 
-#: src/reference/http-api.md:33
+#: src/reference/http-api.md:40
 msgid "game server"
 msgstr "игровой сервер"
 
-#: src/reference/http-api.md:33
+#: src/reference/http-api.md:40
 msgid "A heartbeat."
 msgstr "Heartbeat."
 
-#: src/reference/http-api.md:35
+#: src/reference/http-api.md:42
 msgid "An unknown key is a 404."
 msgstr "Неизвестный ключ - 404."
 
-#: src/reference/http-api.md:37
+#: src/reference/http-api.md:44
 msgid "Status"
 msgstr "Статус"
 
-#: src/reference/http-api.md:41
+#: src/reference/http-api.md:48
 msgid "\"key\""
 msgstr "\"key\""
 
-#: src/reference/http-api.md:42
+#: src/reference/http-api.md:49
 msgid "\"name\""
 msgstr "\"name\""
 
-#: src/reference/http-api.md:42
+#: src/reference/http-api.md:49
 msgid "\"My Main Server\""
 msgstr "\"My Main Server\""
 
-#: src/reference/http-api.md:43
+#: src/reference/http-api.md:50
 msgid "\"state\""
 msgstr "\"state\""
 
-#: src/reference/http-api.md:43
+#: src/reference/http-api.md:50
 msgid "\"running\""
 msgstr "\"running\""
 
-#: src/reference/http-api.md:44
+#: src/reference/http-api.md:51
 msgid "\"pid\""
 msgstr "\"pid\""
 
-#: src/reference/http-api.md:45
+#: src/reference/http-api.md:52
 msgid "\"version\""
 msgstr "\"version\""
 
-#: src/reference/http-api.md:46
+#: src/reference/http-api.md:53
 msgid "\"uptime_secs\""
 msgstr "\"uptime_secs\""
 
-#: src/reference/http-api.md:47
+#: src/reference/http-api.md:54
 msgid "\"last_ping_secs_ago\""
 msgstr "\"last_ping_secs_ago\""
 
-#: src/reference/http-api.md:48
+#: src/reference/http-api.md:55
 msgid "\"restart_at_round_end\""
 msgstr "\"restart_at_round_end\""
 
-#: src/reference/http-api.md:53
+#: src/reference/http-api.md:60
 msgid "`state` decides the other fields:"
 msgstr "Остальные поля зависят от `state`:"
 
-#: src/reference/http-api.md:55
+#: src/reference/http-api.md:62
 msgid "`state`"
 msgstr "`state`"
 
-#: src/reference/http-api.md:55
+#: src/reference/http-api.md:62
 msgid "Fields"
 msgstr "Поля"
 
-#: src/reference/http-api.md:57
+#: src/reference/http-api.md:64
 msgid ""
 "`pid`, `version`, `uptime_secs`, `last_ping_secs_ago`, `restart_at_round_end`"
 msgstr ""
 "`pid`, `version`, `uptime_secs`, `last_ping_secs_ago`, `restart_at_round_end`"
 
-#: src/reference/http-api.md:58
+#: src/reference/http-api.md:65
 msgid "`wait_secs`, `failures`"
 msgstr "`wait_secs`, `failures`"
 
-#: src/reference/http-api.md:59
+#: src/reference/http-api.md:66
 msgid "`reason`, `retry_in_secs`, `failures`"
 msgstr "`reason`, `retry_in_secs`, `failures`"
 
-#: src/reference/http-api.md:60
+#: src/reference/http-api.md:67
 msgid "`stopped`, `starting`, `stopping`, `updating`"
 msgstr "`stopped`, `starting`, `stopping`, `updating`"
 
-#: src/reference/http-api.md:62
+#: src/reference/http-api.md:69
+msgid ""
+"While a stop waits for the round to end, `stop_at_round_end` gives its "
+"reason."
+msgstr ""
+"Пока остановка ждёт конца раунда, `stop_at_round_end` содержит её причину."
+
+#: src/reference/http-api.md:71
 msgid ""
 "With a `restart_schedule`, `next_scheduled_restart` gives the time of the "
 "next scheduled restart in cerberus's time zone, like "
@@ -3427,40 +3719,40 @@ msgstr ""
 "следующего перезапуска по расписанию в часовом поясе cerberus, например "
 "`\"2026-12-09T06:00:00+03:00\"`."
 
-#: src/reference/http-api.md:64
+#: src/reference/http-api.md:73
 msgid "Update"
 msgstr "Обновление"
 
-#: src/reference/http-api.md:67 src/reference/http-api.md:68
-#: src/reference/http-api.md:69 src/reference/http-api.md:70
+#: src/reference/http-api.md:76 src/reference/http-api.md:77
+#: src/reference/http-api.md:78 src/reference/http-api.md:79
 msgid "\"outcome\""
 msgstr "\"outcome\""
 
-#: src/reference/http-api.md:67
+#: src/reference/http-api.md:76
 msgid "\"no_update\""
 msgstr "\"no_update\""
 
-#: src/reference/http-api.md:68
+#: src/reference/http-api.md:77
 msgid "\"notified\""
 msgstr "\"notified\""
 
-#: src/reference/http-api.md:68
+#: src/reference/http-api.md:77
 msgid "\"notification_sent\""
 msgstr "\"notification_sent\""
 
-#: src/reference/http-api.md:70
+#: src/reference/http-api.md:79
 msgid "\"failed\""
 msgstr "\"failed\""
 
-#: src/reference/http-api.md:70
+#: src/reference/http-api.md:79
 msgid "\"reason\""
 msgstr "\"reason\""
 
-#: src/reference/http-api.md:70
+#: src/reference/http-api.md:79
 msgid "\"...\""
 msgstr "\"...\""
 
-#: src/reference/http-api.md:73
+#: src/reference/http-api.md:82
 msgid ""
 "`notified` means the server was running and the update is queued for its "
 "next exit; `notification_sent` says whether the server got the request to "
@@ -3470,47 +3762,47 @@ msgstr ""
 "следующего выхода; `notification_sent` говорит, получил ли сервер просьбу "
 "свернуться. `applied` значит, что сборка поставлена сразу."
 
-#: src/reference/http-api.md:75
+#: src/reference/http-api.md:84
 msgid "History entry"
 msgstr "Запись истории"
 
-#: src/reference/http-api.md:78
+#: src/reference/http-api.md:87
 msgid "\"id\""
 msgstr "\"id\""
 
-#: src/reference/http-api.md:78
+#: src/reference/http-api.md:87
 msgid "\"instance_key\""
 msgstr "\"instance_key\""
 
-#: src/reference/http-api.md:78
+#: src/reference/http-api.md:87
 msgid "\"ts\""
 msgstr "\"ts\""
 
-#: src/reference/http-api.md:78
+#: src/reference/http-api.md:87
 msgid "\"kind\""
 msgstr "\"kind\""
 
-#: src/reference/http-api.md:78
+#: src/reference/http-api.md:87
 msgid "\"crashed\""
 msgstr "\"crashed\""
 
-#: src/reference/http-api.md:79
+#: src/reference/http-api.md:88
 msgid "\"detail\""
 msgstr "\"detail\""
 
-#: src/reference/http-api.md:79
+#: src/reference/http-api.md:88
 msgid "\"status=exit status: 134 uptime_s=5402\""
 msgstr "\"status=exit status: 134 uptime_s=5402\""
 
-#: src/reference/http-api.md:79
+#: src/reference/http-api.md:88
 msgid "\"output\""
 msgstr "\"output\""
 
-#: src/reference/http-api.md:79
+#: src/reference/http-api.md:88
 msgid "\"Unhandled exception...\""
 msgstr "\"Unhandled exception...\""
 
-#: src/reference/http-api.md:82
+#: src/reference/http-api.md:91
 msgid ""
 "`ts` is Unix time. `output` is set for crashes and lost heartbeats that "
 "still keep their output, and `null` otherwise."
@@ -4356,6 +4648,15 @@ msgstr ""
 
 #: src/appendix/versions.md:35
 msgid ""
+"To upgrade without interrupting a round, see [Upgrading without cutting "
+"rounds short](../operating/shutdown.md#upgrading-without-cutting-rounds-"
+"short)."
+msgstr ""
+"Чтобы обновиться, не прерывая раунд, см. [Обновление без прерывания раундов]"
+"(../operating/shutdown.md#обновление-без-прерывания-раундов)."
+
+#: src/appendix/versions.md:37
+msgid ""
 "Before a new major version, read the \"Breaking changes\" in its [release "
 "notes](https://github.com/centcom/cerberus/releases), and keep a copy of the "
 "database file: once a newer major has migrated it, an older one can't use it."
@@ -4364,3 +4665,9 @@ msgstr ""
 "[заметках к релизу](https://github.com/centcom/cerberus/releases) и "
 "сохраните копию файла базы: после миграции новой мажорной версией старая "
 "работать с ней не сможет."
+
+#~ msgid "`stop <target>`"
+#~ msgstr "`stop <target>`"
+
+#~ msgid "Stop gracefully and keep it stopped."
+#~ msgstr "Штатно останавливает и держит остановленным."

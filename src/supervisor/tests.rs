@@ -932,3 +932,154 @@ async fn requests_to_the_server_use_the_token_it_was_started_with() {
     h.sup.restart(None).await.unwrap();
     assert_eq!(*seen.lock().unwrap(), ["t", "rotated"]);
 }
+
+// A game server API: /status reports a round in progress until `end_round`,
+// and /shutdown makes the running process exit, the way Robust does.
+struct FakeGame {
+    port: u16,
+    in_round: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    instances: std::sync::Arc<std::sync::OnceLock<std::sync::Arc<harness::FakeInstances>>>,
+}
+
+impl FakeGame {
+    async fn start() -> Self {
+        let in_round = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
+        let instances: std::sync::Arc<std::sync::OnceLock<std::sync::Arc<harness::FakeInstances>>> =
+            Default::default();
+        let (round, exit) = (in_round.clone(), instances.clone());
+        let app = axum::Router::new()
+            .route(
+                "/status",
+                axum::routing::get(move || async move {
+                    let run_level = if round.load(Ordering::SeqCst) { 1 } else { 0 };
+                    axum::Json(serde_json::json!({"players": 12, "run_level": run_level}))
+                }),
+            )
+            .route(
+                "/shutdown",
+                axum::routing::post(move || async move {
+                    exit.get().unwrap().crash();
+                }),
+            );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(async move { axum::serve(listener, app).await });
+        Self {
+            port,
+            in_round,
+            instances,
+        }
+    }
+
+    async fn harness(&self, extra: &str) -> harness::Harness {
+        let h =
+            harness::Harness::new(&format!("api.port = {}\n{extra}", self.port), Some("v1")).await;
+        let _ = self.instances.set(h.instances.clone());
+        h
+    }
+
+    fn end_round(&self) {
+        self.in_round.store(false, Ordering::SeqCst);
+    }
+}
+
+// the round is checked every 5s, longer than Harness::wait_for waits
+async fn wait_up_to(h: &harness::Harness, secs: u64, what: &str, pred: impl Fn(&Status) -> bool) {
+    let deadline = std::time::Instant::now() + Duration::from_secs(secs);
+    loop {
+        let status = h.sup.status().await;
+        if pred(&status) {
+            return;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "timed out waiting for {what}; last status {status:?}"
+        );
+        sleep(Duration::from_millis(20)).await;
+    }
+}
+
+#[tokio::test]
+async fn stop_at_round_end_waits_for_the_round_and_stays_down() {
+    let game = FakeGame::start().await;
+    let h = game.harness("").await;
+    h.wait_for("running", harness::running).await;
+    h.sup
+        .stop_at_round_end(Some("Maintenance".into()), None)
+        .await
+        .unwrap();
+    assert_eq!(h.sup.pending_stop().as_deref(), Some("Maintenance"));
+    sleep(Duration::from_secs(6)).await;
+    assert!(harness::running(&h.sup.status().await), "stopped mid-round");
+
+    game.end_round();
+    wait_up_to(&h, 8, "stopped", harness::stopped).await;
+    assert_eq!(h.sup.pending_stop(), None);
+    sleep(Duration::from_millis(500)).await;
+    assert!(harness::stopped(&h.sup.status().await));
+    assert_eq!(h.spawns(), 1, "came back after the stop");
+}
+
+#[tokio::test]
+async fn a_server_that_goes_down_with_a_stop_pending_stays_down() {
+    let game = FakeGame::start().await;
+    let h = game.harness("").await;
+    h.wait_for("running", harness::running).await;
+    h.sup.stop_at_round_end(None, None).await.unwrap();
+    h.instances.crash();
+    h.wait_for("stopped", harness::stopped).await;
+    sleep(Duration::from_millis(500)).await;
+    assert!(harness::stopped(&h.sup.status().await));
+    assert_eq!(h.spawns(), 1);
+    assert_eq!(h.sup.pending_stop(), None);
+}
+
+#[tokio::test]
+async fn a_stop_timeout_stops_mid_round() {
+    let game = FakeGame::start().await;
+    let h = game.harness("").await;
+    h.wait_for("running", harness::running).await;
+    h.sup
+        .stop_at_round_end(None, Some(Duration::from_secs(1)))
+        .await
+        .unwrap();
+    wait_up_to(&h, 8, "stopped", harness::stopped).await;
+    assert_eq!(h.spawns(), 1);
+}
+
+#[tokio::test]
+async fn a_called_off_stop_keeps_the_server_running() {
+    let game = FakeGame::start().await;
+    let h = game.harness("").await;
+    h.wait_for("running", harness::running).await;
+    h.sup.stop_at_round_end(None, None).await.unwrap();
+    assert!(h.sup.cancel_stop().await.unwrap());
+    assert!(
+        !h.sup.cancel_stop().await.unwrap(),
+        "nothing left to call off"
+    );
+    game.end_round();
+    sleep(Duration::from_secs(6)).await;
+    assert!(harness::running(&h.sup.status().await));
+}
+
+#[tokio::test]
+async fn stop_at_round_end_stops_an_idle_server_at_once() {
+    let game = FakeGame::start().await;
+    let h = game.harness("autostart = false").await;
+    h.wait_for("stopped", harness::stopped).await;
+    h.sup.stop_at_round_end(None, None).await.unwrap();
+    assert!(harness::stopped(&h.sup.status().await));
+    assert_eq!(h.sup.pending_stop(), None);
+    assert_eq!(h.spawns(), 0);
+}
+
+#[tokio::test]
+async fn stop_at_round_end_needs_the_game_api_port() {
+    let h = harness::Harness::new("", Some("v1")).await;
+    h.wait_for("running", harness::running).await;
+    assert!(matches!(
+        h.sup.stop_at_round_end(None, None).await,
+        Err(super::SupervisorError::NoApiPort)
+    ));
+}
