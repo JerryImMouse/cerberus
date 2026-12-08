@@ -85,14 +85,29 @@ pub fn router(state: AppState) -> Router {
         .with_state(state)
 }
 
+/// Takes the admin port. The daemon does this before it starts any server:
+/// game servers send their heartbeats here, so without it every one of them
+/// would be killed for missing heartbeats over and over.
+pub async fn bind(cfg: &SharedWatchdogConfig) -> std::io::Result<tokio::net::TcpListener> {
+    let bind = &cfg.admin.bind;
+    let addr = SocketAddr::from_str(bind).map_err(|e| {
+        std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            format!("[admin] bind = {bind:?} is not an ip:port: {e}"),
+        )
+    })?;
+    tokio::net::TcpListener::bind(addr)
+        .await
+        .map_err(|e| std::io::Error::new(e.kind(), format!("cannot listen on {addr}: {e}")))
+}
+
 pub async fn serve(
+    listener: tokio::net::TcpListener,
     cfg: SharedWatchdogConfig,
     watchdog: Arc<Watchdog>,
     shutdown: CancellationToken,
 ) -> std::io::Result<()> {
-    let addr = SocketAddr::from_str(&cfg.admin.bind)
-        .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, e))?;
-    let listener = tokio::net::TcpListener::bind(addr).await?;
+    let addr = listener.local_addr()?;
     tracing::info!(bind = %addr, "admin API listening");
 
     let state = AppState {
@@ -1090,6 +1105,30 @@ mod test {
             .await
             .unwrap();
         assert_eq!(res.status(), StatusCode::CONFLICT);
+    }
+
+    #[tokio::test]
+    async fn bind_fails_on_a_taken_port_or_a_bad_address() {
+        let cfg = |bind: &str| -> SharedWatchdogConfig {
+            Arc::new(
+                toml::from_str(&format!(
+                    "database.file = \"unused\"\nlogging.level = \"info\"\n\
+                     admin.bind = \"{bind}\"\n[servers]\n"
+                ))
+                .unwrap(),
+            )
+        };
+        let taken = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = taken.local_addr().unwrap().port();
+        let err = bind(&cfg(&format!("127.0.0.1:{port}"))).await.unwrap_err();
+        assert!(
+            err.to_string().contains(&format!("127.0.0.1:{port}")),
+            "{err}"
+        );
+        let err = bind(&cfg("localhost:5000")).await.unwrap_err();
+        assert!(err.to_string().contains("not an ip:port"), "{err}");
+        drop(taken);
+        assert!(bind(&cfg(&format!("127.0.0.1:{port}"))).await.is_ok());
     }
 
     #[tokio::test]

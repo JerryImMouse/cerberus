@@ -45,6 +45,10 @@ mod daemon_impl {
         }
         let db = db::setup(&cfg.database.file).await?;
         let admin_base_url = local_base_url(&cfg.admin.bind);
+        // before any server starts: they need it for their heartbeats
+        let listener = api::bind(&cfg)
+            .await
+            .inspect_err(|e| tracing::error!(error = %e, "cannot start the admin API"))?;
 
         let watchdog = Arc::new(Watchdog::new(cfg.clone(), db, admin_base_url, config_path));
 
@@ -55,9 +59,13 @@ mod daemon_impl {
         let api_wd = watchdog.clone();
         let api_shutdown = shutdown.clone();
         let api_task = tokio::spawn(async move {
-            if let Err(e) = api::serve(api_cfg, api_wd, api_shutdown).await {
-                tracing::error!(error = %e, "admin api server error");
+            let res = api::serve(listener, api_cfg, api_wd, api_shutdown.clone()).await;
+            if let Err(e) = &res {
+                // nothing can reach cerberus any more, heartbeats included
+                tracing::error!(error = %e, "admin API stopped; shutting down");
+                api_shutdown.cancel();
             }
+            res
         });
 
         // an admin's `cerberus shutdown` ends the daemon like SIGTERM does
@@ -74,14 +82,18 @@ mod daemon_impl {
 
         watchdog.shutdown_all().await;
         // The API server takes its own shutdown from the same token.
-        let _ = api_task.await;
+        let api_result = api_task.await;
 
         if let Some((controller, handle)) = loki_info {
             controller.shutdown().await;
             let _ = handle.await;
         }
         tracing::info!("bye");
-        Ok(())
+        match api_result {
+            Ok(Ok(())) => Ok(()),
+            Ok(Err(e)) => Err(format!("admin API failed: {e}").into()),
+            Err(e) => Err(format!("admin API task failed: {e}").into()),
+        }
     }
 
     fn local_base_url(bind: &str) -> String {
