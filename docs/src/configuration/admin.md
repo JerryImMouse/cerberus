@@ -8,6 +8,8 @@ token = "replace-with: openssl rand -hex 32"
 
 `bind` is the address the HTTP API listens on. Everything goes through it: the CLI, heartbeats from your game servers, update notifications from Robust.Cdn, Prometheus scrapes.
 
+If cerberus can't listen there, because the port is taken or `bind` isn't an `ip:port`, it exits with the error before starting any server. Without the API, game servers couldn't send their heartbeats and would be killed for it.
+
 `token` is the admin token. Every admin request needs it as `Authorization: Bearer <token>`. Without a token the admin API refuses everything; heartbeats and metrics still work.
 
 ## Choosing the address

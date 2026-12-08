@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Cerberus\n"
-"POT-Creation-Date: 2026-12-08T23:06:14+05:00\n"
+"POT-Creation-Date: 2026-12-08T23:22:34+05:00\n"
 "PO-Revision-Date: 2026-12-06T23:34:46+05:00\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -1208,6 +1208,17 @@ msgstr ""
 
 #: src/configuration/admin.md:11
 msgid ""
+"If cerberus can't listen there, because the port is taken or `bind` isn't an "
+"`ip:port`, it exits with the error before starting any server. Without the "
+"API, game servers couldn't send their heartbeats and would be killed for it."
+msgstr ""
+"Если cerberus не может слушать этот адрес, потому что порт занят или `bind` "
+"не в формате `ip:port`, он завершается с ошибкой, не запустив ни одного "
+"сервера. Без API игровые серверы не смогли бы отправлять heartbeat и их бы "
+"за это убивали."
+
+#: src/configuration/admin.md:13
+msgid ""
 "`token` is the admin token. Every admin request needs it as `Authorization: "
 "Bearer <token>`. Without a token the admin API refuses everything; "
 "heartbeats and metrics still work."
@@ -1216,11 +1227,11 @@ msgstr ""
 "`Authorization: Bearer <token>`. Без токена админский API отклоняет всё; "
 "heartbeat и метрики продолжают работать."
 
-#: src/configuration/admin.md:13
+#: src/configuration/admin.md:15
 msgid "Choosing the address"
 msgstr "Какой адрес выбрать"
 
-#: src/configuration/admin.md:15
+#: src/configuration/admin.md:17
 msgid ""
 "Game servers send heartbeats to the address in `bind`, with `0.0.0.0` and "
 "`[::]` replaced by `127.0.0.1`, so game servers always reach cerberus on the "
@@ -1230,7 +1241,7 @@ msgstr ""
 "заменены на `127.0.0.1`, так что игровые серверы всегда достают до cerberus "
 "на той же машине."
 
-#: src/configuration/admin.md:17
+#: src/configuration/admin.md:19
 msgid ""
 "**On a bare host** where only local game servers and the CLI on that host "
 "use the API, bind `127.0.0.1:5000`."
@@ -1238,7 +1249,7 @@ msgstr ""
 "**На обычном хосте**, где API пользуются только локальные игровые серверы и "
 "CLI на этом же хосте, укажите `127.0.0.1:5000`."
 
-#: src/configuration/admin.md:18
+#: src/configuration/admin.md:20
 msgid ""
 "**In Docker**, bind `0.0.0.0:5000` so the published port reaches it, and "
 "publish it only where it needs to go (for example `127.0.0.1:5000:5000`)."
@@ -1247,7 +1258,7 @@ msgstr ""
 "порт, и публикуйте его только туда, куда нужно (например "
 "`127.0.0.1:5000:5000`)."
 
-#: src/configuration/admin.md:19
+#: src/configuration/admin.md:21
 msgid ""
 "**For a CLI on another machine, or Robust.Cdn on another host**, put the API "
 "behind a TLS reverse proxy. It is plain HTTP, and the admin token would "
@@ -1257,7 +1268,7 @@ msgstr ""
 "обратный прокси с TLS. API работает по обычному HTTP, и иначе админский "
 "токен пойдёт по сети открытым текстом."
 
-#: src/configuration/admin.md:21
+#: src/configuration/admin.md:23
 msgid ""
 "The default is `0.0.0.0:5000`, and cerberus warns at startup whenever it "
 "listens on a non-loopback address."
@@ -1265,11 +1276,11 @@ msgstr ""
 "По умолчанию это `0.0.0.0:5000`, и cerberus предупреждает при запуске всякий "
 "раз, когда слушает не loopback-адрес."
 
-#: src/configuration/admin.md:23
+#: src/configuration/admin.md:25
 msgid "Choosing a token"
 msgstr "Какой токен выбрать"
 
-#: src/configuration/admin.md:29
+#: src/configuration/admin.md:31
 msgid ""
 "Cerberus warns when the token is one of the examples from these docs or "
 "shorter than 16 characters."
