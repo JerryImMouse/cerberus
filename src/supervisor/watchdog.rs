@@ -44,6 +44,8 @@ struct Drain {
     stopped: HashSet<String>,
     // key -> display name of the servers not down yet
     playing: Playing,
+    // one stop request per server at a time; a busy supervisor answers late
+    in_flight: HashMap<String, JoinHandle<()>>,
     cancel: CancellationToken,
 }
 
@@ -62,6 +64,14 @@ pub fn group_stop_message(still_playing: &[String]) -> String {
             rest.join(", ")
         ),
     }
+}
+
+// waits for the stop requests already sent, so none lands after a cancel
+async fn settle(mut drain: Drain) -> Drain {
+    for (_, handle) in drain.in_flight.drain() {
+        let _ = handle.await;
+    }
+    drain
 }
 
 fn group_reason(playing: Playing) -> StopReason {
@@ -279,6 +289,7 @@ impl Watchdog {
                 deadline: timeout.map(|t| Instant::now() + t),
                 stopped: HashSet::new(),
                 playing: Arc::default(),
+                in_flight: HashMap::new(),
                 cancel: cancel.clone(),
             });
         }
@@ -299,6 +310,7 @@ impl Watchdog {
             return false;
         };
         tracing::info!("shutdown at the end of the round called off");
+        let drain = settle(drain).await;
         for key in &drain.stopped {
             let Some(sup) = self.supervisors.get(key) else {
                 continue;
@@ -320,6 +332,7 @@ impl Watchdog {
             return false;
         };
         tracing::info!("stop at the end of the round called off");
+        let drain = settle(drain).await;
         for key in &drain.stopped {
             if let Some(sup) = self.supervisors.get(key) {
                 let _ = sup.cancel_stop().await;
@@ -342,9 +355,11 @@ impl Watchdog {
     // again on each pass, so one started or restarted meanwhile is caught
     // too, and ends once they're all stopped.
     async fn drain_loop(&self, cancel: CancellationToken) {
-        // one request per server at a time; a busy supervisor answers late
-        let mut in_flight: HashMap<String, JoinHandle<()>> = HashMap::new();
         loop {
+            // the servers are being shut down anyway
+            if self.closing.is_cancelled() {
+                return;
+            }
             let Some((exit, reason, deadline, playing)) = self
                 .drain
                 .lock()
@@ -361,14 +376,19 @@ impl Watchdog {
                     continue;
                 }
                 all_stopped = false;
-                if sup.pending_stop().is_some()
-                    || in_flight.get(key).is_some_and(|h| !h.is_finished())
-                {
+                if sup.pending_stop().is_some() {
                     continue;
                 }
-                if let Some(d) = self.drain.lock().expect("drain lock poisoned").as_mut() {
-                    d.stopped.insert(key.clone());
+                // under the lock a cancel takes, so it either sees this
+                // request and waits for it, or this pass sees the cancel
+                let mut drain = self.drain.lock().expect("drain lock poisoned");
+                let Some(d) = drain.as_mut().filter(|d| !d.cancel.is_cancelled()) else {
+                    return;
+                };
+                if d.in_flight.get(key).is_some_and(|h| !h.is_finished()) {
+                    continue;
                 }
+                d.stopped.insert(key.clone());
                 playing
                     .lock()
                     .expect("drain list poisoned")
@@ -391,7 +411,7 @@ impl Watchdog {
                         Ok(()) => {}
                     }
                 });
-                in_flight.insert(key.clone(), handle);
+                d.in_flight.insert(key.clone(), handle);
             }
             if all_stopped {
                 if exit {
