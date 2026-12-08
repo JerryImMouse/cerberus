@@ -4,13 +4,26 @@
 
 Cerberus is a watchdog for [Space Station 14](https://spacestation14.com) servers. It starts your game servers, keeps them running, updates them from a build manifest, and gives you a CLI and an HTTP API to control them.
 
-It does the same job as the official [SS14.Watchdog](https://github.com/space-wizards/SS14.Watchdog) and talks to game servers the same way, so an existing SS14 server config works unchanged. What it adds:
+It does the same job as the official [SS14.Watchdog](https://github.com/space-wizards/SS14.Watchdog) and talks to game servers the same way, so your servers need no changes. Its own settings live in `cerberus.toml` rather than `appsettings.yml`.
 
-- **It doesn't leave a crashed server dead.** A server that exits is started again. One that keeps crashing backs off instead of hammering the CDN, and one that hangs without crashing is noticed by its missing heartbeats and killed.
-- **Docker first.** Cerberus ships as an image with the .NET runtime inside, plus a compose file with Prometheus, Loki and Grafana.
-- **A CLI that reaches every host.** The same binary is the daemon and the CLI. A CLI-only build on your laptop can talk to several cerberus hosts at once.
-- **Bad builds are one command away from undone.** An update keeps the previous build; `cerberus rollback` goes back to it, or cerberus does it on its own when a fresh build keeps crashing.
-- **You find out what happened.** Every start, crash and command is kept in a history with the last lines the server printed before it died. Crashes can go to Discord or Telegram, and metrics come with ready-made Grafana dashboards and alert rules.
+## Why cerberus and not SS14.Watchdog?
+
+Both restart a server that crashes or stops sending heartbeats, install builds from a Robust.Cdn manifest, and tell Discord when something goes wrong. Cerberus is for you if you also want:
+
+- **Docker.** Cerberus ships as an image with the .NET runtime inside, plus a compose file with Prometheus, Loki and Grafana. SS14.Watchdog is built from source with the .NET SDK.
+- **A server that keeps trying.** A server that keeps crashing backs off and is retried for as long as it takes. SS14.Watchdog restarts a crashed server at once, and after three failed starts in a row it waits for a new build.
+- **A CLI.** `cerberus restart main` instead of curl with Basic auth, on the host or from your laptop, and across several hosts at once.
+- **Rollbacks without a download.** The previous build stays on disk, so `cerberus rollback` is instant, and cerberus rolls back on its own when a fresh build keeps crashing, then skips that build. A server can also be pinned to a version.
+- **Maintenance between rounds.** Restarts on a schedule, and stopping every server, or cerberus itself, once their rounds are over, with players told when you'll be back.
+- **History and metrics.** Every start, crash and command is kept with the last lines the server printed before it died. Notifications go to Discord and Telegram, and Prometheus metrics come with ready-made Grafana dashboards and alert rules.
+
+Stay with SS14.Watchdog if you need:
+
+- updates from Git, Jenkins, a local folder or the Dummy provider: cerberus installs from a manifest only;
+- game servers that keep running while the watchdog itself restarts (`PersistServers`): cerberus stops its servers when it stops, and waits for the end of the round instead;
+- a memory dump of a server that hangs (`DumpOnTimeout`);
+- Windows: cerberus is built and tested on Linux;
+- the watchdog the Space Wizards maintain and document.
 
 ## How this book is organised
 

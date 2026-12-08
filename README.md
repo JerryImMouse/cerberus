@@ -13,7 +13,7 @@
 
 A watchdog and CLI for Space Station 14 servers.
 
-Does the same job as [SS14.Watchdog](https://github.com/space-wizards/SS14.Watchdog), but written in Rust, ships as a Docker image, and doesn't leave your server dead when it crashes.
+Does the same job as [SS14.Watchdog](https://github.com/space-wizards/SS14.Watchdog), but written in Rust, ships as a Docker image, and keeps retrying a server that fails to start instead of giving up on it. [Why cerberus and not SS14.Watchdog?](https://centcom.github.io/cerberus/#why-cerberus-and-not-ss14watchdog)
 
 **[Read the documentation](https://centcom.github.io/cerberus/)**
 
