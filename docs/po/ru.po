@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Cerberus\n"
-"POT-Creation-Date: 2026-12-08T23:22:34+05:00\n"
+"POT-Creation-Date: 2026-12-08T23:31:00+05:00\n"
 "PO-Revision-Date: 2026-12-06T23:34:46+05:00\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -1054,14 +1054,26 @@ msgstr ""
 "переменные окружения."
 
 #: src/configuration/servers.md:70
+msgid ""
+"The server runs in a process group of its own. Stopping or killing it "
+"reaches everything it started, so a wrapper script that runs the real server "
+"without `exec` doesn't leave it behind holding the port, and anything still "
+"left when the server exits is killed too."
+msgstr ""
+"Сервер работает в собственной группе процессов. Остановка или убийство "
+"доходит до всего, что он запустил, поэтому скрипт-обёртка, запускающий "
+"настоящий сервер без `exec`, не оставит его висеть с занятым портом, а всё, "
+"что осталось после выхода сервера, тоже убивается."
+
+#: src/configuration/servers.md:72
 msgid "Pinning to CPUs"
 msgstr "Привязка к CPU"
 
-#: src/configuration/servers.md:72
+#: src/configuration/servers.md:74
 msgid "On Linux, a server can be limited to some CPUs:"
 msgstr "В Linux сервер можно ограничить частью CPU:"
 
-#: src/configuration/servers.md:74
+#: src/configuration/servers.md:76
 msgid ""
 "```toml\n"
 "cpus = \"0-2,16-18\"\n"
@@ -1071,7 +1083,7 @@ msgstr ""
 "cpus = \"0-2,16-18\"\n"
 "```"
 
-#: src/configuration/servers.md:78
+#: src/configuration/servers.md:80
 msgid ""
 "The affinity is set in the child before it starts, so the .NET runtime sees "
 "only those CPUs when it sizes its GC heaps and thread pool; "
@@ -1085,18 +1097,18 @@ msgstr ""
 "(под Docker - входить в cpuset контейнера). На других платформах опция "
 "игнорируется с предупреждением."
 
-#: src/configuration/servers.md:80
+#: src/configuration/servers.md:82
 msgid "Restarts and health"
 msgstr "Перезапуски и здоровье"
 
-#: src/configuration/servers.md:92
+#: src/configuration/servers.md:94
 msgid ""
 "[How supervision works](../operating/supervision.md) explains what these do."
 msgstr ""
 "Что делают эти настройки, объясняет глава [Как устроен надзор](../operating/"
 "supervision.md)."
 
-#: src/configuration/servers.md:94
+#: src/configuration/servers.md:96
 msgid ""
 "`autostart = false` suits sandbox and mapping servers you bring up on "
 "demand: the server stays stopped until `cerberus start <key>` and is "
@@ -1106,7 +1118,7 @@ msgstr ""
 "поднимают по необходимости: сервер стоит, пока не выполнят `cerberus start "
 "<key>`, а дальше находится под надзором как обычно."
 
-#: src/configuration/servers.md:96
+#: src/configuration/servers.md:98
 msgid ""
 "`silent` drops the server's stdout and stderr from cerberus's logs and Loki. "
 "The output is still kept for crash history and still available in `cerberus "
@@ -1118,11 +1130,11 @@ msgstr ""
 "`cerberus silence` и `unsilence` переключают это на ходу, до следующего "
 "`reload`."
 
-#: src/configuration/servers.md:98
+#: src/configuration/servers.md:100
 msgid "Scheduled restarts"
 msgstr "Перезапуск по расписанию"
 
-#: src/configuration/servers.md:100
+#: src/configuration/servers.md:102
 msgid ""
 "```toml\n"
 "restart_schedule = \"0 6 * * *\"   # every day at 06:00\n"
@@ -1132,7 +1144,7 @@ msgstr ""
 "restart_schedule = \"0 6 * * *\"   # каждый день в 06:00\n"
 "```"
 
-#: src/configuration/servers.md:104
+#: src/configuration/servers.md:106
 msgid ""
 "A cron expression: minute, hour, day of month, month, day of week. `\"0 6,18 "
 "* * *\"` restarts twice a day, `\"30 5 * * MON\"` on Monday mornings."
@@ -1140,7 +1152,7 @@ msgstr ""
 "Cron-выражение: минута, час, день месяца, месяц, день недели. `\"0 6,18 * * "
 "*\"` перезапускает дважды в день, `\"30 5 * * MON\"` по утрам понедельника."
 
-#: src/configuration/servers.md:106
+#: src/configuration/servers.md:108
 msgid ""
 "A scheduled restart doesn't cut a round short: cerberus waits for the round "
 "to end, the same as `restart --at-round-end`. A server that has been up for "
@@ -1154,7 +1166,7 @@ msgstr ""
 "перезапуск, а `status` показывает время следующего в "
 "`next_scheduled_restart`. Новое расписание применяется по `reload`."
 
-#: src/configuration/servers.md:108
+#: src/configuration/servers.md:110
 msgid ""
 "It needs `api.port` to see when the round ends, and cerberus refuses a "
 "config that has `restart_schedule` without it."
@@ -1162,7 +1174,7 @@ msgstr ""
 "Чтобы видеть конец раунда, нужен `api.port`, и cerberus не примет конфиг с "
 "`restart_schedule` без него."
 
-#: src/configuration/servers.md:110
+#: src/configuration/servers.md:112
 msgid ""
 "The times are in cerberus's local time zone. A Docker container runs in UTC "
 "unless you set `TZ` on the `cerberus` service:"
@@ -1170,15 +1182,15 @@ msgstr ""
 "Время указывается в местном часовом поясе cerberus. Docker-контейнер "
 "работает в UTC, если не задать `TZ` у сервиса `cerberus`:"
 
-#: src/configuration/servers.md:113
+#: src/configuration/servers.md:115
 msgid "environment"
 msgstr "environment"
 
-#: src/configuration/servers.md:114
+#: src/configuration/servers.md:116
 msgid "TZ"
 msgstr "TZ"
 
-#: src/configuration/servers.md:114
+#: src/configuration/servers.md:116
 msgid "Europe/Moscow"
 msgstr "Europe/Moscow"
 
