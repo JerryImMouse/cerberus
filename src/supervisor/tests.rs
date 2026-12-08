@@ -692,7 +692,15 @@ async fn lost_heartbeat_keeps_the_last_output_lines() {
     h.sup.record_ping().await;
     h.instances.print(&["deadlock?"]);
     let deadline = std::time::Instant::now() + Duration::from_secs(10);
-    while last_incident(&h).await.kind != "heartbeat_lost" {
+    // the start is recorded just after the state turns running, so the
+    // history can still be empty here
+    loop {
+        let recent = db::incidents::list_recent(h.sup.db(), "test", 1)
+            .await
+            .unwrap();
+        if recent.first().is_some_and(|i| i.kind == "heartbeat_lost") {
+            break;
+        }
         assert!(std::time::Instant::now() < deadline, "heartbeat never lost");
         sleep(Duration::from_millis(50)).await;
     }

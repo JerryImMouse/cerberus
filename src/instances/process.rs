@@ -8,7 +8,7 @@ use std::{
 };
 
 use tokio::{
-    io::{AsyncBufReadExt, AsyncRead, BufReader},
+    io::{AsyncBufRead, AsyncBufReadExt, AsyncRead, BufReader},
     process::{Child, Command},
     sync::broadcast,
     task::JoinHandle,
@@ -20,6 +20,11 @@ use super::{IResult, InstanceHandle, InstanceProvider, InstanceSpec, OutputTail}
 const STOP_GRACE: Duration = Duration::from_secs(30);
 
 const LOG_BROADCAST_CAP: usize = 256;
+
+// longer lines are cut: a server printing without newlines must not grow
+// cerberus's memory without end
+const MAX_LINE: usize = 64 * 1024;
+const CUT_MARK: &str = " [line cut]";
 
 // how long an exited server's pipes get to drain into the output tail;
 // a grandchild holding them open must not delay the restart for long
@@ -271,12 +276,15 @@ async fn pump<R: AsyncRead + Unpin>(
     let mut buf = Vec::new();
     loop {
         buf.clear();
-        match reader.read_until(b'\n', &mut buf).await {
-            Ok(0) | Err(_) => break,
-            Ok(_) => {}
-        }
+        let cut = match read_line_capped(&mut reader, &mut buf).await {
+            Ok(None) | Err(_) => break,
+            Ok(Some(cut)) => cut,
+        };
         // a server can print anything; one bad byte must not stop the pump
-        let line = String::from_utf8_lossy(trim_newline(&buf)).into_owned();
+        let mut line = String::from_utf8_lossy(trim_newline(&buf)).into_owned();
+        if cut {
+            line.push_str(CUT_MARK);
+        }
         tail.push(&line);
         if let Ok(guard) = log_bus.read()
             && let Some(tx) = guard.get(&id)
@@ -290,6 +298,35 @@ async fn pump<R: AsyncRead + Unpin>(
             tracing::warn!(target: "instance", instance = %id, "{line}");
         } else {
             tracing::info!(target: "instance", instance = %id, "{line}");
+        }
+    }
+}
+
+// Reads up to the next newline, keeping at most MAX_LINE bytes of it.
+// None at the end of the stream, otherwise whether the line was cut.
+async fn read_line_capped<R: AsyncBufRead + Unpin>(
+    reader: &mut R,
+    buf: &mut Vec<u8>,
+) -> io::Result<Option<bool>> {
+    let mut read_any = false;
+    let mut cut = false;
+    loop {
+        let available = reader.fill_buf().await?;
+        if available.is_empty() {
+            return Ok(read_any.then_some(cut));
+        }
+        read_any = true;
+        let (chunk, done) = match available.iter().position(|&b| b == b'\n') {
+            Some(i) => (&available[..=i], true),
+            None => (available, false),
+        };
+        let room = MAX_LINE.saturating_sub(buf.len());
+        cut |= chunk.len() > room;
+        buf.extend_from_slice(&chunk[..chunk.len().min(room)]);
+        let used = chunk.len();
+        reader.consume(used);
+        if done {
+            return Ok(Some(cut));
         }
     }
 }
@@ -393,6 +430,36 @@ mod test {
             lines.push(line);
         }
         assert_eq!(lines, ["one", "\u{fffd}\u{fffd} two", "three"]);
+    }
+
+    #[tokio::test]
+    async fn an_endless_line_is_cut() {
+        // what `logs -f` and the logs get; the crash tail cuts shorter on its own
+        let bus: LogBus = Arc::new(RwLock::new(HashMap::new()));
+        let tx = new_log_broadcaster();
+        let mut rx = tx.subscribe();
+        bus.write().unwrap().insert("t".into(), tx);
+        let mut output = vec![b'x'; MAX_LINE * 3];
+        output.extend_from_slice(b"\nnext\n");
+        output.extend_from_slice(&[b'y'; 10]);
+        pump(
+            "t".into(),
+            output.as_slice(),
+            false,
+            Arc::new(RwLock::new(HashSet::new())),
+            bus,
+            OutputTail::new(0),
+        )
+        .await;
+        let mut lines = Vec::new();
+        while let Ok(line) = rx.try_recv() {
+            lines.push(line);
+        }
+        assert_eq!(lines.len(), 3);
+        assert_eq!(lines[0].len(), MAX_LINE + CUT_MARK.len());
+        assert!(lines[0].ends_with(CUT_MARK));
+        assert_eq!(lines[1], "next");
+        assert_eq!(lines[2], "y".repeat(10));
     }
 
     #[tokio::test]

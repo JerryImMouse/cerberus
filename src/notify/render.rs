@@ -65,7 +65,19 @@ pub(super) fn telegram(event: &Event) -> String {
             text = format!("{text}\n<pre>{tail}</pre>");
         }
     }
-    truncate(text, TELEGRAM_LIMIT)
+    truncate_html(text, TELEGRAM_LIMIT)
+}
+
+// Telegram rejects the whole message over a broken entity, so a cut that
+// lands inside one like `&amp;` drops what's left of it
+fn truncate_html(text: String, limit: usize) -> String {
+    let mut text = truncate(text, limit);
+    if let Some(amp) = text.rfind('&')
+        && !text[amp..].contains(';')
+    {
+        text.truncate(amp);
+    }
+    text
 }
 
 fn html(s: &str) -> String {
@@ -125,5 +137,18 @@ mod test {
 
         let long = "x".repeat(10_000);
         assert!(telegram(&crash(&long)).chars().count() <= TELEGRAM_LIMIT);
+    }
+
+    #[test]
+    fn telegram_never_cuts_an_entity_in_half() {
+        // a text so long that the message is cut, landing somewhere in an `&amp;`
+        for shift in 0..5 {
+            let mut event = crash("");
+            event.text = format!("{}{}", "x".repeat(shift), "&".repeat(5000));
+            let text = telegram(&event);
+            assert!(text.chars().count() <= TELEGRAM_LIMIT);
+            let tail = &text[text.rfind('&').unwrap()..];
+            assert_eq!(tail, "&amp;", "cut at shift {shift}: ...{tail}");
+        }
     }
 }
