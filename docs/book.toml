@@ -9,8 +9,8 @@ src = "src"
 site-url = "/cerberus/"
 default-theme = "light"
 preferred-dark-theme = "navy"
-git-repository-url = "https://github.com/JerryImMouse/cerberus"
-edit-url-template = "https://github.com/JerryImMouse/cerberus/edit/master/docs/{path}"
+git-repository-url = "https://github.com/centcom/cerberus"
+edit-url-template = "https://github.com/centcom/cerberus/edit/master/docs/{path}"
 additional-js = ["theme/language-picker.js"]
 additional-css = ["theme/language-picker.css"]
 

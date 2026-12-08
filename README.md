@@ -3,19 +3,19 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/JerryImMouse/cerberus/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/JerryImMouse/cerberus?sort=semver&color=8B5CF6"></a>
-  <a href="https://github.com/JerryImMouse/cerberus/pkgs/container/cerberus"><img alt="Docker image" src="https://github.com/JerryImMouse/cerberus/actions/workflows/publish.yml/badge.svg?branch=master"></a>
-  <a href="https://jerryimmouse.github.io/cerberus/"><img alt="Documentation" src="https://img.shields.io/badge/docs-read%20the%20book-8B5CF6"></a>
-  <a href="https://github.com/JerryImMouse/cerberus/actions/workflows/audit.yml"><img alt="Security audit" src="https://github.com/JerryImMouse/cerberus/actions/workflows/audit.yml/badge.svg?branch=master"></a>
+  <a href="https://github.com/centcom/cerberus/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/centcom/cerberus?sort=semver&color=8B5CF6"></a>
+  <a href="https://github.com/centcom/cerberus/pkgs/container/cerberus"><img alt="Docker image" src="https://github.com/centcom/cerberus/actions/workflows/publish.yml/badge.svg?branch=master"></a>
+  <a href="https://centcom.github.io/cerberus/"><img alt="Documentation" src="https://img.shields.io/badge/docs-read%20the%20book-8B5CF6"></a>
+  <a href="https://github.com/centcom/cerberus/actions/workflows/audit.yml"><img alt="Security audit" src="https://github.com/centcom/cerberus/actions/workflows/audit.yml/badge.svg?branch=master"></a>
   <img alt="Rust 1.94+" src="https://img.shields.io/badge/rust-1.94%2B-8B5CF6">
-  <a href="LICENSE.TXT"><img alt="MIT license" src="https://img.shields.io/github/license/JerryImMouse/cerberus?color=8B5CF6"></a>
+  <a href="LICENSE.TXT"><img alt="MIT license" src="https://img.shields.io/github/license/centcom/cerberus?color=8B5CF6"></a>
 </p>
 
 A watchdog and CLI for Space Station 14 servers.
 
 Does the same job as [SS14.Watchdog](https://github.com/space-wizards/SS14.Watchdog), but written in Rust, ships as a Docker image, and doesn't leave your server dead when it crashes.
 
-**[Read the documentation](https://jerryimmouse.github.io/cerberus/)**
+**[Read the documentation](https://centcom.github.io/cerberus/)**
 
 ## What you get
 
@@ -31,16 +31,16 @@ Does the same job as [SS14.Watchdog](https://github.com/space-wizards/SS14.Watch
 ## Quick start
 
 ```bash
-git clone https://github.com/JerryImMouse/cerberus
+git clone https://github.com/centcom/cerberus
 cd cerberus
 vim cerberus.toml        # set your tokens and manifest URL
 docker compose up -d --build
 docker compose exec cerberus cerberus list
 ```
 
-That runs cerberus on port 5000 with Prometheus, Loki and Grafana next to it, and starts the server from the sample config. The [documentation](https://jerryimmouse.github.io/cerberus/) covers the rest: configuration, running without Docker, the CLI on your own machine, updates and rollbacks, notifications and dashboards.
+That runs cerberus on port 5000 with Prometheus, Loki and Grafana next to it, and starts the server from the sample config. The [documentation](https://centcom.github.io/cerberus/) covers the rest: configuration, running without Docker, the CLI on your own machine, updates and rollbacks, notifications and dashboards.
 
-Published images are at `ghcr.io/jerryimmouse/cerberus`; use `:1` for the latest 1.x. See [Versions and upgrading](https://jerryimmouse.github.io/cerberus/appendix/versions.html).
+Published images are at `ghcr.io/centcom/cerberus`; use `:1` for the latest 1.x. See [Versions and upgrading](https://centcom.github.io/cerberus/appendix/versions.html).
 
 ## Building
 

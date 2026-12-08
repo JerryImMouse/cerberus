@@ -24,4 +24,4 @@ The [reference](reference/cli.md) lists every CLI command, HTTP route and config
 
 ## Getting help
 
-Cerberus lives at [github.com/JerryImMouse/cerberus](https://github.com/JerryImMouse/cerberus). Report bugs and ask questions in its issues. Every page here has an edit button in the top right if something is wrong or unclear.
+Cerberus lives at [github.com/centcom/cerberus](https://github.com/centcom/cerberus). Report bugs and ask questions in its issues. Every page here has an edit button in the top right if something is wrong or unclear.

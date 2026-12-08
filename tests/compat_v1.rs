@@ -1,6 +1,6 @@
 //! Pins the public surface of cerberus 1.x.
 //!
-//! People run `ghcr.io/jerryimmouse/cerberus:1` and expect every 1.x upgrade
+//! People run `ghcr.io/centcom/cerberus:1` and expect every 1.x upgrade
 //! to work with their config, scripts, dashboards and database. These tests
 //! check that nothing 1.0.0 shipped has been removed, renamed or changed.
 //! Additions are fine and pass.
