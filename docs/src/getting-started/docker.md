@@ -5,7 +5,7 @@ The repository has a `docker-compose.yml` that runs cerberus next to Prometheus,
 ## Start the stack
 
 ```bash
-git clone https://github.com/JerryImMouse/cerberus
+git clone https://github.com/centcom/cerberus
 cd cerberus
 ```
 
@@ -35,7 +35,7 @@ docker compose up -d --build
 That builds cerberus from source. To use the published image instead, replace `build:` under the `cerberus` service with:
 
 ```yaml
-    image: ghcr.io/jerryimmouse/cerberus:1
+    image: ghcr.io/centcom/cerberus:1
 ```
 
 [Versions and upgrading](../appendix/versions.md) explains the tags.

@@ -4,7 +4,7 @@ Cerberus follows [semantic versioning](https://semver.org). A breaking change, a
 
 ## Docker image tags
 
-Images are published to `ghcr.io/jerryimmouse/cerberus`:
+Images are published to `ghcr.io/centcom/cerberus`:
 
 | Tag | What you get |
 |---|---|
@@ -13,6 +13,8 @@ Images are published to `ghcr.io/jerryimmouse/cerberus`:
 | `:1.2.3` | Exactly that release. |
 | `:latest` | The latest release, a new major version included. Avoid in production. |
 | `:edge` | The current `master`, unreleased. For testing. |
+
+Up to 1.2.0 the images were published to `ghcr.io/jerryimmouse/cerberus`. Those tags still pull, but nothing new goes there: change `image:` to `ghcr.io/centcom/cerberus` to keep getting updates. The tags are the same.
 
 ## .NET runtime
 
@@ -30,4 +32,4 @@ docker compose build --build-arg DOTNET_TAG=11.0-resolute
 
 Within a major version, pull and restart. Database changes only ever add things, so you can also go back to an earlier release of the same major, as far back as 1.1.
 
-Before a new major version, read the "Breaking changes" in its [release notes](https://github.com/JerryImMouse/cerberus/releases), and keep a copy of the database file: once a newer major has migrated it, an older one can't use it.
+Before a new major version, read the "Breaking changes" in its [release notes](https://github.com/centcom/cerberus/releases), and keep a copy of the database file: once a newer major has migrated it, an older one can't use it.

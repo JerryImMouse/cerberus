@@ -251,13 +251,13 @@ msgstr "Где спросить"
 
 #: src/introduction.md:25
 msgid ""
-"Cerberus lives at [github.com/JerryImMouse/cerberus](https://github.com/"
-"JerryImMouse/cerberus). Report bugs and ask questions in its issues. Every "
+"Cerberus lives at [github.com/centcom/cerberus](https://github.com/"
+"centcom/cerberus). Report bugs and ask questions in its issues. Every "
 "page here has an edit button in the top right if something is wrong or "
 "unclear."
 msgstr ""
-"Cerberus живёт на [github.com/JerryImMouse/cerberus](https://github.com/"
-"JerryImMouse/cerberus). Сообщайте об ошибках и задавайте вопросы в issues. "
+"Cerberus живёт на [github.com/centcom/cerberus](https://github.com/"
+"centcom/cerberus). Сообщайте об ошибках и задавайте вопросы в issues. "
 "Если на странице что-то неверно или непонятно, справа вверху есть кнопка "
 "редактирования."
 
@@ -340,8 +340,8 @@ msgid "image"
 msgstr "image"
 
 #: src/getting-started/docker.md:38
-msgid "ghcr.io/jerryimmouse/cerberus:1"
-msgstr "ghcr.io/jerryimmouse/cerberus:1"
+msgid "ghcr.io/centcom/cerberus:1"
+msgstr "ghcr.io/centcom/cerberus:1"
 
 #: src/getting-started/docker.md:41
 msgid "[Versions and upgrading](../appendix/versions.md) explains the tags."
@@ -4146,8 +4146,8 @@ msgid "Docker image tags"
 msgstr "Теги Docker-образов"
 
 #: src/appendix/versions.md:7
-msgid "Images are published to `ghcr.io/jerryimmouse/cerberus`:"
-msgstr "Образы публикуются в `ghcr.io/jerryimmouse/cerberus`:"
+msgid "Images are published to `ghcr.io/centcom/cerberus`:"
+msgstr "Образы публикуются в `ghcr.io/centcom/cerberus`:"
 
 #: src/appendix/versions.md:9
 msgid "Tag"
@@ -4204,6 +4204,16 @@ msgid "The current `master`, unreleased. For testing."
 msgstr "Текущий `master`, ещё не выпущенный. Для тестирования."
 
 #: src/appendix/versions.md:17
+msgid ""
+"Up to 1.2.0 the images were published to `ghcr.io/jerryimmouse/cerberus`. "
+"Those tags still pull, but nothing new goes there: change `image:` to "
+"`ghcr.io/centcom/cerberus` to keep getting updates. The tags are the same."
+msgstr ""
+"До 1.2.0 образы публиковались в `ghcr.io/jerryimmouse/cerberus`. Эти теги "
+"по-прежнему скачиваются, но новых версий там не будет: поменяйте `image:` на "
+"`ghcr.io/centcom/cerberus`, чтобы получать обновления. Теги те же."
+
+#: src/appendix/versions.md:17
 msgid ".NET runtime"
 msgstr "Рантайм .NET"
 
@@ -4251,11 +4261,11 @@ msgstr ""
 #: src/appendix/versions.md:33
 msgid ""
 "Before a new major version, read the \"Breaking changes\" in its [release "
-"notes](https://github.com/JerryImMouse/cerberus/releases), and keep a copy "
+"notes](https://github.com/centcom/cerberus/releases), and keep a copy "
 "of the database file: once a newer major has migrated it, an older one can't "
 "use it."
 msgstr ""
 "Перед новой мажорной версией прочитайте раздел «Breaking changes» в её "
-"[заметках к релизу](https://github.com/JerryImMouse/cerberus/releases) и "
+"[заметках к релизу](https://github.com/centcom/cerberus/releases) и "
 "сохраните копию файла базы: после миграции новой мажорной версией старая "
 "работать с ней не сможет."
