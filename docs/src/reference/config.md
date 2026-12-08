@@ -53,6 +53,7 @@ Keys without a default are required.
 | `silent` | `false` | Keep the server's output out of the logs. |
 | `autostart` | `true` | Start the server when cerberus starts. |
 | `crash_output_lines` | `50` | Output lines kept with each crash. 0 turns it off. |
+| `restart_schedule` | none | Cron expression for restarts at the end of the round, in local time. Needs `api.port`. |
 
 ## `[notifications.<name>]`
 

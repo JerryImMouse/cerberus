@@ -493,6 +493,8 @@ struct InstanceEntry {
     #[serde(flatten)]
     status: Status,
     builds: Builds,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    next_scheduled_restart: Option<String>,
 }
 
 async fn list_instances(State(state): State<AppState>) -> Json<Vec<InstanceEntry>> {
@@ -503,6 +505,7 @@ async fn list_instances(State(state): State<AppState>) -> Json<Vec<InstanceEntry
             name: sup.display_name(),
             status: sup.status().await,
             builds: sup.builds().await,
+            next_scheduled_restart: next_scheduled_restart(sup),
         });
     }
     Json(out)
@@ -517,8 +520,14 @@ async fn instance_status(
         name: sup.display_name(),
         status: sup.status().await,
         builds: sup.builds().await,
+        next_scheduled_restart: next_scheduled_restart(sup),
         key,
     }))
+}
+
+fn next_scheduled_restart(sup: &crate::supervisor::Supervisor) -> Option<String> {
+    sup.next_scheduled_restart()
+        .map(|t| t.to_rfc3339_opts(chrono::SecondsFormat::Secs, false))
 }
 
 async fn start_instance(

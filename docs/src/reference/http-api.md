@@ -59,6 +59,8 @@ An unknown key is a 404.
 | `failed` | `reason`, `retry_in_secs`, `failures` |
 | `stopped`, `starting`, `stopping`, `updating` | none |
 
+With a `restart_schedule`, `next_scheduled_restart` gives the time of the next scheduled restart in cerberus's time zone, like `"2026-12-09T06:00:00+03:00"`.
+
 ## Update
 
 ```json

@@ -1,14 +1,14 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Cerberus\n"
-"POT-Creation-Date: 2026-12-06T23:34:46+05:00\n"
+"POT-Creation-Date: 2026-12-08T22:35:19+05:00\n"
 "PO-Revision-Date: 2026-12-06T23:34:46+05:00\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
+"Language: ru\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Language: ru\n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
 "n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 
@@ -133,7 +133,7 @@ msgstr "Безопасность"
 msgid "Versions and upgrading"
 msgstr "Версии и обновление cerberus"
 
-#: src/introduction.md:3
+#: src/introduction.md:5
 msgid ""
 "Cerberus is a watchdog for [Space Station 14](https://spacestation14.com) "
 "servers. It starts your game servers, keeps them running, updates them from "
@@ -144,7 +144,7 @@ msgstr ""
 "работали, обновляет их из манифеста сборок и даёт CLI и HTTP API для "
 "управления."
 
-#: src/introduction.md:5
+#: src/introduction.md:7
 msgid ""
 "It does the same job as the official [SS14.Watchdog](https://github.com/"
 "space-wizards/SS14.Watchdog) and talks to game servers the same way, so an "
@@ -155,7 +155,7 @@ msgstr ""
 "поэтому существующий конфиг сервера SS14 работает без изменений. Что он "
 "добавляет:"
 
-#: src/introduction.md:7
+#: src/introduction.md:9
 msgid ""
 "**It doesn't leave a crashed server dead.** A server that exits is started "
 "again. One that keeps crashing backs off instead of hammering the CDN, and "
@@ -166,7 +166,7 @@ msgstr ""
 "снова. Тот, что падает раз за разом, выдерживает паузы и не долбит CDN, а "
 "зависший без падения выдаёт себя пропавшими heartbeat и будет убит."
 
-#: src/introduction.md:8
+#: src/introduction.md:10
 msgid ""
 "**Docker first.** Cerberus ships as an image with the .NET runtime inside, "
 "plus a compose file with Prometheus, Loki and Grafana."
@@ -174,7 +174,7 @@ msgstr ""
 "**Docker в первую очередь.** Cerberus поставляется образом со встроенным "
 "рантаймом .NET и compose-файлом с Prometheus, Loki и Grafana."
 
-#: src/introduction.md:9
+#: src/introduction.md:11
 msgid ""
 "**A CLI that reaches every host.** The same binary is the daemon and the "
 "CLI. A CLI-only build on your laptop can talk to several cerberus hosts at "
@@ -184,7 +184,7 @@ msgstr ""
 "CLI. Сборка только с CLI на вашем ноутбуке умеет работать сразу с "
 "несколькими хостами cerberus."
 
-#: src/introduction.md:10
+#: src/introduction.md:12
 msgid ""
 "**Bad builds are one command away from undone.** An update keeps the "
 "previous build; `cerberus rollback` goes back to it, or cerberus does it on "
@@ -194,7 +194,7 @@ msgstr ""
 "предыдущую сборку, `cerberus rollback` возвращается к ней, а если свежая "
 "сборка падает раз за разом, cerberus сделает это сам."
 
-#: src/introduction.md:11
+#: src/introduction.md:13
 msgid ""
 "**You find out what happened.** Every start, crash and command is kept in a "
 "history with the last lines the server printed before it died. Crashes can "
@@ -206,11 +206,11 @@ msgstr ""
 "смертью. О падениях можно получать сообщения в Discord или Telegram, а к "
 "метрикам прилагаются готовые дашборды Grafana и правила алертов."
 
-#: src/introduction.md:13
+#: src/introduction.md:15
 msgid "How this book is organised"
 msgstr "Как устроена эта книга"
 
-#: src/introduction.md:15
+#: src/introduction.md:17
 msgid ""
 "[Getting started](getting-started/docker.md) gets a server running, with "
 "Docker or without, and sets up the CLI on your own machine."
@@ -218,7 +218,7 @@ msgstr ""
 "[Начало работы](getting-started/docker.md) помогает запустить сервер, с "
 "Docker или без, и настроить CLI на своём компьютере."
 
-#: src/introduction.md:17
+#: src/introduction.md:19
 msgid ""
 "[Running servers](configuration/overview.md) covers the config file and what "
 "cerberus does with your servers: how it restarts them, how updates and "
@@ -229,7 +229,7 @@ msgstr ""
 "устроены обновления и откаты, как перезагрузить конфиг или остановить "
 "cerberus."
 
-#: src/introduction.md:19
+#: src/introduction.md:21
 msgid ""
 "[Keeping an eye on it](monitoring/history.md) is about knowing what your "
 "servers are doing: history, notifications, metrics and dashboards."
@@ -237,7 +237,7 @@ msgstr ""
 "[Наблюдение](monitoring/history.md) - о том, как знать, что происходит с "
 "серверами: история, уведомления, метрики и дашборды."
 
-#: src/introduction.md:21
+#: src/introduction.md:23
 msgid ""
 "The [reference](reference/cli.md) lists every CLI command, HTTP route and "
 "config key."
@@ -245,20 +245,19 @@ msgstr ""
 "В [справочнике](reference/cli.md) перечислены все команды CLI, HTTP-маршруты "
 "и ключи конфигурации."
 
-#: src/introduction.md:23
+#: src/introduction.md:25
 msgid "Getting help"
 msgstr "Где спросить"
 
-#: src/introduction.md:25
+#: src/introduction.md:27
 msgid ""
-"Cerberus lives at [github.com/centcom/cerberus](https://github.com/"
-"centcom/cerberus). Report bugs and ask questions in its issues. Every "
-"page here has an edit button in the top right if something is wrong or "
-"unclear."
+"Cerberus lives at [github.com/centcom/cerberus](https://github.com/centcom/"
+"cerberus). Report bugs and ask questions in its issues. Every page here has "
+"an edit button in the top right if something is wrong or unclear."
 msgstr ""
-"Cerberus живёт на [github.com/centcom/cerberus](https://github.com/"
-"centcom/cerberus). Сообщайте об ошибках и задавайте вопросы в issues. "
-"Если на странице что-то неверно или непонятно, справа вверху есть кнопка "
+"Cerberus живёт на [github.com/centcom/cerberus](https://github.com/centcom/"
+"cerberus). Сообщайте об ошибках и задавайте вопросы в issues. Если на "
+"странице что-то неверно или непонятно, справа вверху есть кнопка "
 "редактирования."
 
 #: src/getting-started/docker.md:3
@@ -1119,6 +1118,70 @@ msgstr ""
 "`cerberus silence` и `unsilence` переключают это на ходу, до следующего "
 "`reload`."
 
+#: src/configuration/servers.md:98
+msgid "Scheduled restarts"
+msgstr "Перезапуск по расписанию"
+
+#: src/configuration/servers.md:100
+msgid ""
+"```toml\n"
+"restart_schedule = \"0 6 * * *\"   # every day at 06:00\n"
+"```"
+msgstr ""
+"```toml\n"
+"restart_schedule = \"0 6 * * *\"   # каждый день в 06:00\n"
+"```"
+
+#: src/configuration/servers.md:104
+msgid ""
+"A cron expression: minute, hour, day of month, month, day of week. `\"0 6,18 "
+"* * *\"` restarts twice a day, `\"30 5 * * MON\"` on Monday mornings."
+msgstr ""
+"Cron-выражение: минута, час, день месяца, месяц, день недели. `\"0 6,18 * * "
+"*\"` перезапускает дважды в день, `\"30 5 * * MON\"` по утрам понедельника."
+
+#: src/configuration/servers.md:106
+msgid ""
+"A scheduled restart doesn't cut a round short: cerberus waits for the round "
+"to end, the same as `restart --at-round-end`. A server that has been up for "
+"less than an hour, after a crash for example, skips that restart. `cancel-"
+"restart` drops one that's waiting, and `status` shows when the next one is "
+"due under `next_scheduled_restart`. A new schedule applies on `reload`."
+msgstr ""
+"Перезапуск по расписанию не обрывает раунд: cerberus ждёт его конца, как при "
+"`restart --at-round-end`. Сервер, который работает меньше часа, например "
+"после краша, этот перезапуск пропускает. `cancel-restart` отменяет ожидающий "
+"перезапуск, а `status` показывает время следующего в "
+"`next_scheduled_restart`. Новое расписание применяется по `reload`."
+
+#: src/configuration/servers.md:108
+msgid ""
+"It needs `api.port` to see when the round ends, and cerberus refuses a "
+"config that has `restart_schedule` without it."
+msgstr ""
+"Чтобы видеть конец раунда, нужен `api.port`, и cerberus не примет конфиг с "
+"`restart_schedule` без него."
+
+#: src/configuration/servers.md:110
+msgid ""
+"The times are in cerberus's local time zone. A Docker container runs in UTC "
+"unless you set `TZ` on the `cerberus` service:"
+msgstr ""
+"Время указывается в местном часовом поясе cerberus. Docker-контейнер "
+"работает в UTC, если не задать `TZ` у сервиса `cerberus`:"
+
+#: src/configuration/servers.md:113
+msgid "environment"
+msgstr "environment"
+
+#: src/configuration/servers.md:114
+msgid "TZ"
+msgstr "TZ"
+
+#: src/configuration/servers.md:114
+msgid "Europe/Moscow"
+msgstr "Europe/Moscow"
+
 #: src/configuration/admin.md:3
 msgid ""
 "```toml\n"
@@ -1362,7 +1425,7 @@ msgstr "Состояние"
 #: src/operating/supervision.md:5 src/monitoring/metrics.md:5
 #: src/reference/cli.md:11 src/reference/config.md:7 src/reference/config.md:13
 #: src/reference/config.md:20 src/reference/config.md:33
-#: src/reference/config.md:59 src/reference/config.md:74
+#: src/reference/config.md:60 src/reference/config.md:75
 msgid "Meaning"
 msgstr "Что значит"
 
@@ -1672,10 +1735,19 @@ msgstr ""
 "ошибкой, если ничего не ожидает. Нужен `api.port`."
 
 #: src/operating/commands.md:41
+msgid ""
+"To restart at the end of the round on a schedule, every morning for example, "
+"set [`restart_schedule`](../configuration/servers.md#scheduled-restarts)."
+msgstr ""
+"Чтобы перезапускать сервер в конце раунда по расписанию, например каждое "
+"утро, задайте [`restart_schedule`](../configuration/servers.md#перезапуск-по-"
+"расписанию)."
+
+#: src/operating/commands.md:43
 msgid "force-restart"
 msgstr "force-restart"
 
-#: src/operating/commands.md:43
+#: src/operating/commands.md:45
 msgid ""
 "Kills the server at once and starts it again. For a server that's hung and "
 "won't shut down by itself."
@@ -1683,11 +1755,11 @@ msgstr ""
 "Сразу убивает сервер и запускает его снова. Для зависшего сервера, который "
 "сам не выключится."
 
-#: src/operating/commands.md:45
+#: src/operating/commands.md:47
 msgid "silence and unsilence"
 msgstr "silence и unsilence"
 
-#: src/operating/commands.md:52
+#: src/operating/commands.md:54
 msgid ""
 "Keep a noisy server's output out of cerberus's logs without touching the "
 "process. The setting lasts until the next `reload`, which goes back to "
@@ -1957,12 +2029,12 @@ msgstr ""
 "Cerberus заново читает `cerberus.toml` и применяет всё, что можно применить, "
 "не трогая работающее."
 
-#: src/operating/reload.md:11 src/reference/http-api.md:67
+#: src/operating/reload.md:11 src/reference/http-api.md:69
 msgid "\"applied\""
 msgstr "\"applied\""
 
 #: src/operating/reload.md:11 src/reference/http-api.md:41
-#: src/reference/http-api.md:76
+#: src/reference/http-api.md:78
 msgid "\"mymain\""
 msgstr "\"mymain\""
 
@@ -1996,13 +2068,14 @@ msgid ""
 "server. What shapes the process itself (`run_command`, `arguments`, "
 "`environment`, `cpus`, `heartbeat_timeout`, `healthy_after_secs`, "
 "`update.pin`) takes effect at its next start. The rest applies right away: "
-"`name`, backoff limits, and the manifest URL and credentials."
+"`name`, backoff limits, `restart_schedule`, and the manifest URL and "
+"credentials."
 msgstr ""
 "**Настройки серверов** подменяются сразу, не трогая работающий сервер. То, "
 "что задаёт сам процесс (`run_command`, `arguments`, `environment`, `cpus`, "
 "`heartbeat_timeout`, `healthy_after_secs`, `update.pin`), вступает в силу "
 "при следующем запуске. Остальное применяется сразу: `name`, границы паузы "
-"между попытками, URL манифеста и учётные данные."
+"между попытками, `restart_schedule`, URL манифеста и учётные данные."
 
 #: src/operating/reload.md:21
 msgid ""
@@ -3085,7 +3158,8 @@ msgstr "`GET /health`"
 #: src/reference/http-api.md:15 src/reference/http-api.md:16
 #: src/reference/http-api.md:60 src/reference/config.md:16
 #: src/reference/config.md:37 src/reference/config.md:43
-#: src/reference/config.md:44 src/reference/config.md:66
+#: src/reference/config.md:44 src/reference/config.md:56
+#: src/reference/config.md:67
 msgid "none"
 msgstr "нет"
 
@@ -3344,39 +3418,49 @@ msgid "`stopped`, `starting`, `stopping`, `updating`"
 msgstr "`stopped`, `starting`, `stopping`, `updating`"
 
 #: src/reference/http-api.md:62
+msgid ""
+"With a `restart_schedule`, `next_scheduled_restart` gives the time of the "
+"next scheduled restart in cerberus's time zone, like "
+"`\"2026-12-09T06:00:00+03:00\"`."
+msgstr ""
+"При заданном `restart_schedule` поле `next_scheduled_restart` содержит время "
+"следующего перезапуска по расписанию в часовом поясе cerberus, например "
+"`\"2026-12-09T06:00:00+03:00\"`."
+
+#: src/reference/http-api.md:64
 msgid "Update"
 msgstr "Обновление"
 
-#: src/reference/http-api.md:65 src/reference/http-api.md:66
 #: src/reference/http-api.md:67 src/reference/http-api.md:68
+#: src/reference/http-api.md:69 src/reference/http-api.md:70
 msgid "\"outcome\""
 msgstr "\"outcome\""
 
-#: src/reference/http-api.md:65
+#: src/reference/http-api.md:67
 msgid "\"no_update\""
 msgstr "\"no_update\""
 
-#: src/reference/http-api.md:66
+#: src/reference/http-api.md:68
 msgid "\"notified\""
 msgstr "\"notified\""
 
-#: src/reference/http-api.md:66
+#: src/reference/http-api.md:68
 msgid "\"notification_sent\""
 msgstr "\"notification_sent\""
 
-#: src/reference/http-api.md:68
+#: src/reference/http-api.md:70
 msgid "\"failed\""
 msgstr "\"failed\""
 
-#: src/reference/http-api.md:68
+#: src/reference/http-api.md:70
 msgid "\"reason\""
 msgstr "\"reason\""
 
-#: src/reference/http-api.md:68
+#: src/reference/http-api.md:70
 msgid "\"...\""
 msgstr "\"...\""
 
-#: src/reference/http-api.md:71
+#: src/reference/http-api.md:73
 msgid ""
 "`notified` means the server was running and the update is queued for its "
 "next exit; `notification_sent` says whether the server got the request to "
@@ -3386,47 +3470,47 @@ msgstr ""
 "следующего выхода; `notification_sent` говорит, получил ли сервер просьбу "
 "свернуться. `applied` значит, что сборка поставлена сразу."
 
-#: src/reference/http-api.md:73
+#: src/reference/http-api.md:75
 msgid "History entry"
 msgstr "Запись истории"
 
-#: src/reference/http-api.md:76
+#: src/reference/http-api.md:78
 msgid "\"id\""
 msgstr "\"id\""
 
-#: src/reference/http-api.md:76
+#: src/reference/http-api.md:78
 msgid "\"instance_key\""
 msgstr "\"instance_key\""
 
-#: src/reference/http-api.md:76
+#: src/reference/http-api.md:78
 msgid "\"ts\""
 msgstr "\"ts\""
 
-#: src/reference/http-api.md:76
+#: src/reference/http-api.md:78
 msgid "\"kind\""
 msgstr "\"kind\""
 
-#: src/reference/http-api.md:76
+#: src/reference/http-api.md:78
 msgid "\"crashed\""
 msgstr "\"crashed\""
 
-#: src/reference/http-api.md:77
+#: src/reference/http-api.md:79
 msgid "\"detail\""
 msgstr "\"detail\""
 
-#: src/reference/http-api.md:77
+#: src/reference/http-api.md:79
 msgid "\"status=exit status: 134 uptime_s=5402\""
 msgstr "\"status=exit status: 134 uptime_s=5402\""
 
-#: src/reference/http-api.md:77
+#: src/reference/http-api.md:79
 msgid "\"output\""
 msgstr "\"output\""
 
-#: src/reference/http-api.md:77
+#: src/reference/http-api.md:79
 msgid "\"Unhandled exception...\""
 msgstr "\"Unhandled exception...\""
 
-#: src/reference/http-api.md:80
+#: src/reference/http-api.md:82
 msgid ""
 "`ts` is Unix time. `output` is set for crashes and lost heartbeats that "
 "still keep their output, and `null` otherwise."
@@ -3444,13 +3528,13 @@ msgstr "`[database]`"
 
 #: src/reference/config.md:7 src/reference/config.md:13
 #: src/reference/config.md:20 src/reference/config.md:33
-#: src/reference/config.md:59 src/reference/config.md:74
+#: src/reference/config.md:60 src/reference/config.md:75
 msgid "Key"
 msgstr "Ключ"
 
 #: src/reference/config.md:7 src/reference/config.md:13
 #: src/reference/config.md:20 src/reference/config.md:33
-#: src/reference/config.md:59
+#: src/reference/config.md:60
 msgid "Default"
 msgstr "По умолчанию"
 
@@ -3685,8 +3769,8 @@ msgstr "Дополнительные переменные окружения."
 msgid "`cpus`"
 msgstr "`cpus`"
 
-#: src/reference/config.md:48 src/reference/config.md:67
-#: src/reference/config.md:68
+#: src/reference/config.md:48 src/reference/config.md:68
+#: src/reference/config.md:69
 msgid "all"
 msgstr "все"
 
@@ -3775,111 +3859,123 @@ msgstr "`50`"
 msgid "Output lines kept with each crash. 0 turns it off."
 msgstr "Строк вывода, сохраняемых с каждым падением. 0 отключает."
 
-#: src/reference/config.md:57
+#: src/reference/config.md:56
+msgid "`restart_schedule`"
+msgstr "`restart_schedule`"
+
+#: src/reference/config.md:56
+msgid ""
+"Cron expression for restarts at the end of the round, in local time. Needs "
+"`api.port`."
+msgstr ""
+"Cron-выражение для перезапусков в конце раунда, по местному времени. Нужен "
+"`api.port`."
+
+#: src/reference/config.md:58
 msgid "`[notifications.<name>]`"
 msgstr "`[notifications.<name>]`"
 
-#: src/reference/config.md:61
+#: src/reference/config.md:62
 msgid "`type`"
 msgstr "`type`"
 
-#: src/reference/config.md:61
+#: src/reference/config.md:62
 msgid "`\"discord\"` or `\"telegram\"`."
 msgstr "`\"discord\"` or `\"telegram\"`."
 
-#: src/reference/config.md:62
+#: src/reference/config.md:63
 msgid "`webhook`"
 msgstr "`webhook`"
 
-#: src/reference/config.md:62
+#: src/reference/config.md:63
 msgid "Discord: the webhook URL."
 msgstr "Discord: URL вебхука."
 
-#: src/reference/config.md:63
+#: src/reference/config.md:64
 msgid "`bot_token`"
 msgstr "`bot_token`"
 
-#: src/reference/config.md:63
+#: src/reference/config.md:64
 msgid "Telegram: the bot token."
 msgstr "Telegram: токен бота."
 
-#: src/reference/config.md:64
+#: src/reference/config.md:65
 msgid "`chat_id`"
 msgstr "`chat_id`"
 
-#: src/reference/config.md:64
+#: src/reference/config.md:65
 msgid "Telegram: a chat id or `\"@channelname\"`."
 msgstr "Telegram: id чата или `\"@channelname\"`."
 
-#: src/reference/config.md:65
+#: src/reference/config.md:66
 msgid "`api_url`"
 msgstr "`api_url`"
 
-#: src/reference/config.md:65
+#: src/reference/config.md:66
 msgid "`\"https://api.telegram.org\"`"
 msgstr "`\"https://api.telegram.org\"`"
 
-#: src/reference/config.md:65
+#: src/reference/config.md:66
 msgid "Telegram: the Bot API to use."
 msgstr "Telegram: какой Bot API использовать."
 
-#: src/reference/config.md:66
+#: src/reference/config.md:67
 msgid "`proxy`"
 msgstr "`proxy`"
 
-#: src/reference/config.md:66
+#: src/reference/config.md:67
 msgid ""
 "`http://`, `https://`, `socks5://` or `socks5h://` proxy for this notifier."
 msgstr ""
 "Прокси `http://`, `https://`, `socks5://` или `socks5h://` для этого "
 "получателя."
 
-#: src/reference/config.md:67
+#: src/reference/config.md:68
 msgid "`events`"
 msgstr "`events`"
 
-#: src/reference/config.md:67
+#: src/reference/config.md:68
 msgid "Only these [events](../monitoring/notifications.md#events)."
 msgstr "Только эти [события](../monitoring/notifications.md#события)."
 
-#: src/reference/config.md:68
+#: src/reference/config.md:69
 msgid "`servers`"
 msgstr "`servers`"
 
-#: src/reference/config.md:68
+#: src/reference/config.md:69
 msgid "Only these servers."
 msgstr "Только эти серверы."
 
-#: src/reference/config.md:70
+#: src/reference/config.md:71
 msgid "The CLI config"
 msgstr "Конфиг CLI"
 
-#: src/reference/config.md:72
+#: src/reference/config.md:73
 msgid "`~/.config/cerberus/cli.toml`, or `$XDG_CONFIG_HOME/cerberus/cli.toml`:"
 msgstr ""
 "`~/.config/cerberus/cli.toml`, or `$XDG_CONFIG_HOME/cerberus/cli.toml`:"
 
-#: src/reference/config.md:76
+#: src/reference/config.md:77
 msgid "`default`"
 msgstr "`default`"
 
-#: src/reference/config.md:76
+#: src/reference/config.md:77
 msgid "The daemon a bare server key goes to."
 msgstr "Демон, на который уходит ключ сервера без указания демона."
 
-#: src/reference/config.md:77
+#: src/reference/config.md:78
 msgid "`daemons.<name>.api`"
 msgstr "`daemons.<name>.api`"
 
-#: src/reference/config.md:77
+#: src/reference/config.md:78
 msgid "That daemon's API URL."
 msgstr "URL API этого демона."
 
-#: src/reference/config.md:78
+#: src/reference/config.md:79
 msgid "`daemons.<name>.token`"
 msgstr "`daemons.<name>.token`"
 
-#: src/reference/config.md:78
+#: src/reference/config.md:79
 msgid "Its admin token."
 msgstr "Его админский токен."
 
@@ -4209,15 +4305,15 @@ msgid ""
 "Those tags still pull, but nothing new goes there: change `image:` to "
 "`ghcr.io/centcom/cerberus` to keep getting updates. The tags are the same."
 msgstr ""
-"До 1.2.0 образы публиковались в `ghcr.io/jerryimmouse/cerberus`. Эти теги "
-"по-прежнему скачиваются, но новых версий там не будет: поменяйте `image:` на "
+"До 1.2.0 образы публиковались в `ghcr.io/jerryimmouse/cerberus`. Эти теги по-"
+"прежнему скачиваются, но новых версий там не будет: поменяйте `image:` на "
 "`ghcr.io/centcom/cerberus`, чтобы получать обновления. Теги те же."
 
-#: src/appendix/versions.md:17
+#: src/appendix/versions.md:19
 msgid ".NET runtime"
 msgstr "Рантайм .NET"
 
-#: src/appendix/versions.md:19
+#: src/appendix/versions.md:21
 msgid ""
 "Game servers run on the .NET runtime inside the image. The tags above "
 "have .NET 10. For .NET 11, add `-dotnet11` to any tag: `:1-dotnet11`, "
@@ -4229,14 +4325,14 @@ msgstr ""
 "dotnet11`, `:edge-dotnet11`. Выбирайте рантайм, под который собраны ваши "
 "сборки."
 
-#: src/appendix/versions.md:21
+#: src/appendix/versions.md:23
 msgid ""
 "Building the image yourself, pass any tag of `mcr.microsoft.com/dotnet/"
 "runtime`:"
 msgstr ""
 "Собирая образ сами, передайте любой тег `mcr.microsoft.com/dotnet/runtime`:"
 
-#: src/appendix/versions.md:27
+#: src/appendix/versions.md:29
 msgid ""
 ".NET 11 images are only built on Ubuntu 26.04 (`resolute`); there is no "
 "`11.0-noble`."
@@ -4244,11 +4340,11 @@ msgstr ""
 "Образы .NET 11 собираются только на Ubuntu 26.04 (`resolute`); `11.0-noble` "
 "не существует."
 
-#: src/appendix/versions.md:29
+#: src/appendix/versions.md:31
 msgid "Upgrading"
 msgstr "Обновление"
 
-#: src/appendix/versions.md:31
+#: src/appendix/versions.md:33
 msgid ""
 "Within a major version, pull and restart. Database changes only ever add "
 "things, so you can also go back to an earlier release of the same major, as "
@@ -4258,12 +4354,11 @@ msgstr ""
 "Изменения базы внутри мажорной версии только добавляют новое, поэтому можно "
 "и вернуться к более раннему релизу той же мажорной версии, вплоть до 1.1."
 
-#: src/appendix/versions.md:33
+#: src/appendix/versions.md:35
 msgid ""
 "Before a new major version, read the \"Breaking changes\" in its [release "
-"notes](https://github.com/centcom/cerberus/releases), and keep a copy "
-"of the database file: once a newer major has migrated it, an older one can't "
-"use it."
+"notes](https://github.com/centcom/cerberus/releases), and keep a copy of the "
+"database file: once a newer major has migrated it, an older one can't use it."
 msgstr ""
 "Перед новой мажорной версией прочитайте раздел «Breaking changes» в её "
 "[заметках к релизу](https://github.com/centcom/cerberus/releases) и "
