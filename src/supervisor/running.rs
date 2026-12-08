@@ -127,6 +127,7 @@ impl Inner {
 
         let spec = self.build_spec(&version);
         let token = spec.env.get(spec::TOKEN_ENV).cloned();
+        let port = self.server().api.port;
         let handle = match self.provider.spawn(spec).await {
             Ok(h) => h,
             Err(e) => {
@@ -155,6 +156,10 @@ impl Inner {
             .process_token
             .lock()
             .expect("process token lock poisoned") = token;
+        *self
+            .process_port
+            .lock()
+            .expect("process port lock poisoned") = port;
         self.record(Kind::Start, Some(&format!("pid={pid} version={version}")))
             .await;
         Ok(Process {

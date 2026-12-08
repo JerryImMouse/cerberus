@@ -14,8 +14,7 @@ impl Inner {
     }
 
     async fn post_to_game(&self, endpoint: &str, body: Option<serde_json::Value>) -> bool {
-        let cfg = self.server();
-        let Some(port) = cfg.api.port else {
+        let Some(port) = self.game_port() else {
             tracing::debug!(instance = %self.key, "no api.port; skipping /{endpoint}");
             return false;
         };
@@ -40,7 +39,7 @@ impl Inner {
     }
 
     pub(super) async fn round_over(&self) -> bool {
-        let Some(port) = self.server().api.port else {
+        let Some(port) = self.game_port() else {
             return false;
         };
         match fetch_game_status(&self.game_client, port).await {

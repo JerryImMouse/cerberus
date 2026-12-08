@@ -178,6 +178,10 @@ impl Inner {
             Ok(true) => UpdateOutcome::Applied,
             // the manifest changed between the check and the download
             Ok(false) => UpdateOutcome::NoUpdate,
+            // cerberus is shutting down; not a failure worth a notification
+            Err(_) if self.install_cancelled() => UpdateOutcome::Failed {
+                reason: "cancelled: cerberus is shutting down".into(),
+            },
             Err(e) => {
                 tracing::error!(instance = %self.key, error = %e, "update failed");
                 self.notify(EventKind::UpdateFailed, e.clone(), None);

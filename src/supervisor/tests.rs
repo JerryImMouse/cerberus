@@ -1083,3 +1083,51 @@ async fn stop_at_round_end_needs_the_game_api_port() {
         Err(super::SupervisorError::NoApiPort)
     ));
 }
+
+#[tokio::test]
+async fn shutdown_does_not_wait_for_an_install_of_a_stopped_server() {
+    let h = harness::Harness::with("autostart = false", Some("v1"), |_, u| {
+        u.set_latest("v2");
+        u.slow.store(true, Ordering::SeqCst);
+    })
+    .await;
+    h.wait_for("stopped", harness::stopped).await;
+    let sup = h.sup.clone();
+    let update = tokio::spawn(async move { sup.update().await.unwrap() });
+    h.wait_for("updating", updating).await;
+
+    let started = std::time::Instant::now();
+    h.sup.shutdown().await.unwrap();
+    assert!(
+        started.elapsed() < Duration::from_secs(2),
+        "waited {:?} for the download",
+        started.elapsed()
+    );
+    let outcome = update.await.unwrap();
+    assert!(
+        matches!(&outcome, UpdateOutcome::Failed { reason } if reason.contains("cancelled")),
+        "{outcome:?}"
+    );
+    assert!(
+        !kinds(&h.notified()).contains(&crate::config::EventKind::UpdateFailed),
+        "a cancelled install was reported as a failed update"
+    );
+}
+
+#[tokio::test]
+async fn a_reloaded_api_port_waits_for_the_next_start() {
+    let game = FakeGame::start().await;
+    let h = game.harness("").await;
+    h.wait_for("running", harness::running).await;
+    // the running server still listens where it was started; nothing is on port 1
+    let moved: crate::config::ServerConfig = toml::from_str(
+        "name = \"x\"\napi.token = \"t\"\napi.port = 1\nupdate.type = \"manifest\"\n\
+         update.manifest_url = \"https://example.com/manifest\"",
+    )
+    .unwrap();
+    h.sup.apply_config(moved);
+    h.sup.restart(None).await.unwrap();
+    // it was asked to shut down over its API, not sent SIGTERM for want of one
+    assert_eq!(h.ended_by(), ["crash"]);
+    h.wait_for("running again", harness::running).await;
+}

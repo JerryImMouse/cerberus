@@ -140,6 +140,9 @@ struct Inner {
     // the api.token the running process was started with; a reload doesn't
     // reach the process, so it keeps using this one until its next start
     process_token: StdMutex<Option<String>>,
+    // the api.port it was started with: it listens where its own config said
+    // at start, whatever a reload says since
+    process_port: StdMutex<Option<u16>>,
     // cancels the download of the install in progress, if any
     install_cancel: StdMutex<CancellationToken>,
     notifier: Notifier,
@@ -168,6 +171,16 @@ impl Inner {
     fn game_token(&self) -> String {
         self.process_token()
             .unwrap_or_else(|| self.server().api.token.clone())
+    }
+
+    // where the game server's API is: the port it was started with, or
+    // the configured one when it was started without
+    fn game_port(&self) -> Option<u16> {
+        let started_with = *self
+            .process_port
+            .lock()
+            .expect("process port lock poisoned");
+        started_with.or(self.server().api.port)
     }
 
     fn pending_stop(&self) -> Option<PendingStop> {
@@ -268,6 +281,7 @@ impl Supervisor {
             stop_at_round_end: StdMutex::new(None),
             probation: StdMutex::new(None),
             process_token: StdMutex::new(None),
+            process_port: StdMutex::new(None),
             install_cancel: StdMutex::new(CancellationToken::new()),
             notifier: providers.notifier,
             alerted: AtomicU32::new(0),
@@ -382,7 +396,7 @@ impl Supervisor {
         &self,
         reason: Option<String>,
     ) -> Result<(), SupervisorError> {
-        if self.inner.server().api.port.is_none() {
+        if self.inner.game_port().is_none() {
             return Err(SupervisorError::NoApiPort);
         }
         let reason = reason.unwrap_or_else(|| RESTART_REASON.to_string());
@@ -408,7 +422,7 @@ impl Supervisor {
         reason: StopReason,
         timeout: Option<Duration>,
     ) -> Result<(), SupervisorError> {
-        if self.inner.server().api.port.is_none() {
+        if self.inner.game_port().is_none() {
             return Err(SupervisorError::NoApiPort);
         }
         let stop = PendingStop {
@@ -430,6 +444,12 @@ impl Supervisor {
         self.request(Command::ForceRestart).await
     }
     pub async fn shutdown(&self) -> Result<(), SupervisorError> {
+        // an install in progress would hold the command up until it's done
+        self.inner
+            .install_cancel
+            .lock()
+            .expect("install cancel lock poisoned")
+            .cancel();
         self.request(Command::Shutdown).await
     }
     pub async fn update(&self) -> Result<UpdateOutcome, SupervisorError> {
