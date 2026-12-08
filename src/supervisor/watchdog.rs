@@ -115,6 +115,7 @@ impl Watchdog {
         let raw = std::fs::read_to_string(&self.config_path)
             .map_err(|e| format!("read {}: {e}", self.config_path.display()))?;
         let new_cfg: WatchdogConfig = toml::from_str(&raw).map_err(|e| e.to_string())?;
+        new_cfg.validate()?;
         Ok(self.reload_from(&new_cfg))
     }
 

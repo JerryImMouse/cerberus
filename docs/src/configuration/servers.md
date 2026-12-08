@@ -94,3 +94,22 @@ crash_output_lines = 50     # output lines kept with each crash; 0 = none
 `autostart = false` suits sandbox and mapping servers you bring up on demand: the server stays stopped until `cerberus start <key>` and is supervised as usual after that.
 
 `silent` drops the server's stdout and stderr from cerberus's logs and Loki. The output is still kept for crash history and still available in `cerberus logs -f`. `cerberus silence` and `unsilence` toggle it at runtime until the next `reload`.
+
+## Scheduled restarts
+
+```toml
+restart_schedule = "0 6 * * *"   # every day at 06:00
+```
+
+A cron expression: minute, hour, day of month, month, day of week. `"0 6,18 * * *"` restarts twice a day, `"30 5 * * MON"` on Monday mornings.
+
+A scheduled restart doesn't cut a round short: cerberus waits for the round to end, the same as `restart --at-round-end`. A server that has been up for less than an hour, after a crash for example, skips that restart. `cancel-restart` drops one that's waiting, and `status` shows when the next one is due under `next_scheduled_restart`. A new schedule applies on `reload`.
+
+It needs `api.port` to see when the round ends, and cerberus refuses a config that has `restart_schedule` without it.
+
+The times are in cerberus's local time zone. A Docker container runs in UTC unless you set `TZ` on the `cerberus` service:
+
+```yaml
+    environment:
+      TZ: Europe/Moscow
+```

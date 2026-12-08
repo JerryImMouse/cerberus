@@ -17,6 +17,7 @@ daemon = [
     "dep:axum",
     "dep:base64",
     "dep:chrono",
+    "dep:croner",
     "dep:futures-util",
     "dep:hex",
     "dep:nix",
@@ -52,6 +53,7 @@ async-trait = { version = "0.1.92", optional = true }
 axum = { version = "0.8", optional = true }
 base64 = { version = "0.23.1", optional = true }
 chrono = { version = "0.4.45", features = ["serde"], optional = true }
+croner = { version = "5.0.1", default-features = false, features = ["std", "chrono"], optional = true }
 futures-util = { version = "0.3.34", optional = true }
 hex = { version = "0.4.3", optional = true }
 nix = { version = "0.31.3", features = ["sched", "signal"], optional = true }

@@ -7,7 +7,7 @@ use std::{
 use tokio::{sync::mpsc, task::JoinHandle};
 use tokio_util::sync::CancellationToken;
 
-use super::{Command, Inner, alerts::human, run::RunOutcome, spec, state::InternalState};
+use super::{Command, Inner, alerts::human, run::RunOutcome, schedule, spec, state::InternalState};
 use crate::{
     config::EventKind,
     db::incidents::Kind,
@@ -21,6 +21,11 @@ const HEARTBEAT_CHECK: Duration = Duration::from_secs(5);
 const SHUTDOWN_REASON: &str = "Watchdog shutting down";
 
 const ROLLBACK_REASON: &str = "Rolling back to the previous build";
+
+const SCHEDULED_REASON: &str = "Scheduled restart";
+
+// a server up for less than this skips a scheduled restart: it just started anyway
+const SCHEDULED_MIN_UPTIME: Duration = Duration::from_secs(60 * 60);
 
 struct Process {
     started_at: Instant,
@@ -59,6 +64,8 @@ impl Inner {
         let healthy_after = Duration::from_secs(self.server().healthy_after_secs);
         let mut ticker = tokio::time::interval(HEARTBEAT_CHECK);
         ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        // wall clock, since the schedule is in local time; read live so a reload applies
+        let mut last_tick = chrono::Local::now();
 
         loop {
             tokio::select! {
@@ -82,6 +89,12 @@ impl Inner {
                         self.passed_probation();
                         self.notify_healthy(proc.started_at.elapsed());
                     }
+                    let now = chrono::Local::now();
+                    let cron = self.server().restart_schedule.as_deref().and_then(schedule::parse);
+                    if cron.is_some_and(|c| schedule::due(&c, &last_tick, &now)) {
+                        self.schedule_restart(proc.started_at.elapsed()).await;
+                    }
+                    last_tick = now;
                     if self.restart_if_round_over(&mut proc).await {
                         return RunOutcome::Restart;
                     }
@@ -301,6 +314,21 @@ impl Inner {
         self.set_state(InternalState::Stopping).await;
         self.graceful_or_kill(proc, &reason).await;
         true
+    }
+
+    async fn schedule_restart(&self, uptime: Duration) {
+        if uptime < SCHEDULED_MIN_UPTIME {
+            tracing::info!(instance = %self.key, uptime_s = uptime.as_secs(),
+                "skipping the scheduled restart; the server started recently");
+            return;
+        }
+        if self.pending_restart_at_round_end().await.is_some() {
+            return; // already restarting at the end of this round
+        }
+        tracing::info!(instance = %self.key, "scheduled restart at the end of the round");
+        self.record_admin("scheduled_restart").await;
+        self.set_restart_at_round_end(Some(SCHEDULED_REASON.to_string()))
+            .await;
     }
 
     async fn pending_restart_at_round_end(&self) -> Option<String> {

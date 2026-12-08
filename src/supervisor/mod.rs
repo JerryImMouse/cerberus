@@ -25,6 +25,7 @@ mod alerts;
 mod game;
 mod run;
 mod running;
+mod schedule;
 mod spec;
 mod state;
 mod totals;
@@ -223,6 +224,11 @@ impl Supervisor {
     }
     pub fn display_name(&self) -> String {
         self.inner.server().name.clone()
+    }
+    /// When `restart_schedule` next asks for a restart, in the daemon's local time.
+    pub fn next_scheduled_restart(&self) -> Option<chrono::DateTime<chrono::Local>> {
+        let cron = schedule::parse(self.inner.server().restart_schedule.as_deref()?)?;
+        schedule::next(&cron, &chrono::Local::now())
     }
     pub fn api_token(&self) -> String {
         self.inner.server().api.token.clone()

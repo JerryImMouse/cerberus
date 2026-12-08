@@ -215,9 +215,28 @@ pub struct ServerConfig {
 
     #[serde(default = "default_crash_output_lines")]
     pub crash_output_lines: usize,
+
+    /// A cron expression, in the daemon's local time: when to restart at the end of the round.
+    #[serde(default)]
+    pub restart_schedule: Option<String>,
 }
 
 impl WatchdogConfig {
+    /// Settings that can't work together, as one message per problem.
+    pub fn validate(&self) -> Result<(), String> {
+        let mut keys: Vec<&String> = self.servers.keys().collect();
+        keys.sort();
+        let problems: Vec<String> = keys
+            .into_iter()
+            .filter_map(|key| self.servers[key].validate(key).err())
+            .collect();
+        if problems.is_empty() {
+            Ok(())
+        } else {
+            Err(problems.join("; "))
+        }
+    }
+
     /// Settings that work but are risky, one message each, for the log.
     pub fn warnings(&self) -> Vec<String> {
         let mut keys: Vec<&String> = self.servers.keys().collect();
@@ -229,6 +248,27 @@ impl WatchdogConfig {
 }
 
 impl ServerConfig {
+    pub fn validate(&self, key: &str) -> Result<(), String> {
+        if self.restart_schedule.is_none() {
+            return Ok(());
+        }
+        #[cfg(feature = "daemon")]
+        if let Some(expr) = &self.restart_schedule
+            && let Err(e) = expr.parse::<croner::Cron>()
+        {
+            return Err(format!(
+                "[servers.{key}] restart_schedule {expr:?} is not a cron expression: {e}"
+            ));
+        }
+        if self.api.port.is_none() {
+            return Err(format!(
+                "[servers.{key}] restart_schedule needs api.port: without it cerberus can't \
+                 see when the round ends"
+            ));
+        }
+        Ok(())
+    }
+
     pub fn warnings(&self, key: &str) -> Vec<String> {
         let mut out = Vec::new();
         let UpdateType::Manifest(manifest) = &self.update.update_type;
@@ -366,6 +406,35 @@ mod test {
         let w = warns("http://cdn.example.com/manifest");
         assert_eq!(w.len(), 1, "{w:?}");
         assert!(w[0].contains("main") && w[0].contains("https"), "{w:?}");
+    }
+
+    fn server(extra: &str) -> Result<ServerConfig, toml::de::Error> {
+        toml::from_str(&format!(
+            "name = \"x\"\napi.token = \"t\"\nupdate.type = \"manifest\"\n\
+             update.manifest_url = \"https://cdn.example.com/m\"\n{extra}"
+        ))
+    }
+
+    #[test]
+    fn restart_schedule_needs_a_cron_expression_and_the_game_api_port() {
+        assert!(server("").unwrap().validate("main").is_ok());
+        let ok = server("restart_schedule = \"0 6 * * *\"\napi.port = 1212").unwrap();
+        assert!(ok.validate("main").is_ok());
+
+        let no_port = server("restart_schedule = \"0 6 * * *\"").unwrap();
+        let err = no_port.validate("main").unwrap_err();
+        assert!(
+            err.contains("[servers.main]") && err.contains("api.port"),
+            "{err}"
+        );
+
+        // only the daemon build has a cron parser; the CLI never runs the schedule
+        #[cfg(feature = "daemon")]
+        {
+            let bad = server("restart_schedule = \"every morning\"\napi.port = 1212").unwrap();
+            let err = bad.validate("main").unwrap_err();
+            assert!(err.contains("cron"), "{err}");
+        }
     }
 
     #[test]

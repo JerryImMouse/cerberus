@@ -38,6 +38,8 @@ Instead of interrupting a round, cerberus waits for it to end. It checks the gam
 
 The request is dropped if the server stops or restarts for any other reason first. `cancel-restart` drops it on purpose, and fails if nothing is pending. It needs `api.port`.
 
+To restart at the end of the round on a schedule, every morning for example, set [`restart_schedule`](../configuration/servers.md#scheduled-restarts).
+
 ## force-restart
 
 Kills the server at once and starts it again. For a server that's hung and won't shut down by itself.

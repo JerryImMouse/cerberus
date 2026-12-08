@@ -10,7 +10,7 @@ RUN cargo build --release --locked
 
 FROM mcr.microsoft.com/dotnet/runtime:${DOTNET_TAG} AS runtime
 
-RUN apt-get update && apt-get install -y --no-install-recommends curl \
+RUN apt-get update && apt-get install -y --no-install-recommends curl tzdata \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
