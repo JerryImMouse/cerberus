@@ -67,6 +67,8 @@ DOTNET_gcServer = "1"
 
 `arguments` are added after cerberus's own; `environment` adds variables.
 
+The server runs in a process group of its own. Stopping or killing it reaches everything it started, so a wrapper script that runs the real server without `exec` doesn't leave it behind holding the port, and anything still left when the server exits is killed too.
+
 ## Pinning to CPUs
 
 On Linux, a server can be limited to some CPUs:

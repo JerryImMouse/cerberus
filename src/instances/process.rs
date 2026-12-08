@@ -29,21 +29,32 @@ const PIPE_DRAIN: Duration = Duration::from_secs(2);
 // doesn't run when the process exits
 static RUNNING: LazyLock<Mutex<HashSet<u32>>> = LazyLock::new(Default::default);
 
-/// SIGKILLs every server this process started that is still running.
+/// SIGKILLs every server this process started that is still running,
+/// along with whatever they started.
 pub fn kill_all() {
     let pids = RUNNING.lock().unwrap_or_else(|e| e.into_inner());
     #[cfg(unix)]
     for &pid in pids.iter() {
-        use nix::{
-            sys::signal::{Signal, kill},
-            unistd::Pid,
-        };
-        if let Ok(pid) = i32::try_from(pid) {
-            let _ = kill(Pid::from_raw(pid), Signal::SIGKILL);
-        }
+        signal_group(pid, nix::sys::signal::Signal::SIGKILL);
     }
     #[cfg(not(unix))]
     let _ = pids;
+}
+
+// Each server runs in a process group of its own, led by the process
+// cerberus started, so a signal reaches whatever it started too: the real
+// server behind a wrapper script that doesn't `exec` would otherwise
+// outlive a stop and hold on to its port. It also keeps a Ctrl-C in the
+// terminal from reaching the servers, so cerberus can stop them properly.
+#[cfg(unix)]
+fn signal_group(pid: u32, signal: nix::sys::signal::Signal) {
+    use nix::{sys::signal::killpg, unistd::Pid};
+    // 0 would be cerberus's own group
+    if let Ok(pid) = i32::try_from(pid)
+        && pid > 0
+    {
+        let _ = killpg(Pid::from_raw(pid), signal);
+    }
 }
 
 fn set_running(pid: u32, running: bool) {
@@ -99,6 +110,8 @@ impl InstanceProvider for ProcessInstanceProvider {
             .stderr(Stdio::piped())
             // don't orphan servers if the supervisor task drops without stopping.
             .kill_on_drop(true);
+        #[cfg(unix)]
+        command.process_group(0);
         if let Some(cpus) = &spec.cpus {
             pin_to_cpus(&spec.id, &mut command, cpus)?;
         }
@@ -150,6 +163,9 @@ impl InstanceProvider for ProcessInstanceProvider {
                 }
             };
             let _ = tokio::time::timeout(PIPE_DRAIN, drained).await;
+            // anything it started and left behind would hold the port the next run needs
+            #[cfg(unix)]
+            signal_group(pid, nix::sys::signal::Signal::SIGKILL);
             status
         });
 
@@ -172,12 +188,11 @@ async fn supervise_child(
     stop: CancellationToken,
     kill: CancellationToken,
 ) -> io::Result<ExitStatus> {
-    tokio::select! {
+    let status = tokio::select! {
         biased;
         _ = kill.cancelled() => {
             tracing::warn!(instance = %id, "force kill requested");
-            child.kill().await?;
-            child.wait().await
+            force_kill(child, pid).await
         }
         _ = stop.cancelled() => terminate(id, child, pid, STOP_GRACE).await,
         status = child.wait() => {
@@ -187,7 +202,18 @@ async fn supervise_child(
             }
             status
         }
-    }
+    };
+    status
+}
+
+async fn force_kill(child: &mut Child, pid: u32) -> io::Result<ExitStatus> {
+    #[cfg(unix)]
+    signal_group(pid, nix::sys::signal::Signal::SIGKILL);
+    #[cfg(not(unix))]
+    let _ = pid;
+    // the group signal covers it; this also works when the pid is unknown
+    let _ = child.start_kill();
+    child.wait().await
 }
 
 #[cfg(target_os = "linux")]
@@ -220,25 +246,15 @@ async fn terminate(
     grace: Duration,
 ) -> io::Result<ExitStatus> {
     #[cfg(unix)]
-    if let Ok(pid) = i32::try_from(pid) {
-        use nix::{
-            sys::signal::{Signal, kill},
-            unistd::Pid,
-        };
-        let _ = kill(Pid::from_raw(pid), Signal::SIGTERM);
-    }
+    signal_group(pid, nix::sys::signal::Signal::SIGTERM);
     #[cfg(not(unix))]
-    {
-        let _ = pid;
-        let _ = child.start_kill();
-    }
+    let _ = child.start_kill();
 
     match tokio::time::timeout(grace, child.wait()).await {
         Ok(status) => status,
         Err(_) => {
             tracing::warn!(instance = %id, ?grace, "grace period expired, killing");
-            child.kill().await?;
-            child.wait().await
+            force_kill(child, pid).await
         }
     }
 }
@@ -283,12 +299,22 @@ fn trim_newline(line: &[u8]) -> &[u8] {
     line.strip_suffix(b"\r").unwrap_or(line)
 }
 
+// A build's own Robust.Server can come out of the zip without the bit. A
+// program that already has one, like a system-wide `dotnet`, is left alone:
+// cerberus may not own it, and chmod would fail where running it works.
 #[cfg(unix)]
 async fn make_executable(path: &Path) -> io::Result<()> {
     use std::os::unix::fs::PermissionsExt;
     let mut perms = tokio::fs::metadata(path).await?.permissions();
+    if perms.mode() & 0o111 != 0 {
+        return Ok(());
+    }
     perms.set_mode(perms.mode() | 0o111);
-    tokio::fs::set_permissions(path, perms).await
+    if let Err(e) = tokio::fs::set_permissions(path, perms).await {
+        // starting it will fail with the reason, if it's really not runnable
+        tracing::warn!(program = %path.display(), error = %e, "cannot make it executable");
+    }
+    Ok(())
 }
 
 #[cfg(not(unix))]
@@ -431,6 +457,113 @@ mod test {
             .unwrap();
         handle.wait.await.unwrap().unwrap();
         assert_eq!(handle.output.snapshot(), ["dying", "last words"]);
+    }
+
+    fn spec(dir: &Path, program: &str, args: &[&str]) -> super::super::InstanceSpec {
+        super::super::InstanceSpec {
+            id: "t".into(),
+            version: "v".into(),
+            cwd: dir.to_path_buf(),
+            program: program.into(),
+            args: args.iter().map(ToString::to_string).collect(),
+            env: HashMap::new(),
+            cpus: None,
+            output_lines: 0,
+        }
+    }
+
+    fn provider() -> ProcessInstanceProvider {
+        ProcessInstanceProvider::new(
+            Arc::new(RwLock::new(HashSet::new())),
+            Arc::new(RwLock::new(HashMap::new())),
+        )
+    }
+
+    // a wrapper script that doesn't exec: the "server" is its child
+    async fn spawn_wrapper(dir: &Path, then: &str) -> (InstanceHandle, i32) {
+        std::fs::write(
+            dir.join("run.sh"),
+            format!("#!/bin/sh\nsleep 1000 &\necho $! > child.pid\n{then}\n"),
+        )
+        .unwrap();
+        let handle = provider().spawn(spec(dir, "run.sh", &[])).await.unwrap();
+        let pid_file = dir.join("child.pid");
+        for _ in 0..100 {
+            if let Ok(pid) = std::fs::read_to_string(&pid_file)
+                && let Ok(pid) = pid.trim().parse()
+            {
+                return (handle, pid);
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        panic!("the wrapper never started its child");
+    }
+
+    // gone, not just a zombie waiting for init to reap it
+    async fn gone(pid: i32) -> bool {
+        for _ in 0..100 {
+            let state = std::fs::read_to_string(format!("/proc/{pid}/stat")).unwrap_or_default();
+            let zombie_or_gone = state
+                .rsplit_once(')')
+                .is_none_or(|(_, rest)| rest.trim_start().starts_with('Z'));
+            if zombie_or_gone {
+                return true;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        false
+    }
+
+    #[tokio::test]
+    async fn stop_reaches_what_a_wrapper_started() {
+        let dir = tempfile::tempdir().unwrap();
+        let (handle, child) = spawn_wrapper(dir.path(), "wait").await;
+        handle.stop.cancel();
+        handle.wait.await.unwrap().unwrap();
+        assert!(gone(child).await, "pid {child} outlived the stop");
+    }
+
+    #[tokio::test]
+    async fn kill_reaches_what_a_wrapper_started() {
+        let dir = tempfile::tempdir().unwrap();
+        let (handle, child) = spawn_wrapper(dir.path(), "wait").await;
+        handle.kill.cancel();
+        handle.wait.await.unwrap().unwrap();
+        assert!(gone(child).await, "pid {child} outlived the kill");
+    }
+
+    #[tokio::test]
+    async fn what_a_server_leaves_behind_goes_when_it_exits() {
+        let dir = tempfile::tempdir().unwrap();
+        let (handle, child) = spawn_wrapper(dir.path(), "exit 3").await;
+        let status = handle.wait.await.unwrap().unwrap();
+        assert_eq!(status.code(), Some(3));
+        assert!(gone(child).await, "pid {child} outlived the server");
+    }
+
+    #[tokio::test]
+    async fn runs_a_program_it_cannot_chmod() {
+        // root's /bin/sh, already executable: chmod on it would fail
+        let dir = tempfile::tempdir().unwrap();
+        let handle = provider()
+            .spawn(spec(dir.path(), "/bin/sh", &["-c", "exit 7"]))
+            .await
+            .unwrap();
+        assert_eq!(handle.wait.await.unwrap().unwrap().code(), Some(7));
+    }
+
+    #[tokio::test]
+    async fn makes_a_build_without_the_bit_executable() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let program = dir.path().join("Robust.Server");
+        std::fs::write(&program, "#!/bin/sh\nexit 5\n").unwrap();
+        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o644)).unwrap();
+        let handle = provider()
+            .spawn(spec(dir.path(), "Robust.Server", &[]))
+            .await
+            .unwrap();
+        assert_eq!(handle.wait.await.unwrap().unwrap().code(), Some(5));
     }
 
     #[tokio::test]
