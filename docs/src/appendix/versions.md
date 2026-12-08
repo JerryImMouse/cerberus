@@ -32,4 +32,6 @@ docker compose build --build-arg DOTNET_TAG=11.0-resolute
 
 Within a major version, pull and restart. Database changes only ever add things, so you can also go back to an earlier release of the same major, as far back as 1.1.
 
+To upgrade without interrupting a round, see [Upgrading without cutting rounds short](../operating/shutdown.md#upgrading-without-cutting-rounds-short).
+
 Before a new major version, read the "Breaking changes" in its [release notes](https://github.com/centcom/cerberus/releases), and keep a copy of the database file: once a newer major has migrated it, an older one can't use it.

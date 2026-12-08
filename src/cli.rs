@@ -1,5 +1,6 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use clap::{CommandFactory, Parser, Subcommand};
 use clap_complete::Shell;
@@ -49,7 +50,47 @@ pub enum Command {
         target: String,
     },
     Stop {
-        target: String,
+        #[arg(required_unless_present = "all", conflicts_with = "all")]
+        target: Option<String>,
+        /// Every server on the daemon
+        #[arg(long)]
+        all: bool,
+        /// Wait for the round to end, then stop
+        #[arg(long)]
+        at_round_end: bool,
+        /// Shutdown message players see
+        #[arg(long, requires = "at_round_end")]
+        reason: Option<String>,
+        /// Stop anyway after this long, like 30m or 2h
+        #[arg(long, requires = "at_round_end", value_parser = parse_duration)]
+        timeout: Option<Duration>,
+        /// Keep running until the servers have stopped
+        #[arg(long, requires = "at_round_end")]
+        wait: bool,
+    },
+    CancelStop {
+        #[arg(required_unless_present = "all", conflicts_with = "all")]
+        target: Option<String>,
+        #[arg(long)]
+        all: bool,
+    },
+    /// Stop every server and exit the daemon
+    Shutdown {
+        /// Stop each server at the end of its round, then exit
+        #[arg(long)]
+        at_round_end: bool,
+        /// Shutdown message players see
+        #[arg(long, requires = "at_round_end")]
+        reason: Option<String>,
+        /// Stop the servers still playing after this long, like 30m or 2h
+        #[arg(long, requires = "at_round_end", value_parser = parse_duration)]
+        timeout: Option<Duration>,
+        /// Keep running until the daemon has exited
+        #[arg(long)]
+        wait: bool,
+        /// Call off a shutdown at the end of the round
+        #[arg(long, conflicts_with_all = ["at_round_end", "wait"])]
+        cancel: bool,
     },
     Restart {
         target: String,
@@ -170,9 +211,121 @@ impl Cli {
                 let (client, key) = ctx.resolve(&target)?;
                 client.post_ok(&format!("/instances/{key}/start")).await?
             }
-            Command::Stop { target } => {
+            Command::Stop {
+                target,
+                all: _, // no target means all
+                at_round_end,
+                reason,
+                timeout,
+                wait,
+            } => {
+                let Some(target) = target else {
+                    let (_, client) = ctx.pick_single()?;
+                    let keys = running_keys(client).await?;
+                    if keys.is_empty() {
+                        println!("nothing is running");
+                        return Ok(());
+                    }
+                    if !at_round_end {
+                        stop_now(client, &keys).await?;
+                        return Ok(());
+                    }
+                    client
+                        .request(
+                            reqwest::Method::POST,
+                            "/stop-all-at-round-end",
+                            Some(round_end_body(reason, timeout)),
+                        )
+                        .await?;
+                    println!("every server stops at the end of its round");
+                    if wait {
+                        wait_stopped(client, &keys).await?;
+                    }
+                    return Ok(());
+                };
                 let (client, key) = ctx.resolve(&target)?;
-                client.post_ok(&format!("/instances/{key}/stop")).await?
+                if !at_round_end {
+                    client.post_ok(&format!("/instances/{key}/stop")).await?;
+                    return Ok(());
+                }
+                // a separate route, so an older daemon answers 404 instead of stopping now
+                client
+                    .request(
+                        reqwest::Method::POST,
+                        &format!("/instances/{key}/stop-at-round-end"),
+                        Some(round_end_body(reason, timeout)),
+                    )
+                    .await?;
+                if wait {
+                    wait_stopped(client, &[key]).await?;
+                } else {
+                    println!("ok");
+                }
+            }
+            Command::CancelStop { target, .. } => {
+                let Some(target) = target else {
+                    let (_, client) = ctx.pick_single()?;
+                    match client.post_status("/cancel-stop-all", None).await? {
+                        (st, _) if st.is_success() => {
+                            println!("stop at the end of the round called off");
+                            return Ok(());
+                        }
+                        (st, text) if unsupported(st, &text) => {
+                            return Err("the daemon doesn't have this command; it is older \
+                                        than this CLI"
+                                .into());
+                        }
+                        _ => {}
+                    }
+                    // no group stop: call off whatever single stops are pending
+                    let mut cancelled = 0;
+                    for key in running_keys(client).await? {
+                        let path = format!("/instances/{key}/cancel-stop");
+                        if client.post_status(&path, None).await?.0.is_success() {
+                            println!("{key}: stop called off");
+                            cancelled += 1;
+                        }
+                    }
+                    if cancelled == 0 {
+                        println!("no stop pending");
+                    }
+                    return Ok(());
+                };
+                let (client, key) = ctx.resolve(&target)?;
+                client
+                    .post_ok(&format!("/instances/{key}/cancel-stop"))
+                    .await?
+            }
+            Command::Shutdown {
+                at_round_end,
+                reason,
+                timeout,
+                wait,
+                cancel,
+            } => {
+                let (_, client) = ctx.pick_single()?;
+                if cancel {
+                    client.post_ok("/cancel-shutdown").await?;
+                    return Ok(());
+                }
+                if at_round_end {
+                    client
+                        .request(
+                            reqwest::Method::POST,
+                            "/shutdown-at-round-end",
+                            Some(round_end_body(reason, timeout)),
+                        )
+                        .await?;
+                    println!("each server stops at the end of its round, then cerberus exits");
+                } else {
+                    client
+                        .request(reqwest::Method::POST, "/shutdown", None)
+                        .await?;
+                    println!("cerberus is shutting down");
+                }
+                if wait {
+                    wait_exited(client).await?;
+                }
             }
             Command::Restart {
                 target,
@@ -464,6 +617,171 @@ async fn list_all(ctx: &DaemonCtx) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+fn round_end_body(reason: Option<String>, timeout: Option<Duration>) -> Value {
+    serde_json::json!({
+        "reason": reason,
+        "timeout_secs": timeout.map(|t| t.as_secs()),
+    })
+}
+
+const WAIT_POLL: Duration = Duration::from_secs(2);
+
+// key -> state, from one daemon
+async fn instance_states(
+    client: &HttpClient,
+) -> Result<BTreeMap<String, String>, Box<dyn std::error::Error>> {
+    let rows = client
+        .request(reqwest::Method::GET, "/instances", None)
+        .await?;
+    let field = |row: &Value, name: &str| {
+        row.get(name)
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string()
+    };
+    Ok(rows
+        .as_array()
+        .map(|rows| {
+            rows.iter()
+                .map(|row| (field(row, "key"), field(row, "state")))
+                .collect()
+        })
+        .unwrap_or_default())
+}
+
+// everything not already stopped
+async fn running_keys(client: &HttpClient) -> Result<Vec<String>, Box<dyn std::error::Error>> {
+    Ok(instance_states(client)
+        .await?
+        .into_iter()
+        .filter(|(_, state)| state != "stopped")
+        .map(|(key, _)| key)
+        .collect())
+}
+
+// stops them all at once; a graceful stop can take a while per server
+async fn stop_now(client: &HttpClient, keys: &[String]) -> Result<(), Box<dyn std::error::Error>> {
+    let tasks: Vec<_> = keys
+        .iter()
+        .map(|key| {
+            let (client, key) = (client.clone(), key.clone());
+            tokio::spawn(async move {
+                let res = client
+                    .request(
+                        reqwest::Method::POST,
+                        &format!("/instances/{key}/stop"),
+                        None,
+                    )
+                    .await
+                    .map_err(|e| e.to_string());
+                (key, res)
+            })
+        })
+        .collect();
+    let mut failed = 0;
+    for task in tasks {
+        match task.await? {
+            (key, Ok(_)) => println!("{key}: stopped"),
+            (key, Err(e)) => {
+                failed += 1;
+                println!("{key}: {e}");
+            }
+        }
+    }
+    if failed > 0 {
+        return Err(format!("{failed} server(s) failed to stop").into());
+    }
+    Ok(())
+}
+
+async fn wait_stopped(
+    client: &HttpClient,
+    keys: &[String],
+) -> Result<(), Box<dyn std::error::Error>> {
+    let mut waiting: BTreeSet<String> = keys.iter().cloned().collect();
+    eprintln!("waiting for the round to end (Ctrl-C stops waiting, not the stop)");
+    loop {
+        let states = instance_states(client).await?;
+        waiting.retain(|key| {
+            let stopped = states.get(key).is_none_or(|s| s == "stopped");
+            if stopped {
+                println!("{key}: stopped");
+            }
+            !stopped
+        });
+        if waiting.is_empty() {
+            return Ok(());
+        }
+        tokio::time::sleep(WAIT_POLL).await;
+    }
+}
+
+// until the daemon stops answering, reporting servers as they stop
+async fn wait_exited(client: &HttpClient) -> Result<(), Box<dyn std::error::Error>> {
+    eprintln!("waiting for cerberus to exit (Ctrl-C stops waiting, not the shutdown)");
+    let mut stopped = BTreeSet::new();
+    loop {
+        match instance_states(client).await {
+            Ok(states) => {
+                for (key, state) in states {
+                    if state == "stopped" && stopped.insert(key.clone()) {
+                        println!("{key}: stopped");
+                    }
+                }
+            }
+            Err(e) if is_gone(e.as_ref()) => {
+                println!("cerberus exited; every server is down");
+                return Ok(());
+            }
+            Err(e) => return Err(e),
+        }
+        tokio::time::sleep(WAIT_POLL).await;
+    }
+}
+
+// A route the daemon doesn't have: 404 with no body, or the 400 that
+// daemons up to 1.2 answered for any unknown path.
+fn unsupported(status: reqwest::StatusCode, text: &str) -> bool {
+    (status == reqwest::StatusCode::NOT_FOUND && text.is_empty())
+        || (status == reqwest::StatusCode::BAD_REQUEST && text == "no instance key")
+}
+
+// the daemon closed its port, or went away mid-request
+fn is_gone(e: &(dyn std::error::Error + 'static)) -> bool {
+    e.downcast_ref::<reqwest::Error>()
+        .is_some_and(|e| e.is_connect() || e.is_request())
+}
+
+/// "90s", "45m", "2h", "1h30m".
+fn parse_duration(raw: &str) -> Result<Duration, String> {
+    let bad = || format!("bad duration {raw:?}: use s, m, h or d, like 30m or 1h30m");
+    let mut secs: u64 = 0;
+    let mut num = String::new();
+    for c in raw.trim().chars() {
+        if c.is_ascii_digit() {
+            num.push(c);
+            continue;
+        }
+        let n: u64 = num.parse().map_err(|_| bad())?;
+        num.clear();
+        let unit = match c {
+            's' => 1,
+            'm' => 60,
+            'h' => 60 * 60,
+            'd' => 24 * 60 * 60,
+            _ => return Err(bad()),
+        };
+        secs = n
+            .checked_mul(unit)
+            .and_then(|s| secs.checked_add(s))
+            .ok_or_else(bad)?;
+    }
+    if !num.is_empty() || raw.trim().is_empty() {
+        return Err(bad());
+    }
+    Ok(Duration::from_secs(secs))
+}
+
 fn print_update_outcome(v: &Value) {
     let outcome = v.get("outcome").and_then(|v| v.as_str()).unwrap_or("");
     match outcome {
@@ -655,6 +973,9 @@ impl HttpClient {
         let res = req.send().await?;
         let status = res.status();
         let text = res.text().await?;
+        if unsupported(status, &text) {
+            return Err("the daemon doesn't have this command; it is older than this CLI".into());
+        }
         if !status.is_success() {
             return Err(format!("{status}: {text}").into());
         }
@@ -662,6 +983,25 @@ impl HttpClient {
             return Ok(Value::Null);
         }
         Ok(serde_json::from_str(&text).unwrap_or(Value::String(text)))
+    }
+
+    // the status and body, for callers that handle failures themselves
+    async fn post_status(
+        &self,
+        path: &str,
+        body: Option<Value>,
+    ) -> Result<(reqwest::StatusCode, String), Box<dyn std::error::Error>> {
+        let url = format!("{}{}", self.base.trim_end_matches('/'), path);
+        let mut req = self
+            .client
+            .post(&url)
+            .header(AUTHORIZATION, format!("Bearer {}", self.token));
+        if let Some(b) = body {
+            req = req.json(&b);
+        }
+        let res = req.send().await?;
+        let status = res.status();
+        Ok((status, res.text().await?))
     }
 
     async fn post_ok(&self, path: &str) -> Result<(), Box<dyn std::error::Error>> {
@@ -764,5 +1104,18 @@ mod test {
             ctx.resolve("main").unwrap().0.base,
             "https://staging.example:5000"
         );
+    }
+
+    #[test]
+    fn parses_durations() {
+        let secs = |s: &str| parse_duration(s).map(|d| d.as_secs());
+        assert_eq!(secs("90s"), Ok(90));
+        assert_eq!(secs("45m"), Ok(45 * 60));
+        assert_eq!(secs("2h"), Ok(7200));
+        assert_eq!(secs("1h30m"), Ok(5400));
+        assert_eq!(secs("1d"), Ok(86400));
+        for bad in ["", "90", "m", "1x", "1h30", "-5m", "99999999999999999999h"] {
+            assert!(parse_duration(bad).is_err(), "{bad} should not parse");
+        }
     }
 }

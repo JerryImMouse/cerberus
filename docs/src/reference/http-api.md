@@ -21,6 +21,8 @@ Everything is served on `[admin] bind`. Responses are JSON unless noted.
 | `POST /instances/{key}/restart` | admin | Restart gracefully. Optional body `{"reason": "..."}`. 204. |
 | `POST /instances/{key}/restart-at-round-end` | admin | Restart once the round is over. Optional body `{"reason": "..."}`. 204, or 409 without `api.port`. |
 | `POST /instances/{key}/cancel-restart` | admin | Drop a pending round-end restart. 204, or 409 if none is pending. |
+| `POST /instances/{key}/stop-at-round-end` | admin | Stop once the round is over and keep it stopped. Optional body `{"reason": "...", "timeout_secs": 7200}`. 204, or 409 without `api.port`. |
+| `POST /instances/{key}/cancel-stop` | admin | Drop a pending round-end stop. 204, or 409 if none is pending. |
 | `POST /instances/{key}/force-restart` | admin | Kill and start again. 204. |
 | `POST /instances/{key}/update` | admin or game server | Update; see below. |
 | `POST /instances/{key}/rollback` | admin | `{"from": "...", "to": "..."}`, or 409 with the reason it can't. |
@@ -29,6 +31,11 @@ Everything is served on `[admin] bind`. Responses are JSON unless noted.
 | `GET /instances/{key}/history?limit=50` | admin | Recent events, newest first. `limit` is 1 to 1000. |
 | `GET /instances/{key}/logs` | admin | The server's output as Server-Sent Events, one line per event. |
 | `POST /reload` | admin | Re-read the config; see [Reloading the config](../operating/reload.md). |
+| `POST /shutdown` | admin | Stop every server and exit, as SIGTERM does. 202. |
+| `POST /shutdown-at-round-end` | admin | Stop each server at the end of its round, then exit. Optional body `{"reason": "...", "timeout_secs": 7200}`. 202, or 409 if one is already under way. |
+| `POST /stop-all-at-round-end` | admin | Stop each server at the end of its round and keep them stopped. Optional body `{"reason": "...", "timeout_secs": 7200}`. 202, or 409 if a group stop is already under way. |
+| `POST /cancel-stop-all` | admin | Call off a stop of every server. 204, or 409 if none is under way. |
+| `POST /cancel-shutdown` | admin | Call off a shutdown at the end of the round. 204, or 409 if none is under way. |
 | `POST /notifications/test` | admin | `{"<notifier>": {"ok": true}}` or `{"ok": false, "error": "..."}` for each notifier. |
 | `POST /server_api/{key}/ping` | game server | A heartbeat. |
 
@@ -58,6 +65,8 @@ An unknown key is a 404.
 | `backoff` | `wait_secs`, `failures` |
 | `failed` | `reason`, `retry_in_secs`, `failures` |
 | `stopped`, `starting`, `stopping`, `updating` | none |
+
+While a stop waits for the round to end, `stop_at_round_end` gives its reason.
 
 With a `restart_schedule`, `next_scheduled_restart` gives the time of the next scheduled restart in cerberus's time zone, like `"2026-12-09T06:00:00+03:00"`.
 
