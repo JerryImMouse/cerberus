@@ -40,6 +40,11 @@ mod harness {
         pub ended_by: Arc<StdMutex<Vec<&'static str>>>,
         crash: StdMutex<Option<tokio_util::sync::CancellationToken>>,
         output: StdMutex<Option<Arc<OutputTail>>>,
+        running: StdMutex<Option<tokio_util::sync::CancellationToken>>,
+        // a dump never finishes
+        pub dump_hangs: AtomicBool,
+        // each dump asked for, and whether the process was still alive then
+        pub dumps: StdMutex<Vec<(PathBuf, crate::config::DumpType, bool)>>,
     }
 
     impl FakeInstances {
@@ -76,6 +81,7 @@ mod harness {
             let kill = tokio_util::sync::CancellationToken::new();
             let crash = tokio_util::sync::CancellationToken::new();
             *self.crash.lock().unwrap() = Some(crash.clone());
+            *self.running.lock().unwrap() = Some(kill.clone());
             let (s, k) = (stop.clone(), kill.clone());
             let ended_by = self.ended_by.clone();
             let output = OutputTail::new(spec.output_lines);
@@ -99,6 +105,30 @@ mod harness {
                 kill,
                 output,
             })
+        }
+
+        async fn dump(
+            &self,
+            _pid: u32,
+            _tmpdir: Option<&str>,
+            path: &std::path::Path,
+            kind: crate::config::DumpType,
+        ) -> std::io::Result<()> {
+            let alive = self
+                .running
+                .lock()
+                .unwrap()
+                .as_ref()
+                .is_some_and(|k| !k.is_cancelled());
+            self.dumps
+                .lock()
+                .unwrap()
+                .push((path.to_path_buf(), kind, alive));
+            if self.dump_hangs.load(Ordering::SeqCst) {
+                std::fs::write(path, "partial")?;
+                std::future::pending::<()>().await;
+            }
+            std::fs::write(path, "dump")
         }
     }
 
@@ -276,7 +306,11 @@ mod harness {
         }
 
         pub async fn wait_for(&self, what: &str, pred: impl Fn(&Status) -> bool) {
-            let deadline = Instant::now() + Duration::from_secs(5);
+            self.wait_within(5, what, pred).await
+        }
+
+        pub async fn wait_within(&self, secs: u64, what: &str, pred: impl Fn(&Status) -> bool) {
+            let deadline = Instant::now() + Duration::from_secs(secs);
             loop {
                 let status = self.sup.status().await;
                 if pred(&status) {
@@ -1138,4 +1172,101 @@ async fn a_reloaded_api_port_waits_for_the_next_start() {
     // it was asked to shut down over its API, not sent SIGTERM for want of one
     assert_eq!(h.ended_by(), ["crash"]);
     h.wait_for("running again", harness::running).await;
+}
+
+// heartbeats are checked every 5s, so these take that long
+const HANG: &str = "heartbeat_timeout = 1\nrestart_min_secs = 600\nrestart_max_secs = 600";
+
+async fn hang(h: &harness::Harness) {
+    h.wait_for("running", harness::running).await;
+    h.sup.record_ping().await;
+}
+
+fn dumps_on_disk(h: &harness::Harness) -> Vec<String> {
+    let Ok(dir) = std::fs::read_dir(h.dir.path().join("instances/test/dumps")) else {
+        return Vec::new();
+    };
+    let mut names: Vec<String> = dir
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    names
+}
+
+#[tokio::test]
+async fn a_hung_server_is_dumped_before_it_is_killed() {
+    let cfg = format!("{HANG}\ndumps.type = \"full\"");
+    let h = harness::Harness::new(&cfg, Some("v1")).await;
+    hang(&h).await;
+    h.wait_within(15, "backoff", harness::backing_off).await;
+
+    let dumps = h.instances.dumps.lock().unwrap().clone();
+    assert_eq!(dumps.len(), 1);
+    let (path, kind, alive) = &dumps[0];
+    assert!(path.is_absolute());
+    assert_eq!(*kind, crate::config::DumpType::Full);
+    assert!(alive, "dumped after the kill");
+    assert_eq!(h.ended_by(), ["sigkill"]);
+    assert_eq!(dumps_on_disk(&h).len(), 1);
+
+    let incident = last_incident(&h).await;
+    assert_eq!(incident.kind, "heartbeat_lost");
+    let detail = incident.detail.unwrap();
+    assert!(
+        detail.contains(&format!("dump={}", path.display())),
+        "{detail}"
+    );
+    let (_, text) = h.notified().pop().unwrap();
+    assert!(
+        text.contains(&format!("Dump: {}", path.display())),
+        "{text}"
+    );
+}
+
+#[tokio::test]
+async fn a_hung_server_is_not_dumped_unless_asked() {
+    let cfg = format!("{HANG}\ndumps.enabled = false");
+    let h = harness::Harness::new(&cfg, Some("v1")).await;
+    hang(&h).await;
+    h.wait_within(15, "backoff", harness::backing_off).await;
+    assert!(h.instances.dumps.lock().unwrap().is_empty());
+    assert_eq!(h.ended_by(), ["sigkill"]);
+    let detail = last_incident(&h).await.detail.unwrap();
+    assert!(!detail.contains("dump"), "{detail}");
+}
+
+#[tokio::test]
+async fn stop_does_not_wait_for_a_dump() {
+    let cfg = format!("{HANG}\n[dumps]");
+    let h = harness::Harness::with(&cfg, Some("v1"), |i, _| {
+        i.dump_hangs.store(true, Ordering::SeqCst)
+    })
+    .await;
+    hang(&h).await;
+    let deadline = std::time::Instant::now() + Duration::from_secs(15);
+    while h.instances.dumps.lock().unwrap().is_empty() {
+        assert!(std::time::Instant::now() < deadline, "no dump started");
+        sleep(Duration::from_millis(10)).await;
+    }
+    tokio::time::timeout(Duration::from_secs(5), h.sup.stop())
+        .await
+        .expect("stop waited for the dump")
+        .unwrap();
+    assert!(harness::stopped(&h.sup.status().await));
+    // the clean-up runs just after stop is answered
+    let deadline = std::time::Instant::now() + Duration::from_secs(5);
+    loop {
+        let incident = last_incident(&h).await;
+        if incident.kind == "heartbeat_lost" {
+            let detail = incident.detail.unwrap();
+            assert!(detail.contains("dump_failed=cut short"), "{detail}");
+            break;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the hang was not recorded"
+        );
+        sleep(Duration::from_millis(10)).await;
+    }
+    assert!(dumps_on_disk(&h).is_empty(), "partial dump left behind");
 }

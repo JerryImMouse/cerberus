@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Cerberus\n"
-"POT-Creation-Date: 2026-12-09T00:03:48+05:00\n"
+"POT-Creation-Date: 2026-12-10T19:30:04+05:00\n"
 "PO-Revision-Date: 2026-12-06T23:34:46+05:00\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -1190,6 +1190,16 @@ msgstr ""
 
 #: src/configuration/servers.md:98
 msgid ""
+"A hung server can be dumped before it's killed, so you can see later why it "
+"hung; see [Dumps of hung servers](../operating/supervision.md#dumps-of-hung-"
+"servers)."
+msgstr ""
+"Перед тем как убить зависший сервер, с него можно снять дамп, чтобы потом "
+"разобраться, почему он завис; см. [Дампы зависших серверов](../operating/"
+"supervision.md#дампы-зависших-серверов)."
+
+#: src/configuration/servers.md:100
+msgid ""
 "`silent` drops the server's stdout and stderr from cerberus's logs and Loki. "
 "The output is still kept for crash history and still available in `cerberus "
 "logs -f`. `cerberus silence` and `unsilence` toggle it at runtime until the "
@@ -1200,11 +1210,11 @@ msgstr ""
 "`cerberus silence` и `unsilence` переключают это на ходу, до следующего "
 "`reload`."
 
-#: src/configuration/servers.md:100
+#: src/configuration/servers.md:102
 msgid "Scheduled restarts"
 msgstr "Перезапуск по расписанию"
 
-#: src/configuration/servers.md:102
+#: src/configuration/servers.md:104
 msgid ""
 "```toml\n"
 "restart_schedule = \"0 6 * * *\"   # every day at 06:00\n"
@@ -1214,7 +1224,7 @@ msgstr ""
 "restart_schedule = \"0 6 * * *\"   # каждый день в 06:00\n"
 "```"
 
-#: src/configuration/servers.md:106
+#: src/configuration/servers.md:108
 msgid ""
 "A cron expression: minute, hour, day of month, month, day of week. `\"0 6,18 "
 "* * *\"` restarts twice a day, `\"30 5 * * MON\"` on Monday mornings."
@@ -1222,7 +1232,7 @@ msgstr ""
 "Cron-выражение: минута, час, день месяца, месяц, день недели. `\"0 6,18 * * "
 "*\"` перезапускает дважды в день, `\"30 5 * * MON\"` по утрам понедельника."
 
-#: src/configuration/servers.md:108
+#: src/configuration/servers.md:110
 msgid ""
 "A scheduled restart doesn't cut a round short: cerberus waits for the round "
 "to end, the same as `restart --at-round-end`. A server that has been up for "
@@ -1236,7 +1246,7 @@ msgstr ""
 "перезапуск, а `status` показывает время следующего в "
 "`next_scheduled_restart`. Новое расписание применяется по `reload`."
 
-#: src/configuration/servers.md:110
+#: src/configuration/servers.md:112
 msgid ""
 "It needs `api.port` to see when the round ends, and cerberus refuses a "
 "config that has `restart_schedule` without it."
@@ -1244,7 +1254,7 @@ msgstr ""
 "Чтобы видеть конец раунда, нужен `api.port`, и cerberus не примет конфиг с "
 "`restart_schedule` без него."
 
-#: src/configuration/servers.md:112
+#: src/configuration/servers.md:114
 msgid ""
 "The times are in cerberus's local time zone. A Docker container runs in UTC "
 "unless you set `TZ` on the `cerberus` service:"
@@ -1252,15 +1262,15 @@ msgstr ""
 "Время указывается в местном часовом поясе cerberus. Docker-контейнер "
 "работает в UTC, если не задать `TZ` у сервиса `cerberus`:"
 
-#: src/configuration/servers.md:115
+#: src/configuration/servers.md:117
 msgid "environment"
 msgstr "environment"
 
-#: src/configuration/servers.md:116
+#: src/configuration/servers.md:118
 msgid "TZ"
 msgstr "TZ"
 
-#: src/configuration/servers.md:116
+#: src/configuration/servers.md:118
 msgid "Europe/Moscow"
 msgstr "Europe/Moscow"
 
@@ -1518,7 +1528,7 @@ msgstr "Состояние"
 #: src/operating/supervision.md:5 src/monitoring/metrics.md:5
 #: src/reference/cli.md:11 src/reference/config.md:7 src/reference/config.md:13
 #: src/reference/config.md:20 src/reference/config.md:33
-#: src/reference/config.md:60 src/reference/config.md:75
+#: src/reference/config.md:63 src/reference/config.md:78
 msgid "Meaning"
 msgstr "Что значит"
 
@@ -1693,35 +1703,175 @@ msgstr ""
 "запуска."
 
 #: src/operating/supervision.md:38
+msgid "Dumps of hung servers"
+msgstr "Дампы зависших серверов"
+
+#: src/operating/supervision.md:40
+msgid ""
+"A server that stops pinging is usually stuck: a deadlock, an endless loop, a "
+"thread waiting on something that never comes. Killing it brings it back but "
+"loses why it hung. Cerberus can first have the server write a dump of its "
+"memory, which `dotnet-dump analyze` or an IDE opens later to show what every "
+"thread was doing:"
+msgstr ""
+"Сервер, который перестал пинговать, обычно застрял: дедлок, бесконечный "
+"цикл, поток ждёт того, что никогда не придёт. Если его просто убить, он "
+"поднимется, но причина зависания потеряется. Cerberus может сначала "
+"попросить сервер записать дамп памяти; потом его можно открыть в `dotnet-"
+"dump analyze` или в IDE и посмотреть, чем был занят каждый поток:"
+
+#: src/operating/supervision.md:42
+msgid ""
+"```toml\n"
+"[servers.main.dumps]\n"
+"type = \"heap\"   # heap, full, mini or triage\n"
+"keep = 3        # dumps kept for this server\n"
+"```"
+msgstr ""
+"```toml\n"
+"[servers.main.dumps]\n"
+"type = \"heap\"   # heap, full, mini или triage\n"
+"keep = 3        # сколько дампов хранить для этого сервера\n"
+"```"
+
+#: src/operating/supervision.md:48
+msgid ""
+"It's off unless the table is there; `enabled = false` turns it off and keeps "
+"the table. Only hangs are dumped, not crashes."
+msgstr ""
+"Без этой таблицы дампы выключены; `enabled = false` выключает их, не убирая "
+"таблицу. Дамп снимается только при зависании, не при падении."
+
+#: src/operating/supervision.md:50
+msgid ""
+"When the heartbeat is lost, cerberus asks the .NET runtime inside the server "
+"for the dump through its diagnostics socket, the way `dotnet-dump collect` "
+"does, and kills the server once the dump is written. The dump goes to "
+"`instances/<key>/dumps/hang-<UTC time>.dmp`, and its path goes into the "
+"server's [history](../monitoring/history.md) and the [notification](../"
+"monitoring/notifications.md) about the hang. After a new dump only the "
+"newest `keep` stay; older ones are deleted."
+msgstr ""
+"Когда heartbeat пропадает, cerberus просит рантайм .NET внутри сервера снять "
+"дамп через его диагностический сокет, так же как это делает `dotnet-dump "
+"collect`, и убивает сервер, когда дамп записан. Дамп ложится в `instances/"
+"<key>/dumps/hang-<время UTC>.dmp`, а его путь попадает в [историю](../"
+"monitoring/history.md) сервера и в [уведомление](../monitoring/"
+"notifications.md) о зависании. После нового дампа остаются только `keep` "
+"самых свежих, более старые удаляются."
+
+#: src/operating/supervision.md:52 src/reference/config.md:65
+msgid "`type`"
+msgstr "`type`"
+
+#: src/operating/supervision.md:52
+msgid "What's in it"
+msgstr "Что внутри"
+
+#: src/operating/supervision.md:54
+msgid "`heap`"
+msgstr "`heap`"
+
+#: src/operating/supervision.md:54
+msgid ""
+"Every thread's stack and the managed heap. Enough to see who holds which "
+"lock. The default."
+msgstr ""
+"Стеки всех потоков и управляемая куча. Этого хватает, чтобы увидеть, кто "
+"какую блокировку держит. По умолчанию."
+
+#: src/operating/supervision.md:55
+msgid "`full`"
+msgstr "`full`"
+
+#: src/operating/supervision.md:55
+msgid "All of the process's memory. As big as the server's memory use."
+msgstr "Вся память процесса. Размером с то, сколько памяти занимает сервер."
+
+#: src/operating/supervision.md:56
+msgid "`mini`"
+msgstr "`mini`"
+
+#: src/operating/supervision.md:56
+msgid ""
+"Stacks and loaded modules only. Small, but most objects can't be inspected."
+msgstr ""
+"Только стеки и загруженные модули. Маленький, но большинство объектов в нём "
+"не посмотреть."
+
+#: src/operating/supervision.md:57
+msgid "`triage`"
+msgstr "`triage`"
+
+#: src/operating/supervision.md:57
+msgid "Like `mini`, with personal data stripped out: safe to hand to others."
+msgstr "Как `mini`, но без персональных данных: можно спокойно отдать другим."
+
+#: src/operating/supervision.md:59
+msgid ""
+"A heap dump is roughly the size of the server's managed heap, so a busy "
+"server can leave a few gigabytes per dump; mind the disk. Writing one takes "
+"seconds, and cerberus gives up after 5 minutes. Commands are answered "
+"meanwhile: a `stop` or `kill` doesn't wait for the dump, it kills the server "
+"and drops the half-written file."
+msgstr ""
+"Heap-дамп примерно равен по размеру управляемой куче сервера, так что "
+"нагруженный сервер может оставлять по несколько гигабайт на дамп; следите за "
+"диском. Запись занимает секунды, а через 5 минут cerberus перестаёт ждать. "
+"Команды при этом выполняются: `stop` или `kill` не ждут дампа, а убивают "
+"сервер и удаляют недописанный файл."
+
+#: src/operating/supervision.md:61
+msgid ""
+"It works in the cerberus Docker image as is: the runtime writes the dump "
+"itself, so the container needs no extra capabilities."
+msgstr ""
+"В Docker-образе cerberus это работает без настройки: дамп пишет сам рантайм, "
+"поэтому контейнеру не нужны дополнительные capabilities."
+
+#: src/operating/supervision.md:63
+msgid ""
+"The dump fails, and the server is killed as usual, when the runtime's "
+"diagnostics are turned off with `DOTNET_EnableDiagnostics=0`, or when the "
+"server has its own `TMPDIR` that cerberus doesn't know about: set it in the "
+"server's `environment`, not in a wrapper script. The reason goes into the "
+"history and the notification."
+msgstr ""
+"Дамп не получится, и сервер просто будет убит, если диагностика рантайма "
+"выключена через `DOTNET_EnableDiagnostics=0` или если у сервера свой "
+"`TMPDIR`, о котором cerberus не знает: задавайте его в `environment` "
+"сервера, а не в скрипте-обёртке. Причина попадёт в историю и в уведомление."
+
+#: src/operating/supervision.md:65
 msgid "Installing builds"
 msgstr "Установка сборок"
 
-#: src/operating/supervision.md:40
+#: src/operating/supervision.md:67
 msgid "Before a start, cerberus makes sure the server has a build:"
 msgstr "Перед запуском cerberus проверяет, что у сервера есть сборка:"
 
-#: src/operating/supervision.md:42
+#: src/operating/supervision.md:69
 msgid "with no build installed yet, it downloads the newest from the manifest;"
 msgstr "если сборки ещё нет, скачивает самую свежую из манифеста;"
 
-#: src/operating/supervision.md:43
+#: src/operating/supervision.md:70
 msgid ""
 "if the database remembers a build but its files are gone, it downloads one "
 "again;"
 msgstr "если база помнит сборку, а её файлов нет, скачивает заново;"
 
-#: src/operating/supervision.md:44
+#: src/operating/supervision.md:71
 msgid "with an update queued by `cerberus update`, it installs it now;"
 msgstr ""
 "если `cerberus update` поставил обновление в очередь, устанавливает его "
 "сейчас;"
 
-#: src/operating/supervision.md:45
+#: src/operating/supervision.md:72
 msgid "with `update.pin` set to another version, it installs the pinned one."
 msgstr ""
 "если в `update.pin` указана другая версия, устанавливает зафиксированную."
 
-#: src/operating/supervision.md:47
+#: src/operating/supervision.md:74
 msgid ""
 "Meanwhile the server is `updating`, and you can still stop it: `stop` and a "
 "daemon shutdown cancel the download right away. Once files are being "
@@ -2512,8 +2662,14 @@ msgid "`heartbeat_lost`"
 msgstr "`heartbeat_lost`"
 
 #: src/monitoring/history.md:24
-msgid "It stopped pinging and was killed."
-msgstr "Перестал пинговать и был убит."
+msgid ""
+"It stopped pinging and was killed. With [hang dumps](../operating/"
+"supervision.md#dumps-of-hung-servers) on, `dump=` holds the dump's path, or "
+"`dump_failed=` why there is none."
+msgstr ""
+"Перестал пинговать и был убит. Если включены [дампы зависаний](../operating/"
+"supervision.md#дампы-зависших-серверов), в `dump=` будет путь к дампу, а в "
+"`dump_failed=` — почему его нет."
 
 #: src/monitoring/history.md:25
 msgid "`spawn_failed`"
@@ -2648,13 +2804,21 @@ msgstr "Что содержит"
 msgid "A server exited with an error."
 msgstr "Сервер завершился с ошибкой."
 
-#: src/monitoring/notifications.md:24 src/monitoring/notifications.md:25
+#: src/monitoring/notifications.md:24
 msgid "the last lines it printed"
 msgstr "последние напечатанные строки"
 
 #: src/monitoring/notifications.md:25
 msgid "A server stopped pinging and was killed."
 msgstr "Сервер перестал пинговать и был убит."
+
+#: src/monitoring/notifications.md:25
+msgid ""
+"the last lines it printed, and the path of its [dump](../operating/"
+"supervision.md#dumps-of-hung-servers)"
+msgstr ""
+"последние выведенные строки и путь к его [дампу](../operating/"
+"supervision.md#дампы-зависших-серверов)"
 
 #: src/monitoring/notifications.md:26
 msgid "`start_failed`"
@@ -3459,7 +3623,7 @@ msgstr "`GET /health`"
 #: src/reference/http-api.md:67 src/reference/config.md:16
 #: src/reference/config.md:37 src/reference/config.md:43
 #: src/reference/config.md:44 src/reference/config.md:56
-#: src/reference/config.md:67
+#: src/reference/config.md:70
 msgid "none"
 msgstr "нет"
 
@@ -3915,13 +4079,13 @@ msgstr "`[database]`"
 
 #: src/reference/config.md:7 src/reference/config.md:13
 #: src/reference/config.md:20 src/reference/config.md:33
-#: src/reference/config.md:60 src/reference/config.md:75
+#: src/reference/config.md:63 src/reference/config.md:78
 msgid "Key"
 msgstr "Ключ"
 
 #: src/reference/config.md:7 src/reference/config.md:13
 #: src/reference/config.md:20 src/reference/config.md:33
-#: src/reference/config.md:60
+#: src/reference/config.md:63
 msgid "Default"
 msgstr "По умолчанию"
 
@@ -4156,8 +4320,8 @@ msgstr "Дополнительные переменные окружения."
 msgid "`cpus`"
 msgstr "`cpus`"
 
-#: src/reference/config.md:48 src/reference/config.md:68
-#: src/reference/config.md:69
+#: src/reference/config.md:48 src/reference/config.md:71
+#: src/reference/config.md:72
 msgid "all"
 msgstr "все"
 
@@ -4226,7 +4390,7 @@ msgstr "Не пускать вывод сервера в логи."
 msgid "`autostart`"
 msgstr "`autostart`"
 
-#: src/reference/config.md:54
+#: src/reference/config.md:54 src/reference/config.md:57
 msgid "`true`"
 msgstr "`true`"
 
@@ -4258,111 +4422,143 @@ msgstr ""
 "Cron-выражение для перезапусков в конце раунда, по местному времени. Нужен "
 "`api.port`."
 
+#: src/reference/config.md:57
+msgid "`dumps.enabled`"
+msgstr "`dumps.enabled`"
+
+#: src/reference/config.md:57
+msgid ""
+"With the `dumps` table present: dump a hung server before killing it. "
+"Without the table, dumps are off."
+msgstr ""
+"Если таблица `dumps` есть: снимать дамп с зависшего сервера, прежде чем "
+"убить его. Без таблицы дампы выключены."
+
 #: src/reference/config.md:58
+msgid "`dumps.type`"
+msgstr "`dumps.type`"
+
+#: src/reference/config.md:58
+msgid "`\"heap\"`"
+msgstr "`\"heap\"`"
+
+#: src/reference/config.md:58
+msgid "`\"heap\"`, `\"full\"`, `\"mini\"` or `\"triage\"`."
+msgstr "`\"heap\"`, `\"full\"`, `\"mini\"` или `\"triage\"`."
+
+#: src/reference/config.md:59
+msgid "`dumps.keep`"
+msgstr "`dumps.keep`"
+
+#: src/reference/config.md:59
+msgid "`3`"
+msgstr "`3`"
+
+#: src/reference/config.md:59
+msgid "Dumps kept per server."
+msgstr "Сколько дампов хранить на сервер."
+
+#: src/reference/config.md:61
 msgid "`[notifications.<name>]`"
 msgstr "`[notifications.<name>]`"
 
-#: src/reference/config.md:62
-msgid "`type`"
-msgstr "`type`"
-
-#: src/reference/config.md:62
+#: src/reference/config.md:65
 msgid "`\"discord\"` or `\"telegram\"`."
 msgstr "`\"discord\"` or `\"telegram\"`."
 
-#: src/reference/config.md:63
+#: src/reference/config.md:66
 msgid "`webhook`"
 msgstr "`webhook`"
 
-#: src/reference/config.md:63
+#: src/reference/config.md:66
 msgid "Discord: the webhook URL."
 msgstr "Discord: URL вебхука."
 
-#: src/reference/config.md:64
+#: src/reference/config.md:67
 msgid "`bot_token`"
 msgstr "`bot_token`"
 
-#: src/reference/config.md:64
+#: src/reference/config.md:67
 msgid "Telegram: the bot token."
 msgstr "Telegram: токен бота."
 
-#: src/reference/config.md:65
+#: src/reference/config.md:68
 msgid "`chat_id`"
 msgstr "`chat_id`"
 
-#: src/reference/config.md:65
+#: src/reference/config.md:68
 msgid "Telegram: a chat id or `\"@channelname\"`."
 msgstr "Telegram: id чата или `\"@channelname\"`."
 
-#: src/reference/config.md:66
+#: src/reference/config.md:69
 msgid "`api_url`"
 msgstr "`api_url`"
 
-#: src/reference/config.md:66
+#: src/reference/config.md:69
 msgid "`\"https://api.telegram.org\"`"
 msgstr "`\"https://api.telegram.org\"`"
 
-#: src/reference/config.md:66
+#: src/reference/config.md:69
 msgid "Telegram: the Bot API to use."
 msgstr "Telegram: какой Bot API использовать."
 
-#: src/reference/config.md:67
+#: src/reference/config.md:70
 msgid "`proxy`"
 msgstr "`proxy`"
 
-#: src/reference/config.md:67
+#: src/reference/config.md:70
 msgid ""
 "`http://`, `https://`, `socks5://` or `socks5h://` proxy for this notifier."
 msgstr ""
 "Прокси `http://`, `https://`, `socks5://` или `socks5h://` для этого "
 "получателя."
 
-#: src/reference/config.md:68
+#: src/reference/config.md:71
 msgid "`events`"
 msgstr "`events`"
 
-#: src/reference/config.md:68
+#: src/reference/config.md:71
 msgid "Only these [events](../monitoring/notifications.md#events)."
 msgstr "Только эти [события](../monitoring/notifications.md#события)."
 
-#: src/reference/config.md:69
+#: src/reference/config.md:72
 msgid "`servers`"
 msgstr "`servers`"
 
-#: src/reference/config.md:69
+#: src/reference/config.md:72
 msgid "Only these servers."
 msgstr "Только эти серверы."
 
-#: src/reference/config.md:71
+#: src/reference/config.md:74
 msgid "The CLI config"
 msgstr "Конфиг CLI"
 
-#: src/reference/config.md:73
+#: src/reference/config.md:76
 msgid "`~/.config/cerberus/cli.toml`, or `$XDG_CONFIG_HOME/cerberus/cli.toml`:"
 msgstr ""
 "`~/.config/cerberus/cli.toml`, or `$XDG_CONFIG_HOME/cerberus/cli.toml`:"
 
-#: src/reference/config.md:77
+#: src/reference/config.md:80
 msgid "`default`"
 msgstr "`default`"
 
-#: src/reference/config.md:77
+#: src/reference/config.md:80
 msgid "The daemon a bare server key goes to."
 msgstr "Демон, на который уходит ключ сервера без указания демона."
 
-#: src/reference/config.md:78
+#: src/reference/config.md:81
 msgid "`daemons.<name>.api`"
 msgstr "`daemons.<name>.api`"
 
-#: src/reference/config.md:78
+#: src/reference/config.md:81
 msgid "That daemon's API URL."
 msgstr "URL API этого демона."
 
-#: src/reference/config.md:79
+#: src/reference/config.md:82
 msgid "`daemons.<name>.token`"
 msgstr "`daemons.<name>.token`"
 
-#: src/reference/config.md:79
+#: src/reference/config.md:82
 msgid "Its admin token."
 msgstr "Его админский токен."
 
@@ -4760,3 +4956,6 @@ msgstr ""
 "[заметках к релизу](https://github.com/centcom/cerberus/releases) и "
 "сохраните копию файла базы: после миграции новой мажорной версией старая "
 "работать с ней не сможет."
+
+#~ msgid "It stopped pinging and was killed."
+#~ msgstr "Перестал пинговать и был убит."

@@ -23,6 +23,7 @@ use crate::{
 
 mod alerts;
 mod game;
+mod hang;
 mod run;
 mod running;
 mod schedule;

@@ -1,7 +1,7 @@
 use std::{
     collections::{HashMap, VecDeque},
     io,
-    path::PathBuf,
+    path::{Path, PathBuf},
     process::ExitStatus,
     sync::{Arc, Mutex},
 };
@@ -9,6 +9,7 @@ use std::{
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
+mod dotnet;
 mod process;
 pub use process::{
     LogBus, ProcessInstanceProvider, SilenceRegistry, kill_all, new_log_broadcaster,
@@ -81,6 +82,16 @@ impl OutputTail {
 #[async_trait::async_trait]
 pub trait InstanceProvider: Send + Sync {
     async fn spawn(&self, spec: InstanceSpec) -> IResult<InstanceHandle>;
+
+    /// Has the .NET server in the process group led by `pid` write a dump of
+    /// itself to `path`. `tmpdir` is the TMPDIR it was started with, if set.
+    async fn dump(
+        &self,
+        pid: u32,
+        tmpdir: Option<&str>,
+        path: &Path,
+        kind: crate::config::DumpType,
+    ) -> io::Result<()>;
 }
 
 #[cfg(test)]

@@ -95,6 +95,8 @@ crash_output_lines = 50     # output lines kept with each crash; 0 = none
 
 `autostart = false` suits sandbox and mapping servers you bring up on demand: the server stays stopped until `cerberus start <key>` and is supervised as usual after that.
 
+A hung server can be dumped before it's killed, so you can see later why it hung; see [Dumps of hung servers](../operating/supervision.md#dumps-of-hung-servers).
+
 `silent` drops the server's stdout and stderr from cerberus's logs and Loki. The output is still kept for crash history and still available in `cerberus logs -f`. `cerberus silence` and `unsilence` toggle it at runtime until the next `reload`.
 
 ## Scheduled restarts
