@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Cerberus\n"
-"POT-Creation-Date: 2026-12-10T19:46:53+05:00\n"
+"POT-Creation-Date: 2026-12-10T19:53:59+05:00\n"
 "PO-Revision-Date: 2026-12-06T23:34:46+05:00\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -1526,7 +1526,7 @@ msgstr "Состояние"
 #: src/operating/supervision.md:5 src/monitoring/metrics.md:5
 #: src/reference/cli.md:11 src/reference/config.md:7 src/reference/config.md:13
 #: src/reference/config.md:20 src/reference/config.md:33
-#: src/reference/config.md:63 src/reference/config.md:78
+#: src/reference/config.md:64 src/reference/config.md:79
 msgid "Meaning"
 msgstr "Что значит"
 
@@ -1758,7 +1758,7 @@ msgstr ""
 "notifications.md) о зависании. После нового дампа остаются только `keep` "
 "самых свежих, более старые удаляются."
 
-#: src/operating/supervision.md:52 src/reference/config.md:65
+#: src/operating/supervision.md:52 src/reference/config.md:66
 msgid "`type`"
 msgstr "`type`"
 
@@ -2136,10 +2136,42 @@ msgstr ""
 "следующем завершении сервера, так что сбой CDN его не потеряет."
 
 #: src/operating/updates.md:19
+msgid "Checking on a schedule"
+msgstr "Проверка по расписанию"
+
+#: src/operating/updates.md:26
+msgid ""
+"Cerberus then does what `cerberus update` does every 10 minutes: a running "
+"server gets the update queued and is asked to wind down at the end of its "
+"round, a stopped one gets the build installed and stays stopped. A server "
+"already told about an update isn't told again. The checks don't show up in "
+"the history; an installed build does, and it's [notified](../monitoring/"
+"notifications.md) as usual."
+msgstr ""
+"Тогда cerberus каждые 10 минут делает то же, что `cerberus update`: "
+"работающему серверу ставит обновление в очередь и просит его завершиться в "
+"конце раунда, а остановленному устанавливает сборку, и он остаётся "
+"остановленным. Серверу, которому уже сообщили об обновлении, повторно не "
+"сообщают. Сами проверки в историю не попадают; установленная сборка "
+"попадает, и о ней, как обычно, приходит [уведомление](../monitoring/"
+"notifications.md)."
+
+#: src/operating/updates.md:28
+msgid ""
+"Without it, or with `0`, cerberus only checks when asked. A new value "
+"applies on `reload`. If Robust.Cdn already [tells cerberus](#updates-from-"
+"robustcdn) about new builds, you don't need it."
+msgstr ""
+"Без этого параметра или с `0` cerberus проверяет обновления только по "
+"запросу. Новое значение применяется при `reload`. Если Robust.Cdn уже "
+"[сообщает cerberus](#обновления-от-robustcdn) о новых сборках, этот параметр "
+"не нужен."
+
+#: src/operating/updates.md:30
 msgid "Updates from Robust.Cdn"
 msgstr "Обновления от Robust.Cdn"
 
-#: src/operating/updates.md:21
+#: src/operating/updates.md:32
 msgid ""
 "Robust.Cdn can tell cerberus when it publishes a build, the same way it "
 "tells SS14.Watchdog. Point it at:"
@@ -2147,7 +2179,7 @@ msgstr ""
 "Robust.Cdn умеет сообщать cerberus о публикации сборки так же, как сообщает "
 "SS14.Watchdog. Направьте его на:"
 
-#: src/operating/updates.md:23
+#: src/operating/updates.md:34
 msgid ""
 "```text\n"
 "POST http://<cerberus>/instances/<key>/update\n"
@@ -2157,7 +2189,7 @@ msgstr ""
 "POST http://<cerberus>/instances/<key>/update\n"
 "```"
 
-#: src/operating/updates.md:27
+#: src/operating/updates.md:38
 msgid ""
 "with HTTP Basic auth, the server's key as the username and its `api.token` "
 "as the password. It does exactly what `cerberus update` does."
@@ -2165,11 +2197,11 @@ msgstr ""
 "с HTTP Basic-авторизацией: ключ сервера как имя пользователя и его "
 "`api.token` как пароль. Это делает ровно то же, что `cerberus update`."
 
-#: src/operating/updates.md:29
+#: src/operating/updates.md:40
 msgid "What gets installed"
 msgstr "Что устанавливается"
 
-#: src/operating/updates.md:31
+#: src/operating/updates.md:42
 msgid ""
 "A build is downloaded, checked against the sha256 in the manifest, and "
 "unpacked next to the current one. Only then does it replace `bin/`, and the "
@@ -2182,16 +2214,16 @@ msgstr ""
 "сохраняется как `bin.prev/`, чтобы можно было [откатиться](rollback.md). "
 "Неудачное скачивание или битый архив никогда не трогают установленную сборку."
 
-#: src/operating/updates.md:33
+#: src/operating/updates.md:44
 msgid ""
 "Every instance keeps two builds on disk, the current and the previous one."
 msgstr "На диске у каждого сервера лежат две сборки: текущая и предыдущая."
 
-#: src/operating/updates.md:35
+#: src/operating/updates.md:46
 msgid "Private CDNs"
 msgstr "Приватные CDN"
 
-#: src/operating/updates.md:37
+#: src/operating/updates.md:48
 msgid ""
 "See [Servers](../configuration/servers.md#builds) for Basic auth on the "
 "manifest and where the credentials are sent."
@@ -3620,8 +3652,8 @@ msgstr "`GET /health`"
 #: src/reference/http-api.md:15 src/reference/http-api.md:16
 #: src/reference/http-api.md:67 src/reference/config.md:16
 #: src/reference/config.md:37 src/reference/config.md:43
-#: src/reference/config.md:44 src/reference/config.md:56
-#: src/reference/config.md:70
+#: src/reference/config.md:44 src/reference/config.md:57
+#: src/reference/config.md:71
 msgid "none"
 msgstr "нет"
 
@@ -4077,13 +4109,13 @@ msgstr "`[database]`"
 
 #: src/reference/config.md:7 src/reference/config.md:13
 #: src/reference/config.md:20 src/reference/config.md:33
-#: src/reference/config.md:63 src/reference/config.md:78
+#: src/reference/config.md:64 src/reference/config.md:79
 msgid "Key"
 msgstr "Ключ"
 
 #: src/reference/config.md:7 src/reference/config.md:13
 #: src/reference/config.md:20 src/reference/config.md:33
-#: src/reference/config.md:63
+#: src/reference/config.md:64
 msgid "Default"
 msgstr "По умолчанию"
 
@@ -4135,7 +4167,7 @@ msgstr "Уровень по умолчанию: `error`, `warn`, `info`, `debug`
 msgid "`overrides`"
 msgstr "`overrides`"
 
-#: src/reference/config.md:23 src/reference/config.md:47
+#: src/reference/config.md:23 src/reference/config.md:48
 msgid "`{}`"
 msgstr "`{}`"
 
@@ -4261,7 +4293,7 @@ msgstr "`update.authentication.password`"
 msgid "`update.authentication.hosts`"
 msgstr "`update.authentication.hosts`"
 
-#: src/reference/config.md:42 src/reference/config.md:46
+#: src/reference/config.md:42 src/reference/config.md:47
 msgid "`[]`"
 msgstr "`[]`"
 
@@ -4286,133 +4318,145 @@ msgid "Roll a fresh build back after this many failures in a row."
 msgstr "Откатывать свежую сборку после стольких сбоев подряд."
 
 #: src/reference/config.md:45
+msgid "`update.check_every_mins`"
+msgstr "`update.check_every_mins`"
+
+#: src/reference/config.md:45
+msgid "`0`"
+msgstr "`0`"
+
+#: src/reference/config.md:45
+msgid "Check for a new build every this many minutes. 0 turns it off."
+msgstr "Раз во сколько минут проверять новую сборку. 0 выключает проверку."
+
+#: src/reference/config.md:46
 msgid "`run_command`"
 msgstr "`run_command`"
 
-#: src/reference/config.md:45
+#: src/reference/config.md:46
 msgid "`\"bin/Robust.Server\"`"
 msgstr "`\"bin/Robust.Server\"`"
 
-#: src/reference/config.md:45
+#: src/reference/config.md:46
 msgid "Program to run, relative to `instances/<key>/` or absolute."
 msgstr ""
 "Запускаемая программа, относительно `instances/<key>/` или абсолютным путём."
 
-#: src/reference/config.md:46
+#: src/reference/config.md:47
 msgid "`arguments`"
 msgstr "`arguments`"
 
-#: src/reference/config.md:46
+#: src/reference/config.md:47
 msgid "Extra arguments after cerberus's own."
 msgstr "Дополнительные аргументы после аргументов cerberus."
 
-#: src/reference/config.md:47
+#: src/reference/config.md:48
 msgid "`environment`"
 msgstr "`environment`"
 
-#: src/reference/config.md:47
+#: src/reference/config.md:48
 msgid "Extra environment variables."
 msgstr "Дополнительные переменные окружения."
 
-#: src/reference/config.md:48
+#: src/reference/config.md:49
 msgid "`cpus`"
 msgstr "`cpus`"
 
-#: src/reference/config.md:48 src/reference/config.md:71
-#: src/reference/config.md:72
+#: src/reference/config.md:49 src/reference/config.md:72
+#: src/reference/config.md:73
 msgid "all"
 msgstr "все"
 
-#: src/reference/config.md:48
+#: src/reference/config.md:49
 msgid "CPU list such as `\"0-2,16-18\"`. Linux only."
 msgstr "Список CPU, например `\"0-2,16-18\"`. Только Linux."
 
-#: src/reference/config.md:49
+#: src/reference/config.md:50
 msgid "`heartbeat_timeout`"
 msgstr "`heartbeat_timeout`"
 
-#: src/reference/config.md:49 src/reference/config.md:51
+#: src/reference/config.md:50 src/reference/config.md:52
 msgid "`60`"
 msgstr "`60`"
 
-#: src/reference/config.md:49
+#: src/reference/config.md:50
 msgid ""
 "Seconds without a heartbeat before the server is killed. 0 turns it off."
 msgstr "Секунд без heartbeat, после которых сервер убивают. 0 отключает."
 
-#: src/reference/config.md:50
+#: src/reference/config.md:51
 msgid "`restart_min_secs`"
 msgstr "`restart_min_secs`"
 
-#: src/reference/config.md:50
+#: src/reference/config.md:51
 msgid "`1`"
 msgstr "`1`"
 
-#: src/reference/config.md:50
+#: src/reference/config.md:51
 msgid "Backoff after the first failure."
 msgstr "Пауза после первого сбоя."
 
-#: src/reference/config.md:51
+#: src/reference/config.md:52
 msgid "`restart_max_secs`"
 msgstr "`restart_max_secs`"
 
-#: src/reference/config.md:51
+#: src/reference/config.md:52
 msgid "Longest backoff."
 msgstr "Самая длинная пауза."
 
-#: src/reference/config.md:52
+#: src/reference/config.md:53
 msgid "`healthy_after_secs`"
 msgstr "`healthy_after_secs`"
 
-#: src/reference/config.md:52
+#: src/reference/config.md:53
 msgid "`30`"
 msgstr "`30`"
 
-#: src/reference/config.md:52
+#: src/reference/config.md:53
 msgid "Uptime after which failures start counting from zero."
 msgstr "Аптайм, после которого сбои начинают считаться с нуля."
 
-#: src/reference/config.md:53
+#: src/reference/config.md:54
 msgid "`silent`"
 msgstr "`silent`"
 
-#: src/reference/config.md:53
+#: src/reference/config.md:54
 msgid "`false`"
 msgstr "`false`"
 
-#: src/reference/config.md:53
+#: src/reference/config.md:54
 msgid "Keep the server's output out of the logs."
 msgstr "Не пускать вывод сервера в логи."
 
-#: src/reference/config.md:54
+#: src/reference/config.md:55
 msgid "`autostart`"
 msgstr "`autostart`"
 
-#: src/reference/config.md:54 src/reference/config.md:57
+#: src/reference/config.md:55 src/reference/config.md:58
 msgid "`true`"
 msgstr "`true`"
 
-#: src/reference/config.md:54
+#: src/reference/config.md:55
 msgid "Start the server when cerberus starts."
 msgstr "Запускать сервер при старте cerberus."
 
-#: src/reference/config.md:55
+#: src/reference/config.md:56
 msgid "`crash_output_lines`"
 msgstr "`crash_output_lines`"
 
-#: src/reference/config.md:55
+#: src/reference/config.md:56
 msgid "`50`"
 msgstr "`50`"
 
-#: src/reference/config.md:55
+#: src/reference/config.md:56
 msgid "Output lines kept with each crash. 0 turns it off."
 msgstr "Строк вывода, сохраняемых с каждым падением. 0 отключает."
 
-#: src/reference/config.md:56
+#: src/reference/config.md:57
 msgid "`restart_schedule`"
 msgstr "`restart_schedule`"
 
-#: src/reference/config.md:56
+#: src/reference/config.md:57
 msgid ""
 "Cron expression for restarts at the end of the round, in local time. Needs "
 "`api.port`."
@@ -4420,11 +4464,11 @@ msgstr ""
 "Cron-выражение для перезапусков в конце раунда, по местному времени. Нужен "
 "`api.port`."
 
-#: src/reference/config.md:57
+#: src/reference/config.md:58
 msgid "`dumps.enabled`"
 msgstr "`dumps.enabled`"
 
-#: src/reference/config.md:57
+#: src/reference/config.md:58
 msgid ""
 "With the `dumps` table present: dump a hung server before killing it. "
 "Without the table, dumps are off."
@@ -4432,131 +4476,131 @@ msgstr ""
 "Если таблица `dumps` есть: снимать дамп с зависшего сервера, прежде чем "
 "убить его. Без таблицы дампы выключены."
 
-#: src/reference/config.md:58
+#: src/reference/config.md:59
 msgid "`dumps.type`"
 msgstr "`dumps.type`"
 
-#: src/reference/config.md:58
+#: src/reference/config.md:59
 msgid "`\"heap\"`"
 msgstr "`\"heap\"`"
 
-#: src/reference/config.md:58
+#: src/reference/config.md:59
 msgid "`\"heap\"`, `\"full\"`, `\"mini\"` or `\"triage\"`."
 msgstr "`\"heap\"`, `\"full\"`, `\"mini\"` или `\"triage\"`."
 
-#: src/reference/config.md:59
+#: src/reference/config.md:60
 msgid "`dumps.keep`"
 msgstr "`dumps.keep`"
 
-#: src/reference/config.md:59
+#: src/reference/config.md:60
 msgid "`3`"
 msgstr "`3`"
 
-#: src/reference/config.md:59
+#: src/reference/config.md:60
 msgid "Dumps kept per server."
 msgstr "Сколько дампов хранить на сервер."
 
-#: src/reference/config.md:61
+#: src/reference/config.md:62
 msgid "`[notifications.<name>]`"
 msgstr "`[notifications.<name>]`"
 
-#: src/reference/config.md:65
+#: src/reference/config.md:66
 msgid "`\"discord\"` or `\"telegram\"`."
 msgstr "`\"discord\"` or `\"telegram\"`."
 
-#: src/reference/config.md:66
+#: src/reference/config.md:67
 msgid "`webhook`"
 msgstr "`webhook`"
 
-#: src/reference/config.md:66
+#: src/reference/config.md:67
 msgid "Discord: the webhook URL."
 msgstr "Discord: URL вебхука."
 
-#: src/reference/config.md:67
+#: src/reference/config.md:68
 msgid "`bot_token`"
 msgstr "`bot_token`"
 
-#: src/reference/config.md:67
+#: src/reference/config.md:68
 msgid "Telegram: the bot token."
 msgstr "Telegram: токен бота."
 
-#: src/reference/config.md:68
+#: src/reference/config.md:69
 msgid "`chat_id`"
 msgstr "`chat_id`"
 
-#: src/reference/config.md:68
+#: src/reference/config.md:69
 msgid "Telegram: a chat id or `\"@channelname\"`."
 msgstr "Telegram: id чата или `\"@channelname\"`."
 
-#: src/reference/config.md:69
+#: src/reference/config.md:70
 msgid "`api_url`"
 msgstr "`api_url`"
 
-#: src/reference/config.md:69
+#: src/reference/config.md:70
 msgid "`\"https://api.telegram.org\"`"
 msgstr "`\"https://api.telegram.org\"`"
 
-#: src/reference/config.md:69
+#: src/reference/config.md:70
 msgid "Telegram: the Bot API to use."
 msgstr "Telegram: какой Bot API использовать."
 
-#: src/reference/config.md:70
+#: src/reference/config.md:71
 msgid "`proxy`"
 msgstr "`proxy`"
 
-#: src/reference/config.md:70
+#: src/reference/config.md:71
 msgid ""
 "`http://`, `https://`, `socks5://` or `socks5h://` proxy for this notifier."
 msgstr ""
 "Прокси `http://`, `https://`, `socks5://` или `socks5h://` для этого "
 "получателя."
 
-#: src/reference/config.md:71
+#: src/reference/config.md:72
 msgid "`events`"
 msgstr "`events`"
 
-#: src/reference/config.md:71
+#: src/reference/config.md:72
 msgid "Only these [events](../monitoring/notifications.md#events)."
 msgstr "Только эти [события](../monitoring/notifications.md#события)."
 
-#: src/reference/config.md:72
+#: src/reference/config.md:73
 msgid "`servers`"
 msgstr "`servers`"
 
-#: src/reference/config.md:72
+#: src/reference/config.md:73
 msgid "Only these servers."
 msgstr "Только эти серверы."
 
-#: src/reference/config.md:74
+#: src/reference/config.md:75
 msgid "The CLI config"
 msgstr "Конфиг CLI"
 
-#: src/reference/config.md:76
+#: src/reference/config.md:77
 msgid "`~/.config/cerberus/cli.toml`, or `$XDG_CONFIG_HOME/cerberus/cli.toml`:"
 msgstr ""
 "`~/.config/cerberus/cli.toml`, or `$XDG_CONFIG_HOME/cerberus/cli.toml`:"
 
-#: src/reference/config.md:80
+#: src/reference/config.md:81
 msgid "`default`"
 msgstr "`default`"
 
-#: src/reference/config.md:80
+#: src/reference/config.md:81
 msgid "The daemon a bare server key goes to."
 msgstr "Демон, на который уходит ключ сервера без указания демона."
 
-#: src/reference/config.md:81
+#: src/reference/config.md:82
 msgid "`daemons.<name>.api`"
 msgstr "`daemons.<name>.api`"
 
-#: src/reference/config.md:81
+#: src/reference/config.md:82
 msgid "That daemon's API URL."
 msgstr "URL API этого демона."
 
-#: src/reference/config.md:82
+#: src/reference/config.md:83
 msgid "`daemons.<name>.token`"
 msgstr "`daemons.<name>.token`"
 
-#: src/reference/config.md:82
+#: src/reference/config.md:83
 msgid "Its admin token."
 msgstr "Его админский токен."
 

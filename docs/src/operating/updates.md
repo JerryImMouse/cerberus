@@ -16,6 +16,17 @@ What happens depends on the server:
 
 If the download fails, the update stays queued and is tried again on the next exit, so a CDN hiccup doesn't lose it.
 
+## Checking on a schedule
+
+```toml
+[servers.main.update]
+check_every_mins = 10
+```
+
+Cerberus then does what `cerberus update` does every 10 minutes: a running server gets the update queued and is asked to wind down at the end of its round, a stopped one gets the build installed and stays stopped. A server already told about an update isn't told again. The checks don't show up in the history; an installed build does, and it's [notified](../monitoring/notifications.md) as usual.
+
+Without it, or with `0`, cerberus only checks when asked. A new value applies on `reload`. If Robust.Cdn already [tells cerberus](#updates-from-robustcdn) about new builds, you don't need it.
+
 ## Updates from Robust.Cdn
 
 Robust.Cdn can tell cerberus when it publishes a build, the same way it tells SS14.Watchdog. Point it at:

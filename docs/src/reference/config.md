@@ -42,6 +42,7 @@ Keys without a default are required.
 | `update.authentication.hosts` | `[]` | Other hosts that get the credentials. |
 | `update.pin` | none | Hold the server on this version. |
 | `update.auto_rollback_after` | none | Roll a fresh build back after this many failures in a row. |
+| `update.check_every_mins` | `0` | Check for a new build every this many minutes. 0 turns it off. |
 | `run_command` | `"bin/Robust.Server"` | Program to run, relative to `instances/<key>/` or absolute. |
 | `arguments` | `[]` | Extra arguments after cerberus's own. |
 | `environment` | `{}` | Extra environment variables. |

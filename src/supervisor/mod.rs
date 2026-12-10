@@ -97,7 +97,10 @@ enum Command {
     StopAtRoundEnd(PendingStop, oneshot::Sender<()>),
     CancelStop(oneshot::Sender<bool>),
     ForceRestart(oneshot::Sender<()>),
-    Update(oneshot::Sender<UpdateOutcome>),
+    Update {
+        polled: bool,
+        rtx: oneshot::Sender<UpdateOutcome>,
+    },
     Rollback(oneshot::Sender<Result<Rollback, String>>),
     Shutdown(oneshot::Sender<()>),
 }
@@ -292,6 +295,7 @@ impl Supervisor {
 
         let (tx, rx) = mpsc::channel(16);
         tokio::spawn(run::run(inner.clone(), rx));
+        tokio::spawn(update::poll(Arc::downgrade(&inner), tx.downgrade()));
 
         Self { inner, tx }
     }
@@ -454,7 +458,8 @@ impl Supervisor {
         self.request(Command::Shutdown).await
     }
     pub async fn update(&self) -> Result<UpdateOutcome, SupervisorError> {
-        self.request(Command::Update).await
+        self.request(|rtx| Command::Update { polled: false, rtx })
+            .await
     }
     pub async fn rollback(&self) -> Result<Rollback, SupervisorError> {
         self.request(Command::Rollback)

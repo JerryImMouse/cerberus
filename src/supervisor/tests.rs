@@ -41,9 +41,7 @@ mod harness {
         crash: StdMutex<Option<tokio_util::sync::CancellationToken>>,
         output: StdMutex<Option<Arc<OutputTail>>>,
         running: StdMutex<Option<tokio_util::sync::CancellationToken>>,
-        // a dump never finishes
         pub dump_hangs: AtomicBool,
-        // each dump asked for, and whether the process was still alive then
         pub dumps: StdMutex<Vec<(PathBuf, crate::config::DumpType, bool)>>,
     }
 
@@ -1269,4 +1267,58 @@ async fn stop_does_not_wait_for_a_dump() {
         sleep(Duration::from_millis(10)).await;
     }
     assert!(dumps_on_disk(&h).is_empty(), "partial dump left behind");
+}
+
+// a minute is 100ms in tests
+fn check_every_mins(h: &harness::Harness, mins: u64) {
+    let mut cfg = (*h.sup.inner.server()).clone();
+    cfg.update.check_every_mins = mins;
+    h.sup.apply_config(cfg);
+    // a reload builds the real updater; put the fake back
+    *h.sup.inner.updater.write().unwrap() = h.updater.clone();
+}
+
+async fn admin_updates(h: &harness::Harness) -> usize {
+    db::incidents::list_recent(h.sup.db(), "test", 100)
+        .await
+        .unwrap()
+        .iter()
+        .filter(|i| i.kind == "admin" && i.detail.as_deref() == Some("update"))
+        .count()
+}
+
+#[tokio::test]
+async fn check_every_queues_an_update_for_a_running_server() {
+    let h = harness::Harness::new("", Some("v1")).await;
+    h.wait_for("running", harness::running).await;
+    check_every_mins(&h, 1);
+    h.updater.set_latest("v2");
+    let deadline = std::time::Instant::now() + Duration::from_secs(5);
+    while !h.sup.inner.pending_update.load(Ordering::SeqCst) {
+        assert!(std::time::Instant::now() < deadline, "no update queued");
+        sleep(Duration::from_millis(10)).await;
+    }
+    assert!(running_version(&h.sup.status().await, "v1"));
+    assert_eq!(h.ended_by(), Vec::<&str>::new());
+
+    h.sup.force_restart().await.unwrap();
+    h.wait_for("running v2", |s| running_version(s, "v2")).await;
+    // checks aren't commands, so they stay out of the history
+    assert_eq!(admin_updates(&h).await, 0);
+}
+
+#[tokio::test]
+async fn check_every_installs_into_a_stopped_server_without_starting_it() {
+    let h = harness::Harness::new("autostart = false", Some("v1")).await;
+    check_every_mins(&h, 1);
+    h.updater.set_latest("v2");
+    let deadline = std::time::Instant::now() + Duration::from_secs(5);
+    while h.installed().await.as_deref() != Some("v2") {
+        assert!(std::time::Instant::now() < deadline, "not installed");
+        sleep(Duration::from_millis(10)).await;
+    }
+    sleep(Duration::from_millis(100)).await;
+    assert!(harness::stopped(&h.sup.status().await));
+    assert_eq!(h.spawns(), 0);
+    assert_eq!(admin_updates(&h).await, 0);
 }

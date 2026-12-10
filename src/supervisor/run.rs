@@ -261,7 +261,7 @@ impl Inner {
                 let _ = rtx.send(false);
                 None
             }
-            Command::Update(rtx) => {
+            Command::Update { rtx, .. } => {
                 let _ = rtx.send(UpdateOutcome::Failed {
                     reason: BUSY_INSTALLING.into(),
                 });
@@ -320,8 +320,10 @@ impl Inner {
                 let _ = rtx.send(());
                 Some(Desired::Running)
             }
-            Command::Update(rtx) => {
-                self.record_admin("update").await;
+            Command::Update { polled, rtx } => {
+                if !polled {
+                    self.record_admin("update").await;
+                }
                 let _ = rtx.send(self.update_stopped().await);
                 // an update never decides whether the server runs: a stopped
                 // server stays stopped, a failed or backing-off one keeps retrying

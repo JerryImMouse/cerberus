@@ -220,7 +220,6 @@ pub struct ServerConfig {
     #[serde(default)]
     pub restart_schedule: Option<String>,
 
-    /// Dump a hung server's memory before killing it. Off unless set.
     #[serde(default)]
     pub dumps: Option<DumpsConfig>,
 }
@@ -231,30 +230,23 @@ pub struct DumpsConfig {
     pub enabled: bool,
     #[serde(rename = "type", default)]
     pub dump_type: DumpType,
-    /// Dumps kept per server; older ones are deleted.
     #[serde(default = "default_dumps_kept")]
     pub keep: usize,
 }
 
 impl DumpsConfig {
-    /// The config when dumps are wanted, None when they're off.
     pub fn active(cfg: Option<&Self>) -> Option<&Self> {
         cfg.filter(|c| c.enabled && c.keep > 0)
     }
 }
 
-/// What a dump holds, as the .NET runtime names its kinds.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum DumpType {
-    /// Stacks and modules only; small.
     Mini,
-    /// Stacks and the managed heap: enough to see what every thread waits on.
     #[default]
     Heap,
-    /// Like mini, with personal data stripped out.
     Triage,
-    /// All of the process's memory.
     Full,
 }
 
@@ -406,6 +398,8 @@ pub struct UpdateConfig {
     /// row, if it never stayed up for healthy_after_secs. Off when unset.
     #[serde(default)]
     pub auto_rollback_after: Option<u32>,
+    #[serde(default)]
+    pub check_every_mins: u64,
 }
 
 #[derive(Debug, Clone, Deserialize)]
