@@ -197,20 +197,12 @@ impl Cli {
                 }
             }
             Command::Status { target } => {
-                let (client, key) = ctx.resolve(&target)?;
-                let body: Value = client
-                    .request(
-                        reqwest::Method::GET,
-                        &format!("/instances/{key}/status"),
-                        None,
-                    )
+                let body = ctx
+                    .call(&target, reqwest::Method::GET, "status", None)
                     .await?;
                 println!("{}", serde_json::to_string_pretty(&body)?);
             }
-            Command::Start { target } => {
-                let (client, key) = ctx.resolve(&target)?;
-                client.post_ok(&format!("/instances/{key}/start")).await?
-            }
+            Command::Start { target } => ctx.post_ok(&target, "start").await?,
             Command::Stop {
                 target,
                 all: _, // no target means all
@@ -243,11 +235,10 @@ impl Cli {
                     }
                     return Ok(());
                 };
-                let (client, key) = ctx.resolve(&target)?;
                 if !at_round_end {
-                    client.post_ok(&format!("/instances/{key}/stop")).await?;
-                    return Ok(());
+                    return ctx.post_ok(&target, "stop").await;
                 }
+                let (client, key) = ctx.resolve(&target)?;
                 // a separate route, so an older daemon answers 404 instead of stopping now
                 client
                     .request(
@@ -291,10 +282,7 @@ impl Cli {
                     }
                     return Ok(());
                 };
-                let (client, key) = ctx.resolve(&target)?;
-                client
-                    .post_ok(&format!("/instances/{key}/cancel-stop"))
-                    .await?
+                ctx.post_ok(&target, "cancel-stop").await?
             }
             Command::Shutdown {
                 at_round_end,
@@ -305,7 +293,10 @@ impl Cli {
             } => {
                 let (_, client) = ctx.pick_single()?;
                 if cancel {
-                    client.post_ok("/cancel-shutdown").await?;
+                    client
+                        .request(reqwest::Method::POST, "/cancel-shutdown", None)
+                        .await?;
+                    println!("ok");
                     return Ok(());
                 }
                 if at_round_end {
@@ -332,7 +323,6 @@ impl Cli {
                 reason,
                 at_round_end,
             } => {
-                let (client, key) = ctx.resolve(&target)?;
                 // a separate route, so an older daemon answers 404 instead of restarting now
                 let route = if at_round_end {
                     "restart-at-round-end"
@@ -340,46 +330,21 @@ impl Cli {
                     "restart"
                 };
                 let body = reason.map(|r| serde_json::json!({ "reason": r }));
-                client
-                    .request(
-                        reqwest::Method::POST,
-                        &format!("/instances/{key}/{route}"),
-                        body,
-                    )
+                ctx.call(&target, reqwest::Method::POST, route, body)
                     .await?;
                 println!("ok");
             }
-            Command::CancelRestart { target } => {
-                let (client, key) = ctx.resolve(&target)?;
-                client
-                    .post_ok(&format!("/instances/{key}/cancel-restart"))
-                    .await?
-            }
-            Command::ForceRestart { target } => {
-                let (client, key) = ctx.resolve(&target)?;
-                client
-                    .post_ok(&format!("/instances/{key}/force-restart"))
-                    .await?
-            }
+            Command::CancelRestart { target } => ctx.post_ok(&target, "cancel-restart").await?,
+            Command::ForceRestart { target } => ctx.post_ok(&target, "force-restart").await?,
             Command::Update { target } => {
-                let (client, key) = ctx.resolve(&target)?;
-                let body: Value = client
-                    .request(
-                        reqwest::Method::POST,
-                        &format!("/instances/{key}/update"),
-                        None,
-                    )
+                let body = ctx
+                    .call(&target, reqwest::Method::POST, "update", None)
                     .await?;
                 print_update_outcome(&body);
             }
             Command::Rollback { target } => {
-                let (client, key) = ctx.resolve(&target)?;
-                let body: Value = client
-                    .request(
-                        reqwest::Method::POST,
-                        &format!("/instances/{key}/rollback"),
-                        None,
-                    )
+                let body = ctx
+                    .call(&target, reqwest::Method::POST, "rollback", None)
                     .await?;
                 let version = |k: &str| {
                     body.get(k)
@@ -394,24 +359,17 @@ impl Cli {
                     version("from")
                 );
             }
-            Command::Silence { target } => {
-                let (client, key) = ctx.resolve(&target)?;
-                client.post_ok(&format!("/instances/{key}/silence")).await?
-            }
-            Command::Unsilence { target } => {
-                let (client, key) = ctx.resolve(&target)?;
-                client
-                    .post_ok(&format!("/instances/{key}/unsilence"))
-                    .await?
-            }
+            Command::Silence { target } => ctx.post_ok(&target, "silence").await?,
+            Command::Unsilence { target } => ctx.post_ok(&target, "unsilence").await?,
             Command::History {
                 target,
                 limit,
                 output,
             } => {
-                let (client, key) = ctx.resolve(&target)?;
-                let path = format!("/instances/{key}/history?limit={limit}");
-                let body: Value = client.request(reqwest::Method::GET, &path, None).await?;
+                let route = format!("history?limit={limit}");
+                let body = ctx
+                    .call(&target, reqwest::Method::GET, &route, None)
+                    .await?;
                 print_history(&body, output);
             }
             Command::Logs { target, follow: _ } => {
@@ -556,6 +514,27 @@ impl DaemonCtx {
         })?;
         let client = self.daemons.get(name).expect("selected must exist");
         Ok((client, target.to_string()))
+    }
+
+    // a request to `/instances/{key}/{route}` of the daemon `target` names
+    async fn call(
+        &self,
+        target: &str,
+        method: reqwest::Method,
+        route: &str,
+        body: Option<Value>,
+    ) -> Result<Value, Box<dyn std::error::Error>> {
+        let (client, key) = self.resolve(target)?;
+        client
+            .request(method, &format!("/instances/{key}/{route}"), body)
+            .await
+    }
+
+    async fn post_ok(&self, target: &str, route: &str) -> Result<(), Box<dyn std::error::Error>> {
+        self.call(target, reqwest::Method::POST, route, None)
+            .await?;
+        println!("ok");
+        Ok(())
     }
 
     fn names_joined(&self) -> String {
@@ -962,11 +941,7 @@ impl HttpClient {
         path: &str,
         body: Option<Value>,
     ) -> Result<Value, Box<dyn std::error::Error>> {
-        let url = format!("{}{}", self.base.trim_end_matches('/'), path);
-        let mut req = self
-            .client
-            .request(method, &url)
-            .header(AUTHORIZATION, format!("Bearer {}", self.token));
+        let mut req = self.build(method, path);
         if let Some(b) = body {
             req = req.json(&b);
         }
@@ -991,11 +966,7 @@ impl HttpClient {
         path: &str,
         body: Option<Value>,
     ) -> Result<(reqwest::StatusCode, String), Box<dyn std::error::Error>> {
-        let url = format!("{}{}", self.base.trim_end_matches('/'), path);
-        let mut req = self
-            .client
-            .post(&url)
-            .header(AUTHORIZATION, format!("Bearer {}", self.token));
+        let mut req = self.build(reqwest::Method::POST, path);
         if let Some(b) = body {
             req = req.json(&b);
         }
@@ -1004,18 +975,16 @@ impl HttpClient {
         Ok((status, res.text().await?))
     }
 
-    async fn post_ok(&self, path: &str) -> Result<(), Box<dyn std::error::Error>> {
-        let _ = self.request(reqwest::Method::POST, path, None).await?;
-        println!("ok");
-        Ok(())
+    fn build(&self, method: reqwest::Method, path: &str) -> reqwest::RequestBuilder {
+        let url = format!("{}{}", self.base.trim_end_matches('/'), path);
+        self.client
+            .request(method, url)
+            .header(AUTHORIZATION, format!("Bearer {}", self.token))
     }
 
     async fn stream_sse(&self, path: &str) -> Result<(), Box<dyn std::error::Error>> {
-        let url = format!("{}{}", self.base.trim_end_matches('/'), path);
         let res = self
-            .client
-            .get(&url)
-            .header(AUTHORIZATION, format!("Bearer {}", self.token))
+            .build(reqwest::Method::GET, path)
             .header(reqwest::header::ACCEPT, "text/event-stream")
             .send()
             .await?;
