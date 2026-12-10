@@ -52,9 +52,17 @@ docker compose exec cerberus cerberus list
 |---|---|---|
 | `cerberus` | 5000 | the watchdog and its HTTP API |
 | `cerberus` | 1212 (TCP and UDP) | the game server, which runs inside the cerberus container |
-| `prometheus` | 9090 | scrapes cerberus's metrics and evaluates the alert rules |
-| `loki` | 3100 | stores logs, if you enable `[logging.loki]` |
-| `grafana` | 3000 | dashboards; anonymous admin, no login |
+| `prometheus` | 9090, this host only | scrapes cerberus's metrics and evaluates the alert rules |
+| `loki` | 3100, this host only | stores logs, if you enable `[logging.loki]` |
+| `grafana` | 3000, this host only | dashboards; anonymous admin, no login |
+
+Prometheus, Loki and Grafana listen on `127.0.0.1` only: Grafana lets anyone in as an admin, and with it read every server's logs. To open them from your own machine, tunnel the ports over SSH:
+
+```bash
+ssh -L 3000:localhost:3000 -L 9090:localhost:9090 you@your-server
+```
+
+and browse to `http://localhost:3000`. To put Grafana on the network instead, give it real logins first: drop the `GF_AUTH_ANONYMOUS_*` and `GF_AUTH_DISABLE_LOGIN_FORM` settings and set an admin password.
 
 Game servers run as processes inside the cerberus container, so their ports are published on the `cerberus` service. Add a port mapping there for every server you configure.
 
