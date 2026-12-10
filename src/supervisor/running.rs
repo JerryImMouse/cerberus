@@ -34,6 +34,8 @@ pub(super) struct Process {
     pub(super) started_at: Instant,
     pub(super) pid: u32,
     pub(super) tmpdir: Option<String>,
+    // stopped not answering: a graceful stop would only wait for nothing
+    pub(super) hung: bool,
     wait: JoinHandle<io::Result<ExitStatus>>,
     stop: CancellationToken,
     kill: CancellationToken,
@@ -165,6 +167,7 @@ impl Inner {
             started_at,
             pid,
             tmpdir,
+            hung: false,
             wait,
             stop,
             kill,
@@ -327,6 +330,10 @@ impl Inner {
     // SIGTERM instead: the instance provider waits its own grace period and only
     // then SIGKILLs.
     async fn graceful_or_kill(&self, proc: &mut Process, reason: &str) {
+        if proc.hung {
+            proc.kill().await;
+            return;
+        }
         if !self.send_shutdown_notification(reason).await {
             tracing::info!(instance = %self.key, "no graceful /shutdown; sending SIGTERM");
             proc.stop.cancel();

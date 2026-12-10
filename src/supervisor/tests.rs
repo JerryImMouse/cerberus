@@ -1251,6 +1251,8 @@ async fn stop_does_not_wait_for_a_dump() {
         .expect("stop waited for the dump")
         .unwrap();
     assert!(harness::stopped(&h.sup.status().await));
+    // it's known to be hung, so no graceful stop to wait out first
+    assert_eq!(h.ended_by(), ["sigkill"]);
     // the clean-up runs just after stop is answered
     let deadline = std::time::Instant::now() + Duration::from_secs(5);
     loop {
