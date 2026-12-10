@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Cerberus\n"
-"POT-Creation-Date: 2026-12-10T19:30:04+05:00\n"
+"POT-Creation-Date: 2026-12-10T19:46:53+05:00\n"
 "PO-Revision-Date: 2026-12-06T23:34:46+05:00\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -162,13 +162,15 @@ msgstr "Почему cerberus, а не SS14.Watchdog?"
 
 #: src/introduction.md:11
 msgid ""
-"Both restart a server that crashes or stops sending heartbeats, install "
-"builds from a Robust.Cdn manifest, and tell Discord when something goes "
-"wrong. Cerberus is for you if you also want:"
+"Both restart a server that crashes or stops sending heartbeats, can dump a "
+"hung server's memory before killing it, install builds from a Robust.Cdn "
+"manifest, and tell Discord when something goes wrong. Cerberus is for you if "
+"you also want:"
 msgstr ""
 "Оба перезапускают сервер, который упал или перестал присылать heartbeat, "
-"ставят сборки из манифеста Robust.Cdn и пишут в Discord, когда что-то пошло "
-"не так. Cerberus подойдёт вам, если вы хотите ещё и:"
+"умеют снять дамп памяти зависшего сервера, прежде чем убить его, ставят "
+"сборки из манифеста Robust.Cdn и пишут в Discord, когда что-то пошло не так. "
+"Cerberus подойдёт вам, если вы хотите ещё и:"
 
 #: src/introduction.md:13
 msgid ""
@@ -256,22 +258,18 @@ msgstr ""
 "останавливается сам, и вместо этого дожидается конца раунда;"
 
 #: src/introduction.md:24
-msgid "a memory dump of a server that hangs (`DumpOnTimeout`);"
-msgstr "дамп памяти зависшего сервера (`DumpOnTimeout`);"
-
-#: src/introduction.md:25
 msgid "Windows: cerberus is built and tested on Linux;"
 msgstr "Windows: cerberus собирается и тестируется на Linux;"
 
-#: src/introduction.md:26
+#: src/introduction.md:25
 msgid "the watchdog the Space Wizards maintain and document."
 msgstr "watchdog, который поддерживают и документируют Space Wizards."
 
-#: src/introduction.md:28
+#: src/introduction.md:27
 msgid "How this book is organised"
 msgstr "Как устроена эта книга"
 
-#: src/introduction.md:30
+#: src/introduction.md:29
 msgid ""
 "[Getting started](getting-started/docker.md) gets a server running, with "
 "Docker or without, and sets up the CLI on your own machine."
@@ -279,7 +277,7 @@ msgstr ""
 "[Начало работы](getting-started/docker.md) помогает запустить сервер, с "
 "Docker или без, и настроить CLI на своём компьютере."
 
-#: src/introduction.md:32
+#: src/introduction.md:31
 msgid ""
 "[Running servers](configuration/overview.md) covers the config file and what "
 "cerberus does with your servers: how it restarts them, how updates and "
@@ -290,7 +288,7 @@ msgstr ""
 "устроены обновления и откаты, как перезагрузить конфиг или остановить "
 "cerberus."
 
-#: src/introduction.md:34
+#: src/introduction.md:33
 msgid ""
 "[Keeping an eye on it](monitoring/history.md) is about knowing what your "
 "servers are doing: history, notifications, metrics and dashboards."
@@ -298,7 +296,7 @@ msgstr ""
 "[Наблюдение](monitoring/history.md) - о том, как знать, что происходит с "
 "серверами: история, уведомления, метрики и дашборды."
 
-#: src/introduction.md:36
+#: src/introduction.md:35
 msgid ""
 "The [reference](reference/cli.md) lists every CLI command, HTTP route and "
 "config key."
@@ -306,11 +304,11 @@ msgstr ""
 "В [справочнике](reference/cli.md) перечислены все команды CLI, HTTP-маршруты "
 "и ключи конфигурации."
 
-#: src/introduction.md:38
+#: src/introduction.md:37
 msgid "Getting help"
 msgstr "Где спросить"
 
-#: src/introduction.md:40
+#: src/introduction.md:39
 msgid ""
 "Cerberus lives at [github.com/centcom/cerberus](https://github.com/centcom/"
 "cerberus). Report bugs and ask questions in its issues. Every page here has "
@@ -321,7 +319,7 @@ msgstr ""
 "странице что-то неверно или непонятно, справа вверху есть кнопка "
 "редактирования."
 
-#: src/introduction.md:42
+#: src/introduction.md:41
 msgid ""
 "Want to help with the code or the translation? [CONTRIBUTING.md](https://"
 "github.com/centcom/cerberus/blob/master/CONTRIBUTING.md) has what you need "

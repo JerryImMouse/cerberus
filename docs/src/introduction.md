@@ -8,7 +8,7 @@ It does the same job as the official [SS14.Watchdog](https://github.com/space-wi
 
 ## Why cerberus and not SS14.Watchdog?
 
-Both restart a server that crashes or stops sending heartbeats, install builds from a Robust.Cdn manifest, and tell Discord when something goes wrong. Cerberus is for you if you also want:
+Both restart a server that crashes or stops sending heartbeats, can dump a hung server's memory before killing it, install builds from a Robust.Cdn manifest, and tell Discord when something goes wrong. Cerberus is for you if you also want:
 
 - **Docker.** Cerberus ships as an image with the .NET runtime inside, plus a compose file with Prometheus, Loki and Grafana. SS14.Watchdog is built from source with the .NET SDK.
 - **A server that keeps trying.** A server that keeps crashing backs off and is retried for as long as it takes. SS14.Watchdog restarts a crashed server at once, and after three failed starts in a row it waits for a new build.
@@ -21,7 +21,6 @@ Stay with SS14.Watchdog if you need:
 
 - updates from Git, Jenkins, a local folder or the Dummy provider: cerberus installs from a manifest only;
 - game servers that keep running while the watchdog itself restarts (`PersistServers`): cerberus stops its servers when it stops, and waits for the end of the round instead;
-- a memory dump of a server that hangs (`DumpOnTimeout`);
 - Windows: cerberus is built and tested on Linux;
 - the watchdog the Space Wizards maintain and document.
 
