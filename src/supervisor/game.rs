@@ -1,6 +1,27 @@
-use serde::Deserialize;
+use std::{
+    sync::{Arc, Mutex},
+    time::Duration,
+};
+
+use serde::{Deserialize, Serialize};
+use tokio_util::sync::{CancellationToken, DropGuard};
 
 use super::Inner;
+
+const WATCH_EVERY: Duration = if cfg!(test) {
+    Duration::from_millis(20)
+} else {
+    Duration::from_secs(5)
+};
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Game {
+    pub players: u64,
+    pub round_id: Option<u64>,
+    pub round: &'static str,
+}
+
+pub(super) type GameSlot = Arc<Mutex<Option<Game>>>;
 
 impl Inner {
     pub(super) async fn send_shutdown_notification(&self, reason: &str) -> bool {
@@ -38,6 +59,31 @@ impl Inner {
         }
     }
 
+    // polls /status off the supervisor's loop, so a hung server can't hold it up
+    pub(super) fn watch_game(&self) -> Option<DropGuard> {
+        let slot = self.game.clone();
+        *slot.lock().expect("game lock poisoned") = None;
+        let port = self.game_port()?;
+        let client = self.game_client.clone();
+        let stop = CancellationToken::new();
+        let stopped = stop.clone();
+        tokio::spawn(async move {
+            loop {
+                let game = fetch_game_status(&client, port)
+                    .await
+                    .ok()
+                    .map(|s| s.game());
+                *slot.lock().expect("game lock poisoned") = game;
+                tokio::select! {
+                    _ = stopped.cancelled() => break,
+                    _ = tokio::time::sleep(WATCH_EVERY) => {}
+                }
+            }
+            *slot.lock().expect("game lock poisoned") = None;
+        });
+        Some(stop.drop_guard())
+    }
+
     pub(super) async fn round_over(&self) -> bool {
         let Some(port) = self.game_port() else {
             return false;
@@ -56,9 +102,24 @@ impl Inner {
 struct GameStatus {
     players: u64,
     run_level: u64,
+    #[serde(default)]
+    round_id: Option<u64>,
 }
 
 impl GameStatus {
+    fn game(&self) -> Game {
+        let round = match self.run_level {
+            0 => "lobby",
+            1 => "in_round",
+            _ => "post_round",
+        };
+        Game {
+            players: self.players,
+            round_id: self.round_id,
+            round,
+        }
+    }
+
     // run_level 0 is the pre-round lobby
     fn round_over(&self) -> bool {
         self.run_level == 0 || self.players == 0
@@ -84,7 +145,14 @@ mod test {
 
     #[test]
     fn round_over_in_lobby_or_when_empty() {
-        let over = |players, run_level| GameStatus { players, run_level }.round_over();
+        let over = |players, run_level| {
+            GameStatus {
+                players,
+                run_level,
+                round_id: None,
+            }
+            .round_over()
+        };
         assert!(over(30, 0));
         assert!(over(0, 1));
         assert!(over(0, 2));
@@ -108,6 +176,17 @@ mod test {
                 .await
                 .unwrap()
                 .round_over()
+        );
+        let with_round =
+            stub_game_server(r#"{"name":"x","players":7,"run_level":2,"round_id":41}"#).await;
+        let game = fetch_game_status(&client, with_round).await.unwrap().game();
+        assert_eq!(
+            game,
+            Game {
+                players: 7,
+                round_id: Some(41),
+                round: "post_round"
+            }
         );
         let garbage = stub_game_server("not json").await;
         assert!(fetch_game_status(&client, garbage).await.is_err());

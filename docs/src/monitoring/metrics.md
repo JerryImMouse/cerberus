@@ -12,6 +12,8 @@
 | `cerberus_instance_backoff_seconds` | gauge | Seconds until the next start after a failure; 0 otherwise. |
 | `cerberus_instance_failures` | gauge | Failures in a row, while backing off or failed. |
 | `cerberus_instance_silenced` | gauge | 1 if the server's output is kept out of the logs. |
+| `cerberus_instance_players` | gauge | Players on the server, from its own `/status`. Missing while it isn't running or doesn't answer, and without `api.port`. |
+| `cerberus_instance_round_id` | gauge | The current round's id, from the same place. |
 | `cerberus_instance_starts_total` | counter | Process starts. |
 | `cerberus_instance_crashes_total` | counter | Exits with an error or a signal. |
 | `cerberus_instance_clean_exits_total` | counter | Exits with status 0, such as an in-game `shutdown`. |
@@ -25,6 +27,12 @@ The counters come from the history in the database, so they keep counting across
 
 ```promql
 sum(cerberus_instance_state{state=~"backoff|failed"})
+```
+
+everyone playing across your servers:
+
+```promql
+sum(cerberus_instance_players)
 ```
 
 and the current version of each:

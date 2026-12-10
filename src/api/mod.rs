@@ -247,6 +247,16 @@ async fn metrics(State(state): State<AppState>) -> impl IntoResponse {
         "# HELP cerberus_instance_info Name and installed version of each instance; value is always 1."
     );
     let _ = writeln!(buf, "# TYPE cerberus_instance_info gauge");
+    let _ = writeln!(
+        buf,
+        "# HELP cerberus_instance_players Players on the server, from its own /status; absent when it doesn't answer."
+    );
+    let _ = writeln!(buf, "# TYPE cerberus_instance_players gauge");
+    let _ = writeln!(
+        buf,
+        "# HELP cerberus_instance_round_id The current round's id, from the server's /status; absent when unknown."
+    );
+    let _ = writeln!(buf, "# TYPE cerberus_instance_round_id gauge");
 
     for (key, sup) in state.watchdog.iter() {
         let label = format!("key=\"{}\"", escape(key));
@@ -291,6 +301,15 @@ async fn metrics(State(state): State<AppState>) -> impl IntoResponse {
             Status::Stopped => (0, 0, -1, 0, 0),
         };
 
+        if let Status::Running {
+            game: Some(game), ..
+        } = &status
+        {
+            let _ = writeln!(buf, "cerberus_instance_players{{{label}}} {}", game.players);
+            if let Some(id) = game.round_id {
+                let _ = writeln!(buf, "cerberus_instance_round_id{{{label}}} {id}");
+            }
+        }
         let _ = writeln!(buf, "cerberus_instance_up{{{label}}} {up}");
         let _ = writeln!(buf, "cerberus_instance_uptime_seconds{{{label}}} {uptime}");
         let _ = writeln!(
@@ -1045,6 +1064,7 @@ mod test {
                 uptime_secs: 0,
                 last_ping_secs_ago: None,
                 restart_at_round_end: None,
+                game: None,
             },
             Status::Backoff {
                 wait_secs: 0,

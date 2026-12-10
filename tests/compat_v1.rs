@@ -187,6 +187,7 @@ fn v1_status_json_is_unchanged() {
                 uptime_secs: 0,
                 last_ping_secs_ago: None,
                 restart_at_round_end: None,
+                game: None,
             },
             "running",
             &[
@@ -195,6 +196,7 @@ fn v1_status_json_is_unchanged() {
                 "uptime_secs",
                 "last_ping_secs_ago",
                 "restart_at_round_end",
+                "game",
             ],
         ),
         (

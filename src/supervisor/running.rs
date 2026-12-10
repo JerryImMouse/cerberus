@@ -63,6 +63,7 @@ impl Inner {
             Ok(proc) => proc,
             Err(reason) => return RunOutcome::SpawnFailed(reason),
         };
+        let _watching = self.watch_game();
 
         // snapshot heartbeat_timeout: a mid-run reload never shifts the goalposts on a running process
         let timeout_secs = self.server().heartbeat_timeout;

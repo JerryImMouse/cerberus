@@ -58,10 +58,7 @@
           "type": "prometheus",
           "uid": "${datasource}"
         },
-        "target": {
-          "refId": "Anno",
-          "expr": "sum by (key) (changes(cerberus_instance_rollbacks_total{key=~\"$instance\"}[2m])) > 0"
-        },
+        "expr": "sum by (key) (changes(cerberus_instance_rollbacks_total{key=~\"$instance\"}[1m])) > 0",
         "step": "60s",
         "titleFormat": "Rollback",
         "textFormat": "{{key}} rolled back",
@@ -554,6 +551,17 @@
           "range": false,
           "instant": true,
           "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (key) (cerberus_instance_players{key=~\"$instance\"})",
+          "refId": "G",
+          "range": false,
+          "instant": true,
+          "format": "table"
         }
       ],
       "transformations": [
@@ -576,11 +584,12 @@
               "key": 0,
               "name": 1,
               "state": 2,
-              "version": 3,
-              "Value #C": 4,
-              "Value #D": 5,
-              "Value #E": 6,
-              "Value #F": 7
+              "Value #G": 3,
+              "version": 4,
+              "Value #C": 5,
+              "Value #D": 6,
+              "Value #E": 7,
+              "Value #F": 8
             },
             "renameByName": {
               "key": "Server",
@@ -590,7 +599,8 @@
               "Value #C": "Uptime",
               "Value #D": "Last ping",
               "Value #E": "Failures in a row",
-              "Value #F": "Crashes (24h)"
+              "Value #F": "Crashes (24h)",
+              "Value #G": "Players"
             }
           }
         }

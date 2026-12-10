@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Cerberus\n"
-"POT-Creation-Date: 2026-12-10T19:53:59+05:00\n"
+"POT-Creation-Date: 2026-12-10T20:04:28+05:00\n"
 "PO-Revision-Date: 2026-12-06T23:34:46+05:00\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -1560,7 +1560,7 @@ msgstr "`starting`"
 msgid "Being started."
 msgstr "Запускается."
 
-#: src/operating/supervision.md:10 src/reference/http-api.md:64
+#: src/operating/supervision.md:10 src/reference/http-api.md:65
 msgid "`running`"
 msgstr "`running`"
 
@@ -1580,7 +1580,7 @@ msgstr "`stopping`"
 msgid "Being stopped or restarted."
 msgstr "Останавливается или перезапускается."
 
-#: src/operating/supervision.md:12 src/reference/http-api.md:65
+#: src/operating/supervision.md:12 src/reference/http-api.md:66
 msgid "`backoff`"
 msgstr "`backoff`"
 
@@ -1588,7 +1588,7 @@ msgstr "`backoff`"
 msgid "Crashed or lost its heartbeat; waiting before the next start."
 msgstr "Упал или потерял heartbeat; ждёт перед следующим запуском."
 
-#: src/operating/supervision.md:13 src/reference/http-api.md:66
+#: src/operating/supervision.md:13 src/reference/http-api.md:67
 msgid "`failed`"
 msgstr "`failed`"
 
@@ -2330,32 +2330,32 @@ msgstr ""
 msgid "Seeing where you are"
 msgstr "Как посмотреть, что установлено"
 
-#: src/operating/rollback.md:48 src/reference/http-api.md:56
+#: src/operating/rollback.md:48 src/reference/http-api.md:57
 msgid "\"builds\""
 msgstr "\"builds\""
 
-#: src/operating/rollback.md:49 src/reference/http-api.md:56
+#: src/operating/rollback.md:49 src/reference/http-api.md:57
 msgid "\"current\""
 msgstr "\"current\""
 
-#: src/operating/rollback.md:49 src/reference/http-api.md:56
+#: src/operating/rollback.md:49 src/reference/http-api.md:57
 msgid "\"3b07e15\""
 msgstr "\"3b07e15\""
 
-#: src/operating/rollback.md:50 src/reference/http-api.md:56
+#: src/operating/rollback.md:50 src/reference/http-api.md:57
 msgid "\"previous\""
 msgstr "\"previous\""
 
 #: src/operating/rollback.md:50 src/operating/rollback.md:51
-#: src/reference/http-api.md:52 src/reference/http-api.md:56
+#: src/reference/http-api.md:52 src/reference/http-api.md:57
 msgid "\"4f2a91c\""
 msgstr "\"4f2a91c\""
 
-#: src/operating/rollback.md:51 src/reference/http-api.md:56
+#: src/operating/rollback.md:51 src/reference/http-api.md:57
 msgid "\"skipped\""
 msgstr "\"skipped\""
 
-#: src/operating/rollback.md:52 src/reference/http-api.md:56
+#: src/operating/rollback.md:52 src/reference/http-api.md:57
 msgid "\"pinned\""
 msgstr "\"pinned\""
 
@@ -2377,12 +2377,12 @@ msgstr ""
 "Cerberus заново читает `cerberus.toml` и применяет всё, что можно применить, "
 "не трогая работающее."
 
-#: src/operating/reload.md:11 src/reference/http-api.md:78
+#: src/operating/reload.md:11 src/reference/http-api.md:81
 msgid "\"applied\""
 msgstr "\"applied\""
 
 #: src/operating/reload.md:11 src/reference/http-api.md:48
-#: src/reference/http-api.md:87
+#: src/reference/http-api.md:90
 msgid "\"mymain\""
 msgstr "\"mymain\""
 
@@ -3040,7 +3040,8 @@ msgstr "`cerberus_instance_up`"
 #: src/monitoring/metrics.md:9 src/monitoring/metrics.md:10
 #: src/monitoring/metrics.md:11 src/monitoring/metrics.md:12
 #: src/monitoring/metrics.md:13 src/monitoring/metrics.md:14
-#: src/monitoring/metrics.md:20
+#: src/monitoring/metrics.md:15 src/monitoring/metrics.md:16
+#: src/monitoring/metrics.md:22
 msgid "gauge"
 msgstr "gauge"
 
@@ -3114,67 +3115,87 @@ msgid "1 if the server's output is kept out of the logs."
 msgstr "1, если вывод сервера не попадает в логи."
 
 #: src/monitoring/metrics.md:15
+msgid "`cerberus_instance_players`"
+msgstr "`cerberus_instance_players`"
+
+#: src/monitoring/metrics.md:15
+msgid ""
+"Players on the server, from its own `/status`. Missing while it isn't "
+"running or doesn't answer, and without `api.port`."
+msgstr ""
+"Игроки на сервере, по его собственному `/status`. Метрики нет, пока сервер "
+"не запущен или не отвечает, а также без `api.port`."
+
+#: src/monitoring/metrics.md:16
+msgid "`cerberus_instance_round_id`"
+msgstr "`cerberus_instance_round_id`"
+
+#: src/monitoring/metrics.md:16
+msgid "The current round's id, from the same place."
+msgstr "Номер текущего раунда, оттуда же."
+
+#: src/monitoring/metrics.md:17
 msgid "`cerberus_instance_starts_total`"
 msgstr "`cerberus_instance_starts_total`"
 
-#: src/monitoring/metrics.md:15 src/monitoring/metrics.md:16
 #: src/monitoring/metrics.md:17 src/monitoring/metrics.md:18
-#: src/monitoring/metrics.md:19
+#: src/monitoring/metrics.md:19 src/monitoring/metrics.md:20
+#: src/monitoring/metrics.md:21
 msgid "counter"
 msgstr "counter"
 
-#: src/monitoring/metrics.md:15
+#: src/monitoring/metrics.md:17
 msgid "Process starts."
 msgstr "Запуски процесса."
 
-#: src/monitoring/metrics.md:16
+#: src/monitoring/metrics.md:18
 msgid "`cerberus_instance_crashes_total`"
 msgstr "`cerberus_instance_crashes_total`"
 
-#: src/monitoring/metrics.md:16
+#: src/monitoring/metrics.md:18
 msgid "Exits with an error or a signal."
 msgstr "Выходы с ошибкой или от сигнала."
 
-#: src/monitoring/metrics.md:17
+#: src/monitoring/metrics.md:19
 msgid "`cerberus_instance_clean_exits_total`"
 msgstr "`cerberus_instance_clean_exits_total`"
 
-#: src/monitoring/metrics.md:17
+#: src/monitoring/metrics.md:19
 msgid "Exits with status 0, such as an in-game `shutdown`."
 msgstr "Выходы с кодом 0, например внутриигровой `shutdown`."
 
-#: src/monitoring/metrics.md:18
+#: src/monitoring/metrics.md:20
 msgid "`cerberus_instance_heartbeat_lost_total`"
 msgstr "`cerberus_instance_heartbeat_lost_total`"
 
-#: src/monitoring/metrics.md:18
+#: src/monitoring/metrics.md:20
 msgid "Times a server was killed for missing heartbeats."
 msgstr "Сколько раз сервер убили за пропавшие heartbeat."
 
-#: src/monitoring/metrics.md:19
+#: src/monitoring/metrics.md:21
 msgid "`cerberus_instance_rollbacks_total`"
 msgstr "`cerberus_instance_rollbacks_total`"
 
-#: src/monitoring/metrics.md:19
+#: src/monitoring/metrics.md:21
 msgid "Rollbacks, by an operator or automatic."
 msgstr "Откаты, ручные или автоматические."
 
-#: src/monitoring/metrics.md:20
+#: src/monitoring/metrics.md:22
 msgid "`cerberus_build_info`"
 msgstr "`cerberus_build_info`"
 
-#: src/monitoring/metrics.md:20
+#: src/monitoring/metrics.md:22
 msgid "Always 1, with cerberus's own `version`."
 msgstr "Всегда 1, с версией самого cerberus в `version`."
 
-#: src/monitoring/metrics.md:22
+#: src/monitoring/metrics.md:24
 msgid ""
 "The counters come from the history in the database, so they keep counting "
 "across daemon restarts."
 msgstr ""
 "Счётчики берутся из истории в базе, поэтому переживают перезапуски демона."
 
-#: src/monitoring/metrics.md:24
+#: src/monitoring/metrics.md:26
 msgid ""
 "`cerberus_instance_up` can't tell a server you stopped from one that keeps "
 "crashing; `cerberus_instance_state` can. To count servers that should be "
@@ -3184,7 +3205,7 @@ msgstr ""
 "что падает раз за разом, а `cerberus_instance_state` отличит. Сколько "
 "серверов должны работать, но не работают:"
 
-#: src/monitoring/metrics.md:26
+#: src/monitoring/metrics.md:28
 msgid ""
 "```promql\n"
 "sum(cerberus_instance_state{state=~\"backoff|failed\"})\n"
@@ -3194,7 +3215,11 @@ msgstr ""
 "sum(cerberus_instance_state{state=~\"backoff|failed\"})\n"
 "```"
 
-#: src/monitoring/metrics.md:30
+#: src/monitoring/metrics.md:32
+msgid "everyone playing across your servers:"
+msgstr "сколько всего людей играет на ваших серверах:"
+
+#: src/monitoring/metrics.md:38
 msgid "and the current version of each:"
 msgstr "и текущая версия каждого:"
 
@@ -3214,25 +3239,27 @@ msgstr ""
 msgid ""
 "**Cerberus overview** shows every server: how many run, are down or stopped; "
 "crashes, lost heartbeats and rollbacks over the last day; a table with each "
-"server's state, version, uptime and last heartbeat; a timeline of states; "
-"and failures and starts over time. Rollbacks appear as annotations. Click a "
-"server in the table to open it."
+"server's state, players, version, uptime and last heartbeat; a timeline of "
+"states; and failures and starts over time. Rollbacks appear as annotations. "
+"Click a server in the table to open it."
 msgstr ""
 "**Cerberus overview** показывает все серверы: сколько работает, лежит или "
 "остановлено; падения, потери heartbeat и откаты за сутки; таблицу с "
-"состоянием, версией, аптаймом и последним heartbeat каждого сервера; шкалу "
-"состояний; сбои и запуски во времени. Откаты отмечены аннотациями. Щёлкните "
-"по серверу в таблице, чтобы открыть его дашборд."
+"состоянием, игроками, версией, аптаймом и последним heartbeat каждого "
+"сервера; шкалу состояний; сбои и запуски во времени. Откаты отмечены "
+"аннотациями. Щёлкните по серверу в таблице, чтобы открыть его дашборд."
 
 #: src/monitoring/grafana.md:9
 msgid ""
 "**Cerberus instance** shows one server: its state, version and uptime, the "
-"same timeline and charts, and its logs from Loki. The logs need "
-"[`[logging.loki]`](../configuration/logging.md#loki) enabled."
+"same timeline and charts, its players over time with a mark at each new "
+"round, and its logs from Loki. The logs need [`[logging.loki]`](../"
+"configuration/logging.md#loki) enabled."
 msgstr ""
 "**Cerberus instance** показывает один сервер: состояние, версию и аптайм, ту "
-"же шкалу и графики и его логи из Loki. Для логов нужен включённый "
-"[`[logging.loki]`](../configuration/logging.md#loki)."
+"же шкалу и графики, число игроков во времени с отметкой о каждом новом "
+"раунде и его логи из Loki. Для логов нужен включённый [`[logging.loki]`](../"
+"configuration/logging.md#loki)."
 
 #: src/monitoring/grafana.md:11
 msgid ""
@@ -3650,7 +3677,7 @@ msgid "`GET /health`"
 msgstr "`GET /health`"
 
 #: src/reference/http-api.md:15 src/reference/http-api.md:16
-#: src/reference/http-api.md:67 src/reference/config.md:16
+#: src/reference/http-api.md:68 src/reference/config.md:16
 #: src/reference/config.md:37 src/reference/config.md:43
 #: src/reference/config.md:44 src/reference/config.md:57
 #: src/reference/config.md:71
@@ -3961,44 +3988,78 @@ msgstr "\"last_ping_secs_ago\""
 msgid "\"restart_at_round_end\""
 msgstr "\"restart_at_round_end\""
 
-#: src/reference/http-api.md:60
+#: src/reference/http-api.md:56
+msgid "\"game\""
+msgstr "\"game\""
+
+#: src/reference/http-api.md:56
+msgid "\"players\""
+msgstr "\"players\""
+
+#: src/reference/http-api.md:56
+msgid "\"round_id\""
+msgstr "\"round_id\""
+
+#: src/reference/http-api.md:56
+msgid "\"round\""
+msgstr "\"round\""
+
+#: src/reference/http-api.md:56
+msgid "\"in_round\""
+msgstr "\"in_round\""
+
+#: src/reference/http-api.md:61
 msgid "`state` decides the other fields:"
 msgstr "Остальные поля зависят от `state`:"
 
-#: src/reference/http-api.md:62
+#: src/reference/http-api.md:63
 msgid "`state`"
 msgstr "`state`"
 
-#: src/reference/http-api.md:62
+#: src/reference/http-api.md:63
 msgid "Fields"
 msgstr "Поля"
 
-#: src/reference/http-api.md:64
-msgid ""
-"`pid`, `version`, `uptime_secs`, `last_ping_secs_ago`, `restart_at_round_end`"
-msgstr ""
-"`pid`, `version`, `uptime_secs`, `last_ping_secs_ago`, `restart_at_round_end`"
-
 #: src/reference/http-api.md:65
+msgid ""
+"`pid`, `version`, `uptime_secs`, `last_ping_secs_ago`, "
+"`restart_at_round_end`, `game`"
+msgstr ""
+"`pid`, `version`, `uptime_secs`, `last_ping_secs_ago`, "
+"`restart_at_round_end`, `game`"
+
+#: src/reference/http-api.md:66
 msgid "`wait_secs`, `failures`"
 msgstr "`wait_secs`, `failures`"
 
-#: src/reference/http-api.md:66
+#: src/reference/http-api.md:67
 msgid "`reason`, `retry_in_secs`, `failures`"
 msgstr "`reason`, `retry_in_secs`, `failures`"
 
-#: src/reference/http-api.md:67
+#: src/reference/http-api.md:68
 msgid "`stopped`, `starting`, `stopping`, `updating`"
 msgstr "`stopped`, `starting`, `stopping`, `updating`"
 
-#: src/reference/http-api.md:69
+#: src/reference/http-api.md:70
+msgid ""
+"`game` is what the server's own `/status` said, polled every 5 seconds: "
+"`players`, `round_id` and `round`, which is `lobby`, `in_round` or "
+"`post_round`. It's `null` without `api.port`, before the server first "
+"answers and while it doesn't."
+msgstr ""
+"`game` — то, что ответил собственный `/status` сервера, который опрашивается "
+"каждые 5 секунд: `players`, `round_id` и `round`, равный `lobby`, `in_round` "
+"или `post_round`. Без `api.port`, до первого ответа сервера и пока он не "
+"отвечает, здесь `null`."
+
+#: src/reference/http-api.md:72
 msgid ""
 "While a stop waits for the round to end, `stop_at_round_end` gives its "
 "reason."
 msgstr ""
 "Пока остановка ждёт конца раунда, `stop_at_round_end` содержит её причину."
 
-#: src/reference/http-api.md:71
+#: src/reference/http-api.md:74
 msgid ""
 "With a `restart_schedule`, `next_scheduled_restart` gives the time of the "
 "next scheduled restart in cerberus's time zone, like "
@@ -4008,40 +4069,40 @@ msgstr ""
 "следующего перезапуска по расписанию в часовом поясе cerberus, например "
 "`\"2026-12-09T06:00:00+03:00\"`."
 
-#: src/reference/http-api.md:73
+#: src/reference/http-api.md:76
 msgid "Update"
 msgstr "Обновление"
 
-#: src/reference/http-api.md:76 src/reference/http-api.md:77
-#: src/reference/http-api.md:78 src/reference/http-api.md:79
+#: src/reference/http-api.md:79 src/reference/http-api.md:80
+#: src/reference/http-api.md:81 src/reference/http-api.md:82
 msgid "\"outcome\""
 msgstr "\"outcome\""
 
-#: src/reference/http-api.md:76
+#: src/reference/http-api.md:79
 msgid "\"no_update\""
 msgstr "\"no_update\""
 
-#: src/reference/http-api.md:77
+#: src/reference/http-api.md:80
 msgid "\"notified\""
 msgstr "\"notified\""
 
-#: src/reference/http-api.md:77
+#: src/reference/http-api.md:80
 msgid "\"notification_sent\""
 msgstr "\"notification_sent\""
 
-#: src/reference/http-api.md:79
+#: src/reference/http-api.md:82
 msgid "\"failed\""
 msgstr "\"failed\""
 
-#: src/reference/http-api.md:79
+#: src/reference/http-api.md:82
 msgid "\"reason\""
 msgstr "\"reason\""
 
-#: src/reference/http-api.md:79
+#: src/reference/http-api.md:82
 msgid "\"...\""
 msgstr "\"...\""
 
-#: src/reference/http-api.md:82
+#: src/reference/http-api.md:85
 msgid ""
 "`notified` means the server was running and the update is queued for its "
 "next exit; `notification_sent` says whether the server got the request to "
@@ -4051,47 +4112,47 @@ msgstr ""
 "следующего выхода; `notification_sent` говорит, получил ли сервер просьбу "
 "свернуться. `applied` значит, что сборка поставлена сразу."
 
-#: src/reference/http-api.md:84
+#: src/reference/http-api.md:87
 msgid "History entry"
 msgstr "Запись истории"
 
-#: src/reference/http-api.md:87
+#: src/reference/http-api.md:90
 msgid "\"id\""
 msgstr "\"id\""
 
-#: src/reference/http-api.md:87
+#: src/reference/http-api.md:90
 msgid "\"instance_key\""
 msgstr "\"instance_key\""
 
-#: src/reference/http-api.md:87
+#: src/reference/http-api.md:90
 msgid "\"ts\""
 msgstr "\"ts\""
 
-#: src/reference/http-api.md:87
+#: src/reference/http-api.md:90
 msgid "\"kind\""
 msgstr "\"kind\""
 
-#: src/reference/http-api.md:87
+#: src/reference/http-api.md:90
 msgid "\"crashed\""
 msgstr "\"crashed\""
 
-#: src/reference/http-api.md:88
+#: src/reference/http-api.md:91
 msgid "\"detail\""
 msgstr "\"detail\""
 
-#: src/reference/http-api.md:88
+#: src/reference/http-api.md:91
 msgid "\"status=exit status: 134 uptime_s=5402\""
 msgstr "\"status=exit status: 134 uptime_s=5402\""
 
-#: src/reference/http-api.md:88
+#: src/reference/http-api.md:91
 msgid "\"output\""
 msgstr "\"output\""
 
-#: src/reference/http-api.md:88
+#: src/reference/http-api.md:91
 msgid "\"Unhandled exception...\""
 msgstr "\"Unhandled exception...\""
 
-#: src/reference/http-api.md:91
+#: src/reference/http-api.md:94
 msgid ""
 "`ts` is Unix time. `output` is set for crashes and lost heartbeats that "
 "still keep their output, and `null` otherwise."
