@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Cerberus\n"
-"POT-Creation-Date: 2026-12-10T20:04:28+05:00\n"
+"POT-Creation-Date: 2026-12-10T20:38:54+05:00\n"
 "PO-Revision-Date: 2026-12-06T23:34:46+05:00\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -89,7 +89,7 @@ msgid "History and crash output"
 msgstr "История и вывод при падении"
 
 #: src/SUMMARY.md:27 src/monitoring/notifications.md:1
-#: src/appendix/security.md:31
+#: src/appendix/security.md:35
 msgid "Notifications"
 msgstr "Уведомления"
 
@@ -465,8 +465,8 @@ msgid "`prometheus`"
 msgstr "`prometheus`"
 
 #: src/getting-started/docker.md:55
-msgid "9090"
-msgstr "9090"
+msgid "9090, this host only"
+msgstr "9090, только с этого хоста"
 
 #: src/getting-started/docker.md:55
 msgid "scrapes cerberus's metrics and evaluates the alert rules"
@@ -477,8 +477,8 @@ msgid "`loki`"
 msgstr "`loki`"
 
 #: src/getting-started/docker.md:56
-msgid "3100"
-msgstr "3100"
+msgid "3100, this host only"
+msgstr "3100, только с этого хоста"
 
 #: src/getting-started/docker.md:56
 msgid "stores logs, if you enable `[logging.loki]`"
@@ -489,14 +489,35 @@ msgid "`grafana`"
 msgstr "`grafana`"
 
 #: src/getting-started/docker.md:57
-msgid "3000"
-msgstr "3000"
+msgid "3000, this host only"
+msgstr "3000, только с этого хоста"
 
 #: src/getting-started/docker.md:57
 msgid "dashboards; anonymous admin, no login"
 msgstr "дашборды; анонимный админ, без входа"
 
 #: src/getting-started/docker.md:59
+msgid ""
+"Prometheus, Loki and Grafana listen on `127.0.0.1` only: Grafana lets anyone "
+"in as an admin, and with it read every server's logs. To open them from your "
+"own machine, tunnel the ports over SSH:"
+msgstr ""
+"Prometheus, Loki и Grafana слушают только `127.0.0.1`: Grafana пускает "
+"любого как администратора, а с ним и к логам всех серверов. Чтобы открыть их "
+"со своей машины, пробросьте порты через SSH:"
+
+#: src/getting-started/docker.md:65
+msgid ""
+"and browse to `http://localhost:3000`. To put Grafana on the network "
+"instead, give it real logins first: drop the `GF_AUTH_ANONYMOUS_*` and "
+"`GF_AUTH_DISABLE_LOGIN_FORM` settings and set an admin password."
+msgstr ""
+"и откройте `http://localhost:3000`. Если же нужно выставить Grafana в сеть, "
+"сначала заведите в ней настоящие логины: уберите настройки "
+"`GF_AUTH_ANONYMOUS_*` и `GF_AUTH_DISABLE_LOGIN_FORM` и задайте пароль "
+"администратора."
+
+#: src/getting-started/docker.md:67
 msgid ""
 "Game servers run as processes inside the cerberus container, so their ports "
 "are published on the `cerberus` service. Add a port mapping there for every "
@@ -506,15 +527,15 @@ msgstr ""
 "публикуются у сервиса `cerberus`. Добавляйте туда проброс порта для каждого "
 "настроенного сервера."
 
-#: src/getting-started/docker.md:61
+#: src/getting-started/docker.md:69
 msgid "Where things are kept"
 msgstr "Где что хранится"
 
-#: src/getting-started/docker.md:63
+#: src/getting-started/docker.md:71
 msgid "Two volumes hold everything that should survive a restart:"
 msgstr "Всё, что должно пережить перезапуск, лежит в двух томах:"
 
-#: src/getting-started/docker.md:65
+#: src/getting-started/docker.md:73
 msgid ""
 "`cerberus-instances` at `/app/instances`: one directory per server with its "
 "build (`bin/`), the previous build (`bin.prev/`) and whatever the server "
@@ -524,7 +545,7 @@ msgstr ""
 "сборкой (`bin/`), предыдущей сборкой (`bin.prev/`) и всем, что сервер хранит "
 "в рабочем каталоге, например `config.toml` и `data/`."
 
-#: src/getting-started/docker.md:66
+#: src/getting-started/docker.md:74
 msgid ""
 "`cerberus-db` at `/app/data`: the SQLite database with installed versions "
 "and history."
@@ -532,7 +553,7 @@ msgstr ""
 "`cerberus-db` в `/app/data`: база SQLite с установленными версиями и "
 "историей."
 
-#: src/getting-started/docker.md:68
+#: src/getting-started/docker.md:76
 msgid ""
 "`cerberus.toml` is mounted read-only from the repository. Edit it on the "
 "host and run `cerberus reload` to apply what can be applied without a "
@@ -542,11 +563,11 @@ msgstr ""
 "хосте и запускайте `cerberus reload`, чтобы применить то, что применяется "
 "без перезапуска; см. [Перезагрузка конфига](../operating/reload.md)."
 
-#: src/getting-started/docker.md:70 src/getting-started/binary.md:42
+#: src/getting-started/docker.md:78 src/getting-started/binary.md:42
 msgid "Stopping"
 msgstr "Остановка"
 
-#: src/getting-started/docker.md:76
+#: src/getting-started/docker.md:84
 msgid ""
 "Cerberus asks every server to shut down, waits for them, and exits. The "
 "compose file gives it 45 seconds to do that before Docker kills the "
@@ -991,7 +1012,7 @@ msgstr ""
 "будет недоступен. Подробности - в главе [Протокол игрового сервера](../"
 "reference/protocol.md)."
 
-#: src/configuration/servers.md:22 src/appendix/security.md:19
+#: src/configuration/servers.md:22 src/appendix/security.md:23
 msgid "Builds"
 msgstr "Сборки"
 
@@ -4837,10 +4858,27 @@ msgstr ""
 "версии и состояния серверов, так что их тоже не стоит выставлять в интернет."
 
 #: src/appendix/security.md:15
+msgid "The monitoring stack"
+msgstr "Стек мониторинга"
+
+#: src/appendix/security.md:17
+msgid ""
+"The compose file's Prometheus, Loki and Grafana have no authentication, and "
+"Grafana lets anyone in as an admin, so they listen on `127.0.0.1` only. "
+"Reach them over an SSH tunnel, or set up Grafana logins before publishing "
+"its port; see [What's running](../getting-started/docker.md#whats-running)."
+msgstr ""
+"У Prometheus, Loki и Grafana из compose-файла нет авторизации, а Grafana "
+"пускает любого как администратора, поэтому они слушают только `127.0.0.1`. "
+"Заходите на них через SSH-туннель или заведите логины в Grafana, прежде чем "
+"открывать её порт; см. [Что запущено](../getting-started/docker.md#что-"
+"запущено)."
+
+#: src/appendix/security.md:19
 msgid "Game server tokens"
 msgstr "Токены игровых серверов"
 
-#: src/appendix/security.md:17
+#: src/appendix/security.md:21
 msgid ""
 "Each server's `api.token` lets whoever has it send heartbeats for that "
 "server and trigger its update. It reaches the server through its environment "
@@ -4852,13 +4890,13 @@ msgstr ""
 "через командную строку, поэтому другие пользователи хоста не прочитают его в "
 "`ps`."
 
-#: src/appendix/security.md:21
+#: src/appendix/security.md:25
 msgid "A build is code cerberus will run, so where it comes from matters:"
 msgstr ""
 "Сборка - это код, который cerberus будет запускать, поэтому важно, откуда "
 "она берётся:"
 
-#: src/appendix/security.md:23
+#: src/appendix/security.md:27
 msgid ""
 "Use `https://` for `manifest_url`. The sha256 that verifies a build comes "
 "from the manifest, so over plain http someone on the network path could "
@@ -4870,7 +4908,7 @@ msgstr ""
 "подменить и то и другое. Cerberus предупреждает о манифестах по обычному "
 "http не на localhost."
 
-#: src/appendix/security.md:24
+#: src/appendix/security.md:28
 msgid ""
 "CDN credentials are sent only to the manifest's own host, plus any you list "
 "in `hosts`, never to wherever a manifest points."
@@ -4878,18 +4916,18 @@ msgstr ""
 "Учётные данные CDN отправляются только на хост самого манифеста и на хосты "
 "из `hosts`, но никогда туда, куда укажет манифест."
 
-#: src/appendix/security.md:25
+#: src/appendix/security.md:29
 msgid ""
 "Archives are unpacked so that nothing ends up outside the build's directory."
 msgstr ""
 "Архивы распаковываются так, что ничего не оказывается за пределами каталога "
 "сборки."
 
-#: src/appendix/security.md:27
+#: src/appendix/security.md:31
 msgid "Server output"
 msgstr "Вывод сервера"
 
-#: src/appendix/security.md:29
+#: src/appendix/security.md:33
 msgid ""
 "A game server's output can contain anything, including text from players. "
 "Cerberus treats it as untrusted wherever it reaches a terminal: `cerberus "
@@ -4901,7 +4939,7 @@ msgstr ""
 "недоверенным: `cerberus logs`, `cerberus history -o` и консольный лог "
 "экранируют управляющие символы, а не передают их дальше."
 
-#: src/appendix/security.md:33
+#: src/appendix/security.md:37
 msgid ""
 "Webhook URLs and bot tokens are secrets. Errors are logged without them, and "
 "Discord messages can't mention anyone."

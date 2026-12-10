@@ -12,6 +12,10 @@ Cerberus warns at startup about a non-loopback bind and about weak or example to
 
 `/health` and `/metrics` need no token. Metrics reveal your server keys, names, versions and states; keep them off the public internet too.
 
+## The monitoring stack
+
+The compose file's Prometheus, Loki and Grafana have no authentication, and Grafana lets anyone in as an admin, so they listen on `127.0.0.1` only. Reach them over an SSH tunnel, or set up Grafana logins before publishing its port; see [What's running](../getting-started/docker.md#whats-running).
+
 ## Game server tokens
 
 Each server's `api.token` lets whoever has it send heartbeats for that server and trigger its update. It reaches the server through its environment rather than its command line, so other users on the host can't read it from `ps`.
