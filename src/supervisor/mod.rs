@@ -29,7 +29,6 @@ mod running;
 mod schedule;
 mod spec;
 mod state;
-mod totals;
 mod update;
 mod watchdog;
 
@@ -43,7 +42,6 @@ pub use update::{Builds, Rollback, UpdateOutcome};
 pub use watchdog::{ReloadReport, Watchdog};
 
 use state::InternalState;
-use totals::Totals;
 
 const RESTART_REASON: &str = "Restart requested by operator";
 const STOP_REASON: &str = "Stop requested by operator";
@@ -157,7 +155,6 @@ struct Inner {
     game: game::GameSlot,
     // the last failure a check_every_mins update reported
     poll_failure: StdMutex<Option<String>>,
-    totals: tokio::sync::OnceCell<Totals>,
 }
 
 impl Inner {
@@ -215,6 +212,14 @@ impl Inner {
 
     async fn set_state(&self, s: InternalState) {
         *self.state.lock().await = s;
+    }
+
+    async fn record(&self, kind: Kind, detail: Option<&str>) {
+        self.record_with_output(kind, detail, None).await;
+    }
+
+    async fn record_with_output(&self, kind: Kind, detail: Option<&str>, output: Option<&str>) {
+        crate::db::incidents::record_with_output(&self.db, &self.key, kind, detail, output).await;
     }
 
     async fn record_admin(&self, action: &str) {
@@ -296,7 +301,6 @@ impl Supervisor {
             game_client,
             game: Default::default(),
             poll_failure: StdMutex::new(None),
-            totals: tokio::sync::OnceCell::new(),
         });
 
         let (tx, rx) = mpsc::channel(16);
@@ -372,11 +376,12 @@ impl Supervisor {
             .unwrap_or(false)
     }
 
-    /// All-time count of `kind` for this instance, as shown by the *_total
-    /// metrics. Only start, crashed, clean_exit, heartbeat_lost and rollback are kept;
-    /// other kinds return None, as does a database error.
+    /// All-time count of `kind` for this instance; None on a database error.
     pub async fn incident_total(&self, kind: Kind) -> Option<u64> {
-        self.inner.incident_total(kind).await
+        let counts = crate::db::incidents::counts_by_kind(&self.inner.db, &self.inner.key)
+            .await
+            .ok()?;
+        Some(counts.get(kind.as_str()).copied().unwrap_or(0))
     }
 
     pub async fn record_ping(&self) {

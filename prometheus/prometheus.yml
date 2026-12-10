@@ -1,7 +1,7 @@
 global:
   # Short interval keeps `last_ping_seconds` and `backoff_seconds` gauges
-  # useful for dashboards; cerberus's /metrics is cheap (a handful of
-  # SELECT COUNTs against SQLite) so this is fine.
+  # useful for dashboards; cerberus's /metrics is cheap (one SQLite query
+  # per server) so this is fine.
   scrape_interval: 10s
   scrape_timeout: 5s
 

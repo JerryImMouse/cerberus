@@ -496,7 +496,7 @@ async fn incident_totals_include_history_and_track_new_incidents() {
     }
     assert_eq!(h.sup.incident_total(Kind::Start).await, Some(1));
     assert_eq!(h.sup.incident_total(Kind::Crashed).await, Some(2));
-    assert_eq!(h.sup.incident_total(Kind::Admin).await, None);
+    assert_eq!(h.sup.incident_total(Kind::Admin).await, Some(0));
 
     h.sup.restart(None).await.unwrap();
     h.wait_for("running", harness::running).await;
@@ -504,20 +504,7 @@ async fn incident_totals_include_history_and_track_new_incidents() {
     h.wait_for("backoff", harness::backing_off).await;
     assert_eq!(h.sup.incident_total(Kind::Start).await, Some(2));
     assert_eq!(h.sup.incident_total(Kind::Crashed).await, Some(3));
-
-    // same numbers the old per-scrape COUNT(*) gave
-    let counts = db::incidents::counts_by_kind(h.sup.db(), "test")
-        .await
-        .unwrap();
-    assert_eq!(counts["start"], 2);
-    assert_eq!(counts["crashed"], 3);
-
-    // and they come from memory, not the db
-    sqlx::query("DELETE FROM incidents")
-        .execute(h.sup.db())
-        .await
-        .unwrap();
-    assert_eq!(h.sup.incident_total(Kind::Crashed).await, Some(3));
+    assert_eq!(h.sup.incident_total(Kind::Admin).await, Some(1));
 }
 
 #[tokio::test]

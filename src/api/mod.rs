@@ -327,12 +327,15 @@ async fn metrics(State(state): State<AppState>) -> impl IntoResponse {
             if sup.is_silent() { 1 } else { 0 }
         );
 
-        let total = |kind| async move { sup.incident_total(kind).await.unwrap_or(0) };
-        let starts = total(Kind::Start).await;
-        let crashes = total(Kind::Crashed).await;
-        let clean_exits = total(Kind::CleanExit).await;
-        let hb_lost = total(Kind::HeartbeatLost).await;
-        let rollbacks = total(Kind::Rollback).await;
+        let counts = crate::db::incidents::counts_by_kind(sup.db(), key)
+            .await
+            .unwrap_or_default();
+        let total = |kind: Kind| counts.get(kind.as_str()).copied().unwrap_or(0);
+        let starts = total(Kind::Start);
+        let crashes = total(Kind::Crashed);
+        let clean_exits = total(Kind::CleanExit);
+        let hb_lost = total(Kind::HeartbeatLost);
+        let rollbacks = total(Kind::Rollback);
         let _ = writeln!(buf, "cerberus_instance_starts_total{{{label}}} {starts}");
         let _ = writeln!(buf, "cerberus_instance_crashes_total{{{label}}} {crashes}");
         let _ = writeln!(
