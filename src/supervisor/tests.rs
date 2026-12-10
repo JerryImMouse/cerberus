@@ -1322,3 +1322,42 @@ async fn check_every_installs_into_a_stopped_server_without_starting_it() {
     assert_eq!(h.spawns(), 0);
     assert_eq!(admin_updates(&h).await, 0);
 }
+
+fn game(s: &Status) -> Option<super::Game> {
+    match s {
+        Status::Running { game, .. } => game.clone(),
+        _ => None,
+    }
+}
+
+#[tokio::test]
+async fn status_shows_players_and_the_round() {
+    let fake = FakeGame::start().await;
+    let h = fake.harness("").await;
+    h.wait_for("players", |s| game(s).is_some()).await;
+    let g = game(&h.sup.status().await).unwrap();
+    assert_eq!((g.players, g.round, g.round_id), (12, "in_round", None));
+
+    fake.end_round();
+    h.wait_for("lobby", |s| game(s).is_some_and(|g| g.round == "lobby"))
+        .await;
+
+    h.sup.kill().await.unwrap();
+    // nothing left over for the next run to show
+    let deadline = std::time::Instant::now() + Duration::from_secs(5);
+    while h.sup.inner.game.lock().unwrap().is_some() {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "game kept after the kill"
+        );
+        sleep(Duration::from_millis(10)).await;
+    }
+}
+
+#[tokio::test]
+async fn status_has_no_game_without_an_answer() {
+    let h = harness::Harness::new("", Some("v1")).await;
+    h.wait_for("running", harness::running).await;
+    sleep(Duration::from_millis(100)).await;
+    assert_eq!(game(&h.sup.status().await), None);
+}

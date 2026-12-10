@@ -13,6 +13,7 @@ pub enum Status {
         uptime_secs: u64,
         last_ping_secs_ago: Option<u64>,
         restart_at_round_end: Option<String>,
+        game: Option<super::Game>,
     },
     Backoff {
         wait_secs: u64,
@@ -51,7 +52,7 @@ pub(super) enum InternalState {
 }
 
 impl InternalState {
-    pub(super) fn snapshot(&self, last_ping: Option<Instant>) -> Status {
+    pub(super) fn snapshot(&self, last_ping: Option<Instant>, game: Option<super::Game>) -> Status {
         match self {
             Self::Stopped => Status::Stopped,
             Self::Starting => Status::Starting,
@@ -66,6 +67,7 @@ impl InternalState {
                 uptime_secs: started_at.elapsed().as_secs(),
                 last_ping_secs_ago: last_ping.map(|t| t.elapsed().as_secs()),
                 restart_at_round_end: restart_at_round_end.clone(),
+                game,
             },
             Self::Backoff { until, failures } => Status::Backoff {
                 wait_secs: until.saturating_duration_since(Instant::now()).as_secs(),

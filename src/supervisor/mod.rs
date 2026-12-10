@@ -36,6 +36,7 @@ mod watchdog;
 #[cfg(test)]
 mod tests;
 
+pub use game::Game;
 pub use spec::{INSTANCE_ROOT, instance_bin_dir, instance_dir};
 pub use state::Status;
 pub use update::{Builds, Rollback, UpdateOutcome};
@@ -153,6 +154,7 @@ struct Inner {
     // failures reported since the server last stayed up for healthy_after_secs
     alerted: AtomicU32,
     game_client: reqwest::Client,
+    game: game::GameSlot,
     totals: tokio::sync::OnceCell<Totals>,
 }
 
@@ -290,6 +292,7 @@ impl Supervisor {
             notifier: providers.notifier,
             alerted: AtomicU32::new(0),
             game_client,
+            game: Default::default(),
             totals: tokio::sync::OnceCell::new(),
         });
 
@@ -380,7 +383,8 @@ impl Supervisor {
     pub async fn status(&self) -> Status {
         let state = self.inner.state.lock().await;
         let last_ping = *self.inner.last_ping.lock().await;
-        state.snapshot(last_ping)
+        let game = self.inner.game.lock().expect("game lock poisoned").clone();
+        state.snapshot(last_ping, game)
     }
 
     /// Starts a server that isn't running; a running one is left alone.

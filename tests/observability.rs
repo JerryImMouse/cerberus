@@ -170,6 +170,17 @@ fn dashboards_work_in_any_grafana() {
             }
         });
 
+        // Grafana 12 silently skips a Prometheus annotation whose query is in `target`
+        for anno in dashboard["annotations"]["list"].as_array().unwrap() {
+            if anno["datasource"]["type"] == "prometheus" {
+                assert!(
+                    anno["expr"].is_string() && anno.get("target").is_none(),
+                    "{file}: annotation {:?} needs its query in `expr`",
+                    anno["name"]
+                );
+            }
+        }
+
         let mut ids = BTreeSet::new();
         for panel in dashboard["panels"].as_array().unwrap() {
             let id = panel["id"].as_u64().unwrap();

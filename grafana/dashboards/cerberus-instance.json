@@ -58,13 +58,26 @@
           "type": "prometheus",
           "uid": "${datasource}"
         },
-        "target": {
-          "refId": "Anno",
-          "expr": "sum by (key) (changes(cerberus_instance_rollbacks_total{key=\"$instance\"}[2m])) > 0"
-        },
+        "expr": "sum by (key) (changes(cerberus_instance_rollbacks_total{key=\"$instance\"}[1m])) > 0",
         "step": "60s",
         "titleFormat": "Rollback",
         "textFormat": "{{key}} rolled back",
+        "tagKeys": "key",
+        "useValueForTime": false
+      },
+      {
+        "name": "Rounds",
+        "enable": true,
+        "hide": false,
+        "iconColor": "blue",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "expr": "sum by (key) (changes(cerberus_instance_round_id{key=\"$instance\"}[1m])) > 0",
+        "step": "60s",
+        "titleFormat": "New round",
+        "textFormat": "{{key}} started a new round",
         "tagKeys": "key",
         "useValueForTime": false
       }
@@ -895,6 +908,63 @@
       "pluginVersion": "12.0.0"
     },
     {
+      "id": 13,
+      "type": "timeseries",
+      "title": "Players",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "cerberus_instance_players{key=\"$instance\"}",
+          "refId": "A",
+          "range": true,
+          "instant": false,
+          "legendFormat": "players"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "spanNulls": false,
+            "lineInterpolation": "stepAfter"
+          },
+          "unit": "none",
+          "decimals": 0,
+          "min": 0
+        },
+        "overrides": []
+      },
+      "description": "From the server's own /status. A gap means it was down or didn't answer.",
+      "pluginVersion": "12.0.0"
+    },
+    {
       "id": 12,
       "type": "logs",
       "title": "Logs",
@@ -905,7 +975,7 @@
       "description": "The server's output and what cerberus did with it. Needs [logging.loki] enabled in cerberus.toml; silenced output isn't here.",
       "gridPos": {
         "x": 0,
-        "y": 24,
+        "y": 32,
         "w": 24,
         "h": 14
       },

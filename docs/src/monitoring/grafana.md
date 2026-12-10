@@ -4,9 +4,9 @@
 
 The repository ships two dashboards in `grafana/dashboards/`. The compose stack loads them into a **Cerberus** folder at `http://localhost:3000`.
 
-**Cerberus overview** shows every server: how many run, are down or stopped; crashes, lost heartbeats and rollbacks over the last day; a table with each server's state, version, uptime and last heartbeat; a timeline of states; and failures and starts over time. Rollbacks appear as annotations. Click a server in the table to open it.
+**Cerberus overview** shows every server: how many run, are down or stopped; crashes, lost heartbeats and rollbacks over the last day; a table with each server's state, players, version, uptime and last heartbeat; a timeline of states; and failures and starts over time. Rollbacks appear as annotations. Click a server in the table to open it.
 
-**Cerberus instance** shows one server: its state, version and uptime, the same timeline and charts, and its logs from Loki. The logs need [`[logging.loki]`](../configuration/logging.md#loki) enabled.
+**Cerberus instance** shows one server: its state, version and uptime, the same timeline and charts, its players over time with a mark at each new round, and its logs from Loki. The logs need [`[logging.loki]`](../configuration/logging.md#loki) enabled.
 
 Both pick their datasources from variables at the top, so they also work in your own Grafana: Dashboards → New → Import, then choose the JSON file and your Prometheus and Loki datasources.
 

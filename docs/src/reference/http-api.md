@@ -53,6 +53,7 @@ An unknown key is a 404.
   "uptime_secs": 5402,
   "last_ping_secs_ago": 3,
   "restart_at_round_end": null,
+  "game": { "players": 42, "round_id": 1873, "round": "in_round" },
   "builds": { "current": "4f2a91c", "previous": "3b07e15", "skipped": null, "pinned": null }
 }
 ```
@@ -61,10 +62,12 @@ An unknown key is a 404.
 
 | `state` | Fields |
 |---|---|
-| `running` | `pid`, `version`, `uptime_secs`, `last_ping_secs_ago`, `restart_at_round_end` |
+| `running` | `pid`, `version`, `uptime_secs`, `last_ping_secs_ago`, `restart_at_round_end`, `game` |
 | `backoff` | `wait_secs`, `failures` |
 | `failed` | `reason`, `retry_in_secs`, `failures` |
 | `stopped`, `starting`, `stopping`, `updating` | none |
+
+`game` is what the server's own `/status` said, polled every 5 seconds: `players`, `round_id` and `round`, which is `lobby`, `in_round` or `post_round`. It's `null` without `api.port`, before the server first answers and while it doesn't.
 
 While a stop waits for the round to end, `stop_at_round_end` gives its reason.
 
