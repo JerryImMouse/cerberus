@@ -7,7 +7,10 @@ use std::{
 use tokio::{sync::mpsc, task::JoinHandle};
 use tokio_util::sync::CancellationToken;
 
-use super::{Command, Inner, alerts::human, run::RunOutcome, schedule, spec, state::InternalState};
+use super::{
+    Command, Inner, UpdateOutcome, alerts::human, run::RunOutcome, schedule, spec,
+    state::InternalState,
+};
 use crate::{
     config::EventKind,
     db::incidents::Kind,
@@ -30,7 +33,6 @@ const SCHEDULED_MIN_UPTIME: Duration = Duration::from_secs(60 * 60);
 pub(super) struct Process {
     pub(super) started_at: Instant,
     pub(super) pid: u32,
-    // the TMPDIR it was started with, where its diagnostics socket is
     pub(super) tmpdir: Option<String>,
     wait: JoinHandle<io::Result<ExitStatus>>,
     stop: CancellationToken,
@@ -241,8 +243,19 @@ impl Inner {
                 let _ = rtx.send(());
                 Some(RunOutcome::ForceRestart)
             }
-            Command::Update(rtx) => {
-                self.record_admin("update").await;
+            Command::Update { polled, rtx } => {
+                // the server was already told; once is enough
+                if polled
+                    && self
+                        .pending_update
+                        .load(std::sync::atomic::Ordering::SeqCst)
+                {
+                    let _ = rtx.send(UpdateOutcome::NoUpdate);
+                    return None;
+                }
+                if !polled {
+                    self.record_admin("update").await;
+                }
                 let _ = rtx.send(self.update_running().await);
                 None
             }

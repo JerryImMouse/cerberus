@@ -1,11 +1,13 @@
 use std::{
     path::PathBuf,
-    sync::{Arc, atomic::Ordering},
+    sync::{Arc, Weak, atomic::Ordering},
+    time::{Duration, Instant},
 };
 
 use serde::Serialize;
+use tokio::sync::{mpsc, oneshot};
 
-use super::{Inner, state::InternalState};
+use super::{Command, Inner, state::InternalState};
 use crate::{
     config::{EventKind, ServerConfig, UpdateType},
     db::{self, incidents::Kind, server::Installed},
@@ -34,6 +36,59 @@ pub struct Builds {
 pub struct Rollback {
     pub from: String,
     pub to: String,
+}
+
+// how often check_every_mins is looked at, so a reload applies soon
+const POLL_TICK: Duration = if cfg!(test) {
+    Duration::from_millis(20)
+} else {
+    Duration::from_secs(30)
+};
+
+const MINUTE: Duration = if cfg!(test) {
+    Duration::from_millis(100)
+} else {
+    Duration::from_secs(60)
+};
+
+// through the command queue, so a check never races the supervisor
+pub(super) async fn poll(inner: Weak<Inner>, tx: mpsc::WeakSender<Command>) {
+    let mut last = Instant::now();
+    loop {
+        tokio::time::sleep(POLL_TICK).await;
+        let Some(inner) = inner.upgrade() else {
+            return;
+        };
+        let mins = inner.server().update.check_every_mins;
+        if mins == 0 {
+            last = Instant::now();
+            continue;
+        }
+        let every = MINUTE.saturating_mul(u32::try_from(mins).unwrap_or(u32::MAX));
+        if last.elapsed() < every {
+            continue;
+        }
+        last = Instant::now();
+        let Some(tx) = tx.upgrade() else {
+            return;
+        };
+        let (rtx, rrx) = oneshot::channel();
+        if tx
+            .send(Command::Update { polled: true, rtx })
+            .await
+            .is_err()
+        {
+            return;
+        }
+        drop(tx);
+        match rrx.await {
+            Ok(UpdateOutcome::NoUpdate) => {}
+            Ok(outcome) => {
+                tracing::info!(instance = %inner.key, ?outcome, "scheduled update check")
+            }
+            Err(_) => return,
+        }
+    }
 }
 
 pub(super) fn build_updater(server: &ServerConfig) -> Arc<dyn UpdateProvider> {

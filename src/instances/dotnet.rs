@@ -1,7 +1,5 @@
-//! Just enough of the .NET diagnostics IPC protocol to ask a runtime for a
-//! dump of itself: <https://github.com/dotnet/diagnostics/blob/main/documentation/design-docs/ipc-protocol.md>.
-//! The runtime answers on its own thread, so this works on a server whose
-//! game loop is stuck.
+// https://github.com/dotnet/diagnostics/blob/main/documentation/design-docs/ipc-protocol.md
+// the runtime answers on its own thread, so this works on a server whose game loop is stuck
 
 use std::{
     io,
@@ -31,7 +29,6 @@ fn dump_type_code(t: DumpType) -> u32 {
     }
 }
 
-/// Where the runtimes started from `env` put their diagnostic sockets.
 pub fn socket_dir(env_tmpdir: Option<&str>) -> PathBuf {
     let dir = env_tmpdir
         .map(str::to_string)
@@ -41,10 +38,7 @@ pub fn socket_dir(env_tmpdir: Option<&str>) -> PathBuf {
     PathBuf::from(dir)
 }
 
-/// The diagnostic socket of a .NET process in the process group led by
-/// `leader`: the server itself, or the server behind a wrapper script.
 pub fn find_socket(dir: &Path, leader: u32) -> io::Result<Option<PathBuf>> {
-    // (exact, pid is the leader, modified, path): the best one sorts last
     let mut best: Option<(bool, bool, SystemTime, PathBuf)> = None;
     for entry in std::fs::read_dir(dir)? {
         let entry = entry?;
@@ -74,7 +68,6 @@ pub fn find_socket(dir: &Path, leader: u32) -> io::Result<Option<PathBuf>> {
     Ok(best.map(|(.., path)| path))
 }
 
-// dotnet-diagnostic-{pid}-{disambiguation key}-socket
 fn parse_socket_name(name: &str) -> Option<(u32, u64)> {
     let rest = name.strip_prefix("dotnet-diagnostic-")?;
     let rest = rest.strip_suffix("-socket")?;
@@ -88,7 +81,7 @@ struct Stat {
 }
 
 impl Stat {
-    // /proc/<pid>/stat; the command name in parentheses may hold anything
+    // the command name in parentheses may hold spaces
     fn read(pid: u32) -> Option<Self> {
         let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
         let fields: Vec<&str> = stat[stat.rfind(')')? + 1..].split_whitespace().collect();
@@ -100,9 +93,6 @@ impl Stat {
     }
 }
 
-/// Asks the runtime behind `socket` to write a dump to `path` and waits until
-/// it has. `path` should be absolute: the runtime resolves it from its own
-/// working directory.
 pub async fn collect_dump(socket: &Path, path: &Path, kind: DumpType) -> io::Result<()> {
     let mut stream = tokio::net::UnixStream::connect(socket).await?;
     stream.write_all(&dump_request(path, kind)?).await?;
@@ -141,7 +131,6 @@ fn dump_request(path: &Path, kind: DumpType) -> io::Result<Vec<u8>> {
         payload.extend_from_slice(&u.to_le_bytes());
     }
     payload.extend_from_slice(&dump_type_code(kind).to_le_bytes());
-    // no verbose createdump logging
     payload.extend_from_slice(&0u32.to_le_bytes());
 
     let size = u16::try_from(HEADER_LEN + payload.len())
@@ -200,7 +189,6 @@ mod test {
     #[test]
     fn encodes_a_dump_request() {
         let msg = dump_request(Path::new("/d"), DumpType::Heap).unwrap();
-        // header, then "/d\0" as 3 UTF-16 units, then type and diagnostics
         assert_eq!(msg.len(), HEADER_LEN + 4 + 6 + 4 + 4);
         assert_eq!(&msg[..14], MAGIC);
         assert_eq!(u16::from_le_bytes([msg[14], msg[15]]) as usize, msg.len());

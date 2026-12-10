@@ -83,8 +83,6 @@ impl OutputTail {
 pub trait InstanceProvider: Send + Sync {
     async fn spawn(&self, spec: InstanceSpec) -> IResult<InstanceHandle>;
 
-    /// Has the .NET server in the process group led by `pid` write a dump of
-    /// itself to `path`. `tmpdir` is the TMPDIR it was started with, if set.
     async fn dump(
         &self,
         pid: u32,

@@ -1,6 +1,3 @@
-//! What happens to a server that stopped sending heartbeats: an optional
-//! dump of its memory, then SIGKILL.
-
 use std::{
     path::{Path, PathBuf},
     time::Duration,
@@ -16,7 +13,6 @@ use crate::{
     db::incidents::Kind,
 };
 
-// a dump of a big heap takes a while; commands are answered meanwhile
 const DUMP_TIMEOUT: Duration = Duration::from_secs(5 * 60);
 
 const DUMP_PREFIX: &str = "hang-";
