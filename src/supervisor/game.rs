@@ -4,7 +4,7 @@ use std::{
 };
 
 use serde::{Deserialize, Serialize};
-use tokio_util::sync::{CancellationToken, DropGuard};
+use tokio_util::sync::CancellationToken;
 
 use super::Inner;
 
@@ -22,6 +22,18 @@ pub struct Game {
 }
 
 pub(super) type GameSlot = Arc<Mutex<Option<Game>>>;
+
+pub(super) struct GameWatch {
+    stop: CancellationToken,
+    slot: GameSlot,
+}
+
+impl Drop for GameWatch {
+    fn drop(&mut self) {
+        self.stop.cancel();
+        *self.slot.lock().expect("game lock poisoned") = None;
+    }
+}
 
 impl Inner {
     pub(super) async fn send_shutdown_notification(&self, reason: &str) -> bool {
@@ -60,28 +72,38 @@ impl Inner {
     }
 
     // polls /status off the supervisor's loop, so a hung server can't hold it up
-    pub(super) fn watch_game(&self) -> Option<DropGuard> {
+    pub(super) fn watch_game(&self) -> Option<GameWatch> {
         let slot = self.game.clone();
         *slot.lock().expect("game lock poisoned") = None;
         let port = self.game_port()?;
         let client = self.game_client.clone();
         let stop = CancellationToken::new();
-        let stopped = stop.clone();
+        let (stopped, writes) = (stop.clone(), slot.clone());
         tokio::spawn(async move {
             loop {
-                let game = fetch_game_status(&client, port)
-                    .await
-                    .ok()
-                    .map(|s| s.game());
-                *slot.lock().expect("game lock poisoned") = game;
+                let game = tokio::select! {
+                    _ = stopped.cancelled() => break,
+                    res = fetch_game_status(&client, port) => res.ok().map(|s| s.game()),
+                };
+                // checked under the lock the drop takes, so nothing lands after it
+                let written = {
+                    let mut slot = writes.lock().expect("game lock poisoned");
+                    let live = !stopped.is_cancelled();
+                    if live {
+                        *slot = game;
+                    }
+                    live
+                };
+                if !written {
+                    break;
+                }
                 tokio::select! {
                     _ = stopped.cancelled() => break,
                     _ = tokio::time::sleep(WATCH_EVERY) => {}
                 }
             }
-            *slot.lock().expect("game lock poisoned") = None;
         });
-        Some(stop.drop_guard())
+        Some(GameWatch { stop, slot })
     }
 
     pub(super) async fn round_over(&self) -> bool {
