@@ -155,6 +155,8 @@ struct Inner {
     alerted: AtomicU32,
     game_client: reqwest::Client,
     game: game::GameSlot,
+    // the last failure a check_every_mins update reported
+    poll_failure: StdMutex<Option<String>>,
     totals: tokio::sync::OnceCell<Totals>,
 }
 
@@ -293,6 +295,7 @@ impl Supervisor {
             alerted: AtomicU32::new(0),
             game_client,
             game: Default::default(),
+            poll_failure: StdMutex::new(None),
             totals: tokio::sync::OnceCell::new(),
         });
 

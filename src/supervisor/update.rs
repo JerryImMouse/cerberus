@@ -224,13 +224,16 @@ impl Inner {
         }
     }
 
-    pub(super) async fn update_stopped(&self) -> UpdateOutcome {
+    pub(super) async fn update_stopped(&self, polled: bool) -> UpdateOutcome {
         if let Err(outcome) = self.check_update().await {
             return outcome;
         }
         let prev = std::mem::replace(&mut *self.state.lock().await, InternalState::Updating);
         let outcome = match self.run_update().await {
-            Ok(true) => UpdateOutcome::Applied,
+            Ok(true) => {
+                self.set_poll_failure(None);
+                UpdateOutcome::Applied
+            }
             // the manifest changed between the check and the download
             Ok(false) => UpdateOutcome::NoUpdate,
             // cerberus is shutting down; not a failure worth a notification
@@ -239,7 +242,11 @@ impl Inner {
             },
             Err(e) => {
                 tracing::error!(instance = %self.key, error = %e, "update failed");
-                self.notify(EventKind::UpdateFailed, e.clone(), None);
+                // a check every few minutes would repeat the same failure each time
+                let repeated = polled && self.set_poll_failure(Some(e.clone())) == Some(e.clone());
+                if !repeated {
+                    self.notify(EventKind::UpdateFailed, e.clone(), None);
+                }
                 UpdateOutcome::Failed { reason: e }
             }
         };
@@ -355,6 +362,17 @@ impl Inner {
                 false
             }
         }
+    }
+
+    // returns the failure it replaced
+    fn set_poll_failure(&self, failure: Option<String>) -> Option<String> {
+        std::mem::replace(
+            &mut *self
+                .poll_failure
+                .lock()
+                .expect("poll failure lock poisoned"),
+            failure,
+        )
     }
 
     pub(super) fn install_cancelled(&self) -> bool {

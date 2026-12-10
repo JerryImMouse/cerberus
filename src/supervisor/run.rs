@@ -324,7 +324,7 @@ impl Inner {
                 if !polled {
                     self.record_admin("update").await;
                 }
-                let _ = rtx.send(self.update_stopped().await);
+                let _ = rtx.send(self.update_stopped(polled).await);
                 // an update never decides whether the server runs: a stopped
                 // server stays stopped, a failed or backing-off one keeps retrying
                 None

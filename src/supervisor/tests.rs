@@ -1363,3 +1363,31 @@ async fn status_has_no_game_without_an_answer() {
     sleep(Duration::from_millis(100)).await;
     assert_eq!(game(&h.sup.status().await), None);
 }
+
+#[tokio::test]
+async fn a_failing_scheduled_update_is_reported_once() {
+    let h = harness::Harness::new("autostart = false", Some("v1")).await;
+    h.updater.set_latest("v2");
+    h.updater.download_broken.store(true, Ordering::SeqCst);
+    check_every_mins(&h, 1);
+    sleep(Duration::from_millis(700)).await;
+    let failed = |h: &harness::Harness| {
+        h.notified()
+            .into_iter()
+            .filter(|(k, _)| *k == crate::config::EventKind::UpdateFailed)
+            .count()
+    };
+    assert_eq!(failed(&h), 1);
+
+    // once it works again, a new failure is news
+    h.updater.download_broken.store(false, Ordering::SeqCst);
+    let deadline = std::time::Instant::now() + Duration::from_secs(5);
+    while h.installed().await.as_deref() != Some("v2") {
+        assert!(std::time::Instant::now() < deadline, "not installed");
+        sleep(Duration::from_millis(10)).await;
+    }
+    h.updater.set_latest("v3");
+    h.updater.download_broken.store(true, Ordering::SeqCst);
+    sleep(Duration::from_millis(500)).await;
+    assert_eq!(failed(&h), 1);
+}
