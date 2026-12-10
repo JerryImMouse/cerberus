@@ -26,7 +26,6 @@ jobs:
               - 'migrations/**'
               - 'tests/**'
               - 'cerberus.toml'
-              - '.sqlx/**'
               # tests/observability.rs checks them against /metrics
               - 'grafana/**'
               - 'prometheus/**'

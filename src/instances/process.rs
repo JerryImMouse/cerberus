@@ -15,7 +15,7 @@ use tokio::{
 };
 use tokio_util::sync::CancellationToken;
 
-use super::{IResult, InstanceHandle, InstanceProvider, InstanceSpec, OutputTail, dotnet};
+use super::{InstanceHandle, InstanceProvider, InstanceSpec, OutputTail, dotnet};
 use crate::config::DumpType;
 
 const STOP_GRACE: Duration = Duration::from_secs(30);
@@ -123,7 +123,7 @@ impl InstanceProvider for ProcessInstanceProvider {
         res
     }
 
-    async fn spawn(&self, spec: InstanceSpec) -> IResult<InstanceHandle> {
+    async fn spawn(&self, spec: InstanceSpec) -> io::Result<InstanceHandle> {
         tokio::fs::create_dir_all(&spec.cwd).await?;
         let cwd = tokio::fs::canonicalize(&spec.cwd).await?;
         let program = if spec.program.is_absolute() {
@@ -203,8 +203,6 @@ impl InstanceProvider for ProcessInstanceProvider {
         });
 
         Ok(InstanceHandle {
-            id: spec.id,
-            version: spec.version,
             pid,
             wait,
             stop,

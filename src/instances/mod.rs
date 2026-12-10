@@ -15,9 +15,6 @@ pub use process::{
     LogBus, ProcessInstanceProvider, SilenceRegistry, kill_all, new_log_broadcaster,
 };
 
-mod error;
-pub use error::{IResult, InstanceError};
-
 #[derive(Debug, Clone)]
 pub struct InstanceSpec {
     pub id: String,
@@ -31,8 +28,6 @@ pub struct InstanceSpec {
 }
 
 pub struct InstanceHandle {
-    pub id: String,
-    pub version: String,
     pub pid: u32,
     pub wait: JoinHandle<io::Result<ExitStatus>>,
     pub stop: CancellationToken,
@@ -81,7 +76,7 @@ impl OutputTail {
 
 #[async_trait::async_trait]
 pub trait InstanceProvider: Send + Sync {
-    async fn spawn(&self, spec: InstanceSpec) -> IResult<InstanceHandle>;
+    async fn spawn(&self, spec: InstanceSpec) -> io::Result<InstanceHandle>;
 
     async fn dump(
         &self,

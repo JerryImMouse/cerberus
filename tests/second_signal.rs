@@ -78,7 +78,9 @@ fn second_signal_exits_now_and_takes_servers_down() {
         let db = cerberus::db::setup(dir.path().join("db.sqlite"))
             .await
             .unwrap();
-        cerberus::db::server::create(&db, "a", "v1").await.unwrap();
+        cerberus::db::server::set_installed(&db, "a", "v1", None)
+            .await
+            .unwrap();
         db.close().await;
     });
 

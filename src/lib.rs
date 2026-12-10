@@ -44,7 +44,7 @@ mod daemon_impl {
             tracing::warn!("{warning}");
         }
         let db = db::setup(&cfg.database.file).await?;
-        let admin_base_url = local_base_url(&cfg.admin.bind);
+        let admin_base_url = crate::cli::local_base_url(&cfg.admin.bind);
         // before any server starts: they need it for their heartbeats
         let listener = api::bind(&cfg)
             .await
@@ -94,16 +94,6 @@ mod daemon_impl {
             Ok(Err(e)) => Err(format!("admin API failed: {e}").into()),
             Err(e) => Err(format!("admin API task failed: {e}").into()),
         }
-    }
-
-    fn local_base_url(bind: &str) -> String {
-        let (host, port) = bind.rsplit_once(':').unwrap_or(("127.0.0.1", "5000"));
-        let host = if host == "0.0.0.0" || host == "[::]" || host.is_empty() {
-            "127.0.0.1"
-        } else {
-            host
-        };
-        format!("http://{host}:{port}")
     }
 
     #[cfg(unix)]

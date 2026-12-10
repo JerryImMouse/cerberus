@@ -317,13 +317,10 @@ impl Supervisor {
         let cron = schedule::parse(self.inner.server().restart_schedule.as_deref()?)?;
         schedule::next(&cron, &chrono::Local::now())
     }
-    pub fn api_token(&self) -> String {
-        self.inner.server().api.token.clone()
-    }
     /// Tokens a game server request may carry: the configured one, and the
     /// one the running process was started with if a reload has changed it.
     pub fn accepted_tokens(&self) -> Vec<String> {
-        let mut tokens = vec![self.api_token()];
+        let mut tokens = vec![self.inner.server().api.token.clone()];
         if let Some(started_with) = self.inner.process_token()
             && started_with != tokens[0]
         {
