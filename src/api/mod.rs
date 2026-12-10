@@ -2,8 +2,8 @@ use std::{net::SocketAddr, str::FromStr, sync::Arc};
 
 use axum::{
     Json, Router,
-    extract::{Path, Request, State},
-    http::{HeaderMap, StatusCode, header::AUTHORIZATION},
+    extract::{FromRequestParts, Path, Request, State},
+    http::{HeaderMap, StatusCode, header::AUTHORIZATION, request::Parts},
     middleware::{self, Next},
     response::{IntoResponse, Response},
     routing::{get, post},
@@ -13,7 +13,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::{
     config::SharedWatchdogConfig,
-    supervisor::{Builds, Rollback, Status, SupervisorError, Watchdog},
+    supervisor::{Builds, Rollback, Status, Supervisor, SupervisorError, UpdateOutcome, Watchdog},
 };
 
 #[derive(Clone)]
@@ -165,98 +165,102 @@ async fn health() -> &'static str {
     "ok"
 }
 
+// name, type and help of every metric, in the order they're described
+const METRICS: &[(&str, &str, &str)] = &[
+    (
+        "cerberus_build_info",
+        "gauge",
+        "Build metadata; value is always 1.",
+    ),
+    (
+        "cerberus_instance_up",
+        "gauge",
+        "1 if the instance's supervisor is in state=running.",
+    ),
+    (
+        "cerberus_instance_uptime_seconds",
+        "gauge",
+        "Seconds since the current process started; 0 if not running.",
+    ),
+    (
+        "cerberus_instance_last_ping_seconds",
+        "gauge",
+        "Seconds since the last heartbeat from this instance; -1 if never seen.",
+    ),
+    (
+        "cerberus_instance_backoff_seconds",
+        "gauge",
+        "Seconds until the next start attempt after a crash or failed start; 0 otherwise.",
+    ),
+    (
+        "cerberus_instance_failures",
+        "gauge",
+        "Consecutive spawn/heartbeat failures counting toward backoff.",
+    ),
+    (
+        "cerberus_instance_silenced",
+        "gauge",
+        "1 if the instance's stdout/stderr is currently dropped.",
+    ),
+    (
+        "cerberus_instance_starts_total",
+        "counter",
+        "Successful process spawns; each restart increments.",
+    ),
+    (
+        "cerberus_instance_crashes_total",
+        "counter",
+        "Non-clean exits (non-zero status or unexpected signal).",
+    ),
+    (
+        "cerberus_instance_clean_exits_total",
+        "counter",
+        "Clean exits (status 0), e.g. in-game admin shutdown.",
+    ),
+    (
+        "cerberus_instance_heartbeat_lost_total",
+        "counter",
+        "Times heartbeat timeout forced a restart.",
+    ),
+    (
+        "cerberus_instance_rollbacks_total",
+        "counter",
+        "Switches back to the previous build, by an operator or automatically.",
+    ),
+    (
+        "cerberus_instance_state",
+        "gauge",
+        "1 for the state the instance is in, 0 for the others.",
+    ),
+    (
+        "cerberus_instance_info",
+        "gauge",
+        "Name and installed version of each instance; value is always 1.",
+    ),
+    (
+        "cerberus_instance_players",
+        "gauge",
+        "Players on the server, from its own /status; absent when it doesn't answer.",
+    ),
+    (
+        "cerberus_instance_round_id",
+        "gauge",
+        "The current round's id, from the server's /status; absent when unknown.",
+    ),
+];
+
 async fn metrics(State(state): State<AppState>) -> impl IntoResponse {
     use crate::db::incidents::Kind;
     use crate::supervisor::Status;
     use std::fmt::Write as _;
 
     let mut buf = String::with_capacity(2048);
-    let _ = writeln!(
-        buf,
-        "# HELP cerberus_build_info Build metadata; value is always 1."
-    );
-    let _ = writeln!(buf, "# TYPE cerberus_build_info gauge");
-    let _ = writeln!(
-        buf,
-        "cerberus_build_info{{version=\"{}\"}} 1",
-        env!("CARGO_PKG_VERSION")
-    );
-
-    let _ = writeln!(
-        buf,
-        "# HELP cerberus_instance_up 1 if the instance's supervisor is in state=running."
-    );
-    let _ = writeln!(buf, "# TYPE cerberus_instance_up gauge");
-    let _ = writeln!(
-        buf,
-        "# HELP cerberus_instance_uptime_seconds Seconds since the current process started; 0 if not running."
-    );
-    let _ = writeln!(buf, "# TYPE cerberus_instance_uptime_seconds gauge");
-    let _ = writeln!(
-        buf,
-        "# HELP cerberus_instance_last_ping_seconds Seconds since the last heartbeat from this instance; -1 if never seen."
-    );
-    let _ = writeln!(buf, "# TYPE cerberus_instance_last_ping_seconds gauge");
-    let _ = writeln!(
-        buf,
-        "# HELP cerberus_instance_backoff_seconds Seconds until the next start attempt after a crash or failed start; 0 otherwise."
-    );
-    let _ = writeln!(buf, "# TYPE cerberus_instance_backoff_seconds gauge");
-    let _ = writeln!(
-        buf,
-        "# HELP cerberus_instance_failures Consecutive spawn/heartbeat failures counting toward backoff."
-    );
-    let _ = writeln!(buf, "# TYPE cerberus_instance_failures gauge");
-    let _ = writeln!(
-        buf,
-        "# HELP cerberus_instance_silenced 1 if the instance's stdout/stderr is currently dropped."
-    );
-    let _ = writeln!(buf, "# TYPE cerberus_instance_silenced gauge");
-    let _ = writeln!(
-        buf,
-        "# HELP cerberus_instance_starts_total Successful process spawns; each restart increments."
-    );
-    let _ = writeln!(buf, "# TYPE cerberus_instance_starts_total counter");
-    let _ = writeln!(
-        buf,
-        "# HELP cerberus_instance_crashes_total Non-clean exits (non-zero status or unexpected signal)."
-    );
-    let _ = writeln!(buf, "# TYPE cerberus_instance_crashes_total counter");
-    let _ = writeln!(
-        buf,
-        "# HELP cerberus_instance_clean_exits_total Clean exits (status 0), e.g. in-game admin shutdown."
-    );
-    let _ = writeln!(buf, "# TYPE cerberus_instance_clean_exits_total counter");
-    let _ = writeln!(
-        buf,
-        "# HELP cerberus_instance_heartbeat_lost_total Times heartbeat timeout forced a restart."
-    );
-    let _ = writeln!(buf, "# TYPE cerberus_instance_heartbeat_lost_total counter");
-    let _ = writeln!(
-        buf,
-        "# HELP cerberus_instance_rollbacks_total Switches back to the previous build, by an operator or automatically."
-    );
-    let _ = writeln!(buf, "# TYPE cerberus_instance_rollbacks_total counter");
-    let _ = writeln!(
-        buf,
-        "# HELP cerberus_instance_state 1 for the state the instance is in, 0 for the others."
-    );
-    let _ = writeln!(buf, "# TYPE cerberus_instance_state gauge");
-    let _ = writeln!(
-        buf,
-        "# HELP cerberus_instance_info Name and installed version of each instance; value is always 1."
-    );
-    let _ = writeln!(buf, "# TYPE cerberus_instance_info gauge");
-    let _ = writeln!(
-        buf,
-        "# HELP cerberus_instance_players Players on the server, from its own /status; absent when it doesn't answer."
-    );
-    let _ = writeln!(buf, "# TYPE cerberus_instance_players gauge");
-    let _ = writeln!(
-        buf,
-        "# HELP cerberus_instance_round_id The current round's id, from the server's /status; absent when unknown."
-    );
-    let _ = writeln!(buf, "# TYPE cerberus_instance_round_id gauge");
+    for (name, kind, help) in METRICS {
+        let _ = writeln!(buf, "# HELP {name} {help}\n# TYPE {name} {kind}");
+        if *name == "cerberus_build_info" {
+            let _ = writeln!(buf, "{name}{{version=\"{}\"}} 1", env!("CARGO_PKG_VERSION"));
+        }
+    }
 
     for (key, sup) in state.watchdog.iter() {
         let label = format!("key=\"{}\"", escape(key));
@@ -411,39 +415,15 @@ async fn require_instance_basic(
     req: Request,
     next: Next,
 ) -> Response {
-    let path = req.uri().path().to_owned();
-    let Some(url_key) = extract_server_api_key(&path) else {
-        return (StatusCode::BAD_REQUEST, "no instance key").into_response();
-    };
-    let raw = headers
-        .get(AUTHORIZATION)
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or("");
-    let Some((user, pass)) = parse_basic(raw) else {
-        return unauthorized_basic();
-    };
-    if user != url_key {
-        return (StatusCode::FORBIDDEN, "key mismatch").into_response();
+    match check_basic(
+        &state,
+        req.uri().path(),
+        "/server_api/",
+        auth_header(&headers),
+    ) {
+        Ok(()) => next.run(req).await,
+        Err(res) => res,
     }
-    let Some(sup) = state.watchdog.get(&url_key) else {
-        return (StatusCode::NOT_FOUND, "unknown instance").into_response();
-    };
-    if !token_accepted(&pass, &sup.accepted_tokens()) {
-        return unauthorized_basic();
-    }
-    next.run(req).await
-}
-
-fn extract_server_api_key(path: &str) -> Option<String> {
-    let rest = path.strip_prefix("/server_api/")?;
-    let end = rest.find('/').unwrap_or(rest.len());
-    Some(rest[..end].to_string())
-}
-
-fn extract_instance_key(path: &str) -> Option<String> {
-    let rest = path.strip_prefix("/instances/")?;
-    let end = rest.find('/').unwrap_or(rest.len());
-    Some(rest[..end].to_string())
 }
 
 // try admin bearer first; on fail fall back to basic key:apiToken.
@@ -455,11 +435,7 @@ async fn require_admin_or_instance_basic(
     req: Request,
     next: Next,
 ) -> Response {
-    let raw = headers
-        .get(AUTHORIZATION)
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or("");
-
+    let raw = auth_header(&headers);
     if let Some(presented) = raw.strip_prefix("Bearer ") {
         if let Some(expected) = state.admin_token.as_deref()
             && constant_time_eq(presented.as_bytes(), expected.as_bytes())
@@ -468,28 +444,44 @@ async fn require_admin_or_instance_basic(
         }
         return (StatusCode::UNAUTHORIZED, "bad admin token").into_response();
     }
-
-    if raw.starts_with("Basic ") {
-        let path = req.uri().path().to_owned();
-        let Some(url_key) = extract_instance_key(&path) else {
-            return (StatusCode::BAD_REQUEST, "no instance key").into_response();
-        };
-        let Some((user, pass)) = parse_basic(raw) else {
-            return unauthorized_basic();
-        };
-        if user != url_key {
-            return (StatusCode::FORBIDDEN, "key mismatch").into_response();
-        }
-        let Some(sup) = state.watchdog.get(&url_key) else {
-            return (StatusCode::NOT_FOUND, "unknown instance").into_response();
-        };
-        if !token_accepted(&pass, &sup.accepted_tokens()) {
-            return unauthorized_basic();
-        }
-        return next.run(req).await;
+    if !raw.starts_with("Basic ") {
+        return (StatusCode::UNAUTHORIZED, "missing auth").into_response();
     }
+    match check_basic(&state, req.uri().path(), "/instances/", raw) {
+        Ok(()) => next.run(req).await,
+        Err(res) => res,
+    }
+}
 
-    (StatusCode::UNAUTHORIZED, "missing auth").into_response()
+fn auth_header(headers: &HeaderMap) -> &str {
+    headers
+        .get(AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("")
+}
+
+// Basic auth as SS14.Watchdog does it: the key in the path after `prefix`
+// is the user, and its api.token the password
+fn check_basic(state: &AppState, path: &str, prefix: &str, raw: &str) -> Result<(), Response> {
+    let Some(url_key) = path
+        .strip_prefix(prefix)
+        .and_then(|rest| rest.split('/').next())
+    else {
+        return Err((StatusCode::BAD_REQUEST, "no instance key").into_response());
+    };
+    let Some((user, pass)) = parse_basic(raw) else {
+        return Err(unauthorized_basic());
+    };
+    if user != url_key {
+        return Err((StatusCode::FORBIDDEN, "key mismatch").into_response());
+    }
+    let Some(sup) = state.watchdog.get(url_key) else {
+        return Err((StatusCode::NOT_FOUND, "unknown instance").into_response());
+    };
+    if !token_accepted(&pass, &sup.accepted_tokens()) {
+        return Err(unauthorized_basic());
+    }
+    Ok(())
 }
 
 fn parse_basic(header: &str) -> Option<(String, String)> {
@@ -530,6 +522,39 @@ fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
     acc == 0
 }
 
+// the supervisor of the `{key}` in the path; an unknown key is a 404
+struct Sup(Supervisor);
+
+impl FromRequestParts<AppState> for Sup {
+    type Rejection = Response;
+
+    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, Response> {
+        let Path(key) = Path::<String>::from_request_parts(parts, state)
+            .await
+            .map_err(IntoResponse::into_response)?;
+        state
+            .watchdog
+            .get(&key)
+            .cloned()
+            .map(Sup)
+            .ok_or_else(not_found)
+    }
+}
+
+type Done = Result<StatusCode, Response>;
+
+fn done(res: Result<(), SupervisorError>) -> Done {
+    res.map(|()| StatusCode::NO_CONTENT).map_err(sup_err)
+}
+
+// a cancel that found nothing to cancel is a 409 saying so
+fn cancelled(res: Result<bool, SupervisorError>, nothing: &'static str) -> Done {
+    match res.map_err(sup_err)? {
+        true => Ok(StatusCode::NO_CONTENT),
+        false => Err((StatusCode::CONFLICT, nothing).into_response()),
+    }
+}
+
 #[derive(Serialize)]
 struct InstanceEntry {
     key: String,
@@ -543,72 +568,40 @@ struct InstanceEntry {
     stop_at_round_end: Option<String>,
 }
 
-async fn list_instances(State(state): State<AppState>) -> Json<Vec<InstanceEntry>> {
-    let mut out = Vec::new();
-    for (key, sup) in state.watchdog.iter() {
-        out.push(InstanceEntry {
-            key: key.clone(),
+impl InstanceEntry {
+    async fn of(sup: &Supervisor) -> Self {
+        Self {
+            key: sup.key().to_string(),
             name: sup.display_name(),
             status: sup.status().await,
             builds: sup.builds().await,
-            next_scheduled_restart: next_scheduled_restart(sup),
+            next_scheduled_restart: sup
+                .next_scheduled_restart()
+                .map(|t| t.to_rfc3339_opts(chrono::SecondsFormat::Secs, false)),
             stop_at_round_end: sup.pending_stop(),
-        });
+        }
+    }
+}
+
+async fn list_instances(State(state): State<AppState>) -> Json<Vec<InstanceEntry>> {
+    let mut out = Vec::new();
+    for (_, sup) in state.watchdog.iter() {
+        out.push(InstanceEntry::of(sup).await);
     }
     Json(out)
 }
 
-async fn instance_status(
-    State(state): State<AppState>,
-    Path(key): Path<String>,
-) -> Result<Json<InstanceEntry>, Response> {
-    let sup = state.watchdog.get(&key).ok_or_else(not_found)?;
-    Ok(Json(InstanceEntry {
-        name: sup.display_name(),
-        status: sup.status().await,
-        builds: sup.builds().await,
-        next_scheduled_restart: next_scheduled_restart(sup),
-        stop_at_round_end: sup.pending_stop(),
-        key,
-    }))
-}
-
-fn next_scheduled_restart(sup: &crate::supervisor::Supervisor) -> Option<String> {
-    sup.next_scheduled_restart()
-        .map(|t| t.to_rfc3339_opts(chrono::SecondsFormat::Secs, false))
-}
-
-async fn start_instance(
-    State(state): State<AppState>,
-    Path(key): Path<String>,
-) -> Result<StatusCode, Response> {
-    state
-        .watchdog
-        .get(&key)
-        .ok_or_else(not_found)?
-        .start()
-        .await
-        .map_err(sup_err)?;
-    Ok(StatusCode::NO_CONTENT)
-}
-
-async fn stop_instance(
-    State(state): State<AppState>,
-    Path(key): Path<String>,
-) -> Result<StatusCode, Response> {
-    state
-        .watchdog
-        .get(&key)
-        .ok_or_else(not_found)?
-        .stop()
-        .await
-        .map_err(sup_err)?;
-    Ok(StatusCode::NO_CONTENT)
+async fn instance_status(Sup(sup): Sup) -> Json<InstanceEntry> {
+    Json(InstanceEntry::of(&sup).await)
 }
 
 #[derive(serde::Deserialize)]
 struct RestartRequest {
     reason: Option<String>,
+}
+
+fn reason(body: Option<Json<RestartRequest>>) -> Option<String> {
+    body.and_then(|Json(b)| b.reason)
 }
 
 #[derive(serde::Deserialize, Default)]
@@ -619,42 +612,72 @@ struct RoundEndStopRequest {
 }
 
 impl RoundEndStopRequest {
-    fn timeout(&self) -> Option<std::time::Duration> {
-        self.timeout_secs.map(std::time::Duration::from_secs)
+    fn from(body: Option<Json<Self>>) -> (Option<String>, Option<std::time::Duration>) {
+        let body = body.map(|Json(b)| b).unwrap_or_default();
+        (
+            body.reason,
+            body.timeout_secs.map(std::time::Duration::from_secs),
+        )
     }
+}
+
+async fn start_instance(Sup(sup): Sup) -> Done {
+    done(sup.start().await)
+}
+
+async fn stop_instance(Sup(sup): Sup) -> Done {
+    done(sup.stop().await)
+}
+
+async fn restart_instance(Sup(sup): Sup, body: Option<Json<RestartRequest>>) -> Done {
+    done(sup.restart(reason(body)).await)
+}
+
+async fn restart_at_round_end_instance(Sup(sup): Sup, body: Option<Json<RestartRequest>>) -> Done {
+    done(sup.restart_at_round_end(reason(body)).await)
+}
+
+async fn cancel_restart_instance(Sup(sup): Sup) -> Done {
+    cancelled(sup.cancel_restart().await, "no restart pending")
 }
 
 async fn stop_at_round_end_instance(
-    State(state): State<AppState>,
-    Path(key): Path<String>,
+    Sup(sup): Sup,
     body: Option<Json<RoundEndStopRequest>>,
-) -> Result<StatusCode, Response> {
-    let body = body.map(|Json(b)| b).unwrap_or_default();
-    state
-        .watchdog
-        .get(&key)
-        .ok_or_else(not_found)?
-        .stop_at_round_end(body.reason.clone(), body.timeout())
-        .await
-        .map_err(sup_err)?;
-    Ok(StatusCode::NO_CONTENT)
+) -> Done {
+    let (reason, timeout) = RoundEndStopRequest::from(body);
+    done(sup.stop_at_round_end(reason, timeout).await)
 }
 
-async fn cancel_stop_instance(
-    State(state): State<AppState>,
-    Path(key): Path<String>,
-) -> Result<StatusCode, Response> {
-    let cancelled = state
-        .watchdog
-        .get(&key)
-        .ok_or_else(not_found)?
-        .cancel_stop()
-        .await
-        .map_err(sup_err)?;
-    if !cancelled {
-        return Err((StatusCode::CONFLICT, "no stop pending").into_response());
-    }
-    Ok(StatusCode::NO_CONTENT)
+async fn cancel_stop_instance(Sup(sup): Sup) -> Done {
+    cancelled(sup.cancel_stop().await, "no stop pending")
+}
+
+async fn force_restart_instance(Sup(sup): Sup) -> Done {
+    done(sup.force_restart().await)
+}
+
+async fn update_instance(Sup(sup): Sup) -> Result<Json<UpdateOutcome>, Response> {
+    sup.update().await.map(Json).map_err(sup_err)
+}
+
+async fn rollback_instance(Sup(sup): Sup) -> Result<Json<Rollback>, Response> {
+    sup.rollback().await.map(Json).map_err(sup_err)
+}
+
+async fn silence_instance(Sup(sup): Sup) -> StatusCode {
+    sup.set_silent(true);
+    StatusCode::NO_CONTENT
+}
+
+async fn unsilence_instance(Sup(sup): Sup) -> StatusCode {
+    sup.set_silent(false);
+    StatusCode::NO_CONTENT
+}
+
+async fn ping_instance(Sup(sup): Sup) -> StatusCode {
+    sup.record_ping().await;
+    StatusCode::NO_CONTENT
 }
 
 async fn shutdown_now(State(state): State<AppState>) -> StatusCode {
@@ -663,15 +686,8 @@ async fn shutdown_now(State(state): State<AppState>) -> StatusCode {
     StatusCode::ACCEPTED
 }
 
-async fn shutdown_at_round_end(
-    State(state): State<AppState>,
-    body: Option<Json<RoundEndStopRequest>>,
-) -> Result<StatusCode, Response> {
-    let body = body.map(|Json(b)| b).unwrap_or_default();
-    if !state
-        .watchdog
-        .shutdown_at_round_end(body.reason.clone(), body.timeout())
-    {
+fn drain_started(started: bool) -> Done {
+    if !started {
         return Err((
             StatusCode::CONFLICT,
             "a stop or shutdown at the end of the round is already under way",
@@ -679,134 +695,36 @@ async fn shutdown_at_round_end(
             .into_response());
     }
     Ok(StatusCode::ACCEPTED)
+}
+
+async fn shutdown_at_round_end(
+    State(state): State<AppState>,
+    body: Option<Json<RoundEndStopRequest>>,
+) -> Done {
+    let (reason, timeout) = RoundEndStopRequest::from(body);
+    drain_started(state.watchdog.shutdown_at_round_end(reason, timeout))
 }
 
 async fn stop_all_at_round_end(
     State(state): State<AppState>,
     body: Option<Json<RoundEndStopRequest>>,
-) -> Result<StatusCode, Response> {
-    let body = body.map(|Json(b)| b).unwrap_or_default();
-    if !state
-        .watchdog
-        .stop_all_at_round_end(body.reason.clone(), body.timeout())
-    {
-        return Err((
-            StatusCode::CONFLICT,
-            "a stop or shutdown at the end of the round is already under way",
-        )
-            .into_response());
-    }
-    Ok(StatusCode::ACCEPTED)
+) -> Done {
+    let (reason, timeout) = RoundEndStopRequest::from(body);
+    drain_started(state.watchdog.stop_all_at_round_end(reason, timeout))
 }
 
-async fn cancel_stop_all(State(state): State<AppState>) -> Result<StatusCode, Response> {
-    if !state.watchdog.cancel_stop_all().await {
-        return Err((StatusCode::CONFLICT, "no stop of every server pending").into_response());
-    }
-    Ok(StatusCode::NO_CONTENT)
+async fn cancel_stop_all(State(state): State<AppState>) -> Done {
+    cancelled(
+        Ok(state.watchdog.cancel_stop_all().await),
+        "no stop of every server pending",
+    )
 }
 
-async fn cancel_shutdown(State(state): State<AppState>) -> Result<StatusCode, Response> {
-    if !state.watchdog.cancel_shutdown().await {
-        return Err((StatusCode::CONFLICT, "no shutdown pending").into_response());
-    }
-    Ok(StatusCode::NO_CONTENT)
-}
-
-async fn restart_instance(
-    State(state): State<AppState>,
-    Path(key): Path<String>,
-    body: Option<Json<RestartRequest>>,
-) -> Result<StatusCode, Response> {
-    state
-        .watchdog
-        .get(&key)
-        .ok_or_else(not_found)?
-        .restart(body.and_then(|Json(b)| b.reason))
-        .await
-        .map_err(sup_err)?;
-    Ok(StatusCode::NO_CONTENT)
-}
-
-async fn restart_at_round_end_instance(
-    State(state): State<AppState>,
-    Path(key): Path<String>,
-    body: Option<Json<RestartRequest>>,
-) -> Result<StatusCode, Response> {
-    state
-        .watchdog
-        .get(&key)
-        .ok_or_else(not_found)?
-        .restart_at_round_end(body.and_then(|Json(b)| b.reason))
-        .await
-        .map_err(sup_err)?;
-    Ok(StatusCode::NO_CONTENT)
-}
-
-async fn cancel_restart_instance(
-    State(state): State<AppState>,
-    Path(key): Path<String>,
-) -> Result<StatusCode, Response> {
-    let cancelled = state
-        .watchdog
-        .get(&key)
-        .ok_or_else(not_found)?
-        .cancel_restart()
-        .await
-        .map_err(sup_err)?;
-    if !cancelled {
-        return Err((StatusCode::CONFLICT, "no restart pending").into_response());
-    }
-    Ok(StatusCode::NO_CONTENT)
-}
-
-async fn force_restart_instance(
-    State(state): State<AppState>,
-    Path(key): Path<String>,
-) -> Result<StatusCode, Response> {
-    state
-        .watchdog
-        .get(&key)
-        .ok_or_else(not_found)?
-        .force_restart()
-        .await
-        .map_err(sup_err)?;
-    Ok(StatusCode::NO_CONTENT)
-}
-
-async fn update_instance(
-    State(state): State<AppState>,
-    Path(key): Path<String>,
-) -> Result<Json<crate::supervisor::UpdateOutcome>, Response> {
-    let outcome = state
-        .watchdog
-        .get(&key)
-        .ok_or_else(not_found)?
-        .update()
-        .await
-        .map_err(sup_err)?;
-    Ok(Json(outcome))
-}
-
-async fn rollback_instance(
-    State(state): State<AppState>,
-    Path(key): Path<String>,
-) -> Result<Json<Rollback>, Response> {
-    let rollback = state
-        .watchdog
-        .get(&key)
-        .ok_or_else(not_found)?
-        .rollback()
-        .await
-        .map_err(sup_err)?;
-    Ok(Json(rollback))
-}
-
-async fn ping_instance(State(state): State<AppState>, Path(key): Path<String>) -> StatusCode {
-    if let Some(sup) = state.watchdog.get(&key) {
-        sup.record_ping().await;
-    }
-    StatusCode::NO_CONTENT
+async fn cancel_shutdown(State(state): State<AppState>) -> Done {
+    cancelled(
+        Ok(state.watchdog.cancel_shutdown().await),
+        "no shutdown pending",
+    )
 }
 
 #[derive(serde::Deserialize)]
@@ -820,21 +738,19 @@ fn default_history_limit() -> i64 {
 }
 
 async fn instance_history(
-    State(state): State<AppState>,
-    Path(key): Path<String>,
+    Sup(sup): Sup,
     axum::extract::Query(q): axum::extract::Query<HistoryQuery>,
 ) -> Result<Json<Vec<crate::db::incidents::Incident>>, Response> {
-    let sup = state.watchdog.get(&key).ok_or_else(not_found)?;
     let limit = q.limit.clamp(1, 1000);
-    let rows = crate::db::incidents::list_recent(sup.db(), &key, limit)
+    crate::db::incidents::list_recent(sup.db(), sup.key(), limit)
         .await
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response())?;
-    Ok(Json(rows))
+        .map(Json)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response())
 }
 
 async fn instance_logs(
     State(state): State<AppState>,
-    Path(key): Path<String>,
+    Sup(sup): Sup,
 ) -> Result<
     axum::response::sse::Sse<
         impl futures_util::Stream<Item = Result<axum::response::sse::Event, std::convert::Infallible>>,
@@ -845,7 +761,6 @@ async fn instance_logs(
     use futures_util::StreamExt;
     use tokio::sync::broadcast::error::RecvError;
 
-    let sup = state.watchdog.get(&key).ok_or_else(not_found)?;
     let rx = sup.subscribe_logs().ok_or_else(not_found)?;
     let stream = futures_util::stream::unfold(rx, |mut rx| async move {
         match rx.recv().await {
@@ -860,30 +775,6 @@ async fn instance_logs(
     Ok(Sse::new(stream).keep_alive(KeepAlive::default()))
 }
 
-async fn silence_instance(
-    State(state): State<AppState>,
-    Path(key): Path<String>,
-) -> Result<StatusCode, Response> {
-    state
-        .watchdog
-        .get(&key)
-        .ok_or_else(not_found)?
-        .set_silent(true);
-    Ok(StatusCode::NO_CONTENT)
-}
-
-async fn unsilence_instance(
-    State(state): State<AppState>,
-    Path(key): Path<String>,
-) -> Result<StatusCode, Response> {
-    state
-        .watchdog
-        .get(&key)
-        .ok_or_else(not_found)?
-        .set_silent(false);
-    Ok(StatusCode::NO_CONTENT)
-}
-
 async fn reload_config(
     State(state): State<AppState>,
 ) -> Result<Json<crate::supervisor::ReloadReport>, Response> {
@@ -891,10 +782,9 @@ async fn reload_config(
     let result = tokio::task::spawn_blocking(move || watchdog.reload())
         .await
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response())?;
-    match result {
-        Ok(report) => Ok(Json(report)),
-        Err(e) => Err((StatusCode::BAD_REQUEST, e).into_response()),
-    }
+    result
+        .map(Json)
+        .map_err(|e| (StatusCode::BAD_REQUEST, e).into_response())
 }
 
 #[derive(Serialize)]
