@@ -465,7 +465,7 @@ impl Cli {
         {
             daemons.insert(
                 "default".to_string(),
-                HttpClient::new(default_base_from_bind(&c.admin.bind), token),
+                HttpClient::new(local_base_url(&c.admin.bind), token),
             );
         }
 
@@ -882,7 +882,8 @@ fn default_command() -> Command {
     Command::List
 }
 
-fn default_base_from_bind(bind: &str) -> String {
+/// Where a local client reaches a daemon listening on `bind`.
+pub fn local_base_url(bind: &str) -> String {
     let (host, port) = bind.rsplit_once(':').unwrap_or(("127.0.0.1", "5000"));
     let host = if host == "0.0.0.0" || host == "[::]" || host.is_empty() {
         "127.0.0.1"

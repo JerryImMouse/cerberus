@@ -25,7 +25,7 @@ mod harness {
     use crate::{
         config::ServerConfig,
         db,
-        instances::{IResult, InstanceHandle, InstanceProvider, InstanceSpec, OutputTail},
+        instances::{InstanceHandle, InstanceProvider, InstanceSpec, OutputTail},
         notify::{Event, Notifier},
         supervisor::{Providers, Status, Supervisor},
         updates::{UResult, UpdateError, UpdatePolicy, UpdateProvider},
@@ -67,12 +67,12 @@ mod harness {
 
     #[async_trait::async_trait]
     impl InstanceProvider for FakeInstances {
-        async fn spawn(&self, spec: InstanceSpec) -> IResult<InstanceHandle> {
+        async fn spawn(&self, spec: InstanceSpec) -> std::io::Result<InstanceHandle> {
             if self.broken.load(Ordering::SeqCst) {
-                return Err(std::io::Error::other("binary is broken").into());
+                return Err(std::io::Error::other("binary is broken"));
             }
             if !spec.cwd.join("bin").is_dir() {
-                return Err(std::io::Error::from(std::io::ErrorKind::NotFound).into());
+                return Err(std::io::Error::from(std::io::ErrorKind::NotFound));
             }
             let n = self.spawns.fetch_add(1, Ordering::SeqCst);
             let stop = tokio_util::sync::CancellationToken::new();
@@ -95,8 +95,6 @@ mod harness {
                 Ok(status)
             });
             Ok(InstanceHandle {
-                id: spec.id,
-                version: spec.version,
                 pid: 1000 + n as u32,
                 wait,
                 stop,
@@ -236,7 +234,9 @@ mod harness {
             let dir = tempfile::tempdir().unwrap();
             let db = db::setup(dir.path().join("db.sqlite")).await.unwrap();
             if let Some(v) = installed {
-                db::server::create(&db, "test", v).await.unwrap();
+                db::server::set_installed(&db, "test", v, None)
+                    .await
+                    .unwrap();
                 install_build(&dir.path().join("instances/test/bin"), v);
             }
             let server: ServerConfig = toml::from_str(&format!(

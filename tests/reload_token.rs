@@ -77,7 +77,9 @@ fn reloading_a_new_token_keeps_the_running_server() {
         let db = cerberus::db::setup(dir.path().join("db.sqlite"))
             .await
             .unwrap();
-        cerberus::db::server::create(&db, "a", "v1").await.unwrap();
+        cerberus::db::server::set_installed(&db, "a", "v1", None)
+            .await
+            .unwrap();
         db.close().await;
     });
     let _daemon = Daemon(

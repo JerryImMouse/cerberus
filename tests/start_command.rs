@@ -58,7 +58,9 @@ fn daemon(dir: &Path) -> Daemon {
     std::fs::create_dir_all(dir.join("instances/a/bin")).unwrap();
     tokio::runtime::Runtime::new().unwrap().block_on(async {
         let db = cerberus::db::setup(dir.join("db.sqlite")).await.unwrap();
-        cerberus::db::server::create(&db, "a", "v1").await.unwrap();
+        cerberus::db::server::set_installed(&db, "a", "v1", None)
+            .await
+            .unwrap();
         db.close().await;
     });
     let child = Command::new(env!("CARGO_BIN_EXE_cerberus"))

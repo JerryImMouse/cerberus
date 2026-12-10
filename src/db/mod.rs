@@ -71,11 +71,10 @@ mod test {
             .await
             .expect("downgrading within a major must keep working");
         // this build's queries still work on the wider schema
-        super::server::create(&pool, "k", "v1").await.unwrap();
-        let row = super::server::find_by_key(&pool, "k")
+        super::server::set_installed(&pool, "k", "v1", None)
             .await
-            .unwrap()
             .unwrap();
-        assert_eq!(row.version.as_deref(), Some("v1"));
+        let installed = super::server::installed(&pool, "k").await.unwrap();
+        assert_eq!(installed.current.as_deref(), Some("v1"));
     }
 }

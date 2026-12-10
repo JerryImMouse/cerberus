@@ -4,7 +4,6 @@ FROM rust:1.97-bookworm AS builder
 WORKDIR /src
 
 COPY . .
-ENV SQLX_OFFLINE=true
 RUN cargo build --release --locked
 
 

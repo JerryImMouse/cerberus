@@ -13,7 +13,7 @@ cargo build --no-default-features    # the CLI alone, for operators' machines
 
 Both are the same crate. The daemon's dependencies (axum, sqlx, the process and update code) sit behind the `daemon` feature, so the CLI-only build stays small. Keep it that way: code the CLI uses must not need them.
 
-No database is needed to build. The SQL checked at compile time is cached in `.sqlx/`, which is committed.
+No database is needed to build. Queries are written with `sqlx::query` and checked by the tests, not by the `query!` macros, which would need a database or a cache of one to compile.
 
 To try a change for real, `cerberus.toml` in the repo root is a working sample, and `docker compose up -d --build` runs it with Prometheus, Loki and Grafana. Without a game server build at hand, a manifest served from a local folder and a small script as `run_command` are enough to watch cerberus start, stop and update things.
 
@@ -40,16 +40,6 @@ A fix comes with a test that fails without it. Supervisor behaviour is tested in
 
 - **1.x never breaks.** People run `ghcr.io/centcom/cerberus:1` and get every 1.x release automatically. Config keys, the HTTP API, the CLI's output, metric names, the database and the game server protocol only ever gain things. [RELEASING.md](RELEASING.md) lists what counts as breaking, and `tests/compat_v1.rs` checks it: if that test fails, the change is breaking. Prefer a design that adds something next to what's there.
 - **Migrations only add.** A new table, index or nullable column, never a rename or a drop, and never an edit to a released migration. The rules are in [RELEASING.md](RELEASING.md#migrations).
-- **Changing a `query!` or `query_as!` macro** means regenerating `.sqlx/`:
-
-  ```bash
-  cargo install sqlx-cli --no-default-features --features sqlite
-  export DATABASE_URL=sqlite://./db.sqlite
-  sqlx database create && sqlx migrate run
-  cargo sqlx prepare -- --all-features
-  ```
-
-  and committing the result. Queries built at runtime with `sqlx::query` don't need it.
 - **The book is tested too.** Its complete config examples have to parse (`tests/docs.rs`), and the Grafana dashboards and alert rules have to match the metrics cerberus exports (`tests/observability.rs`). A new config key or metric usually means a docs change in the same pull request.
 - **Talking to the game server** follows SS14.Watchdog, down to the auth scheme and JSON field names, so a server built for it needs no changes. [docs/src/reference/protocol.md](docs/src/reference/protocol.md) has the details; don't "fix" it.
 

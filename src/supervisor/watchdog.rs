@@ -1,6 +1,6 @@
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
-    path::{Path, PathBuf},
+    path::PathBuf,
     sync::{Arc, Mutex as StdMutex, RwLock as StdRwLock},
     time::{Duration, Instant},
 };
@@ -173,10 +173,8 @@ impl Watchdog {
     }
 
     pub fn reload(&self) -> Result<ReloadReport, String> {
-        let raw = std::fs::read_to_string(&self.config_path)
-            .map_err(|e| format!("read {}: {e}", self.config_path.display()))?;
-        let new_cfg: WatchdogConfig = toml::from_str(&raw).map_err(|e| e.to_string())?;
-        new_cfg.validate()?;
+        let new_cfg = crate::config::from_file(&self.config_path)
+            .map_err(|e| format!("{}: {e}", self.config_path.display()))?;
         Ok(self.reload_from(&new_cfg))
     }
 
@@ -450,12 +448,6 @@ impl Watchdog {
         for h in handles {
             let _ = h.await;
         }
-    }
-}
-
-impl AsRef<Path> for Watchdog {
-    fn as_ref(&self) -> &Path {
-        &self.config_path
     }
 }
 
