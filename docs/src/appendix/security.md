@@ -10,7 +10,7 @@ The API is plain HTTP, and the admin token travels in every request. Anyone who 
 
 Cerberus warns at startup about a non-loopback bind and about weak or example tokens.
 
-`/health` and `/metrics` need no token. Metrics reveal your server keys, names, versions and states; keep them off the public internet too.
+`/health` and `/metrics` need no token. Metrics reveal your server keys, names, versions, states and player counts; keep them off the public internet too.
 
 ## The monitoring stack
 
@@ -18,7 +18,7 @@ The compose file's Prometheus, Loki and Grafana have no authentication, and Graf
 
 ## Game server tokens
 
-Each server's `api.token` lets whoever has it send heartbeats for that server and trigger its update. It reaches the server through its environment rather than its command line, so other users on the host can't read it from `ps`.
+Each server's `api.token` lets whoever has it send heartbeats for that server, which can hide a hang, and trigger its update. It reaches the server through its environment rather than its command line, so other users on the host can't read it from `ps`. Cerberus warns about short tokens and the examples from these docs.
 
 ## Builds
 
@@ -27,6 +27,10 @@ A build is code cerberus will run, so where it comes from matters:
 - Use `https://` for `manifest_url`. The sha256 that verifies a build comes from the manifest, so over plain http someone on the network path could replace both. Cerberus warns about plain-http manifests that aren't on localhost.
 - CDN credentials are sent only to the manifest's own host, plus any you list in `hosts`, never to wherever a manifest points.
 - Archives are unpacked so that nothing ends up outside the build's directory.
+
+## Dumps
+
+A [dump of a hung server](../operating/supervision.md#dumps-of-hung-servers) holds its memory: its `api.token`, database passwords, players' IP addresses and chat. Only cerberus's user can read the files or list the `dumps/` directory. Treat a `heap` or `full` dump like the server's secrets, and hand others a `triage` dump instead.
 
 ## Server output
 

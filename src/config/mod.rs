@@ -319,6 +319,14 @@ impl ServerConfig {
 
     pub fn warnings(&self, key: &str) -> Vec<String> {
         let mut out = Vec::new();
+        let token = &self.api.token;
+        if token.len() < MIN_API_TOKEN_LEN || PLACEHOLDER_API_TOKENS.contains(&token.as_str()) {
+            out.push(format!(
+                "[servers.{key}] api.token is short or the example value from the docs. Anyone \
+                 who can reach cerberus and knows it can send heartbeats for this server, \
+                 which hides a hang. Generate one with `openssl rand -hex 32`"
+            ));
+        }
         let UpdateType::Manifest(manifest) = &self.update.update_type;
         let url = &manifest.manifest_url;
         if url.scheme() == "http" && !is_loopback(url) {
@@ -337,6 +345,10 @@ impl ServerConfig {
         out
     }
 }
+
+const MIN_API_TOKEN_LEN: usize = 16;
+// the ones the sample config and the docs show
+const PLACEHOLDER_API_TOKENS: &[&str] = &["another-random-string", "<another random string>"];
 
 fn is_loopback(url: &Url) -> bool {
     match url.host() {
@@ -436,10 +448,25 @@ mod test {
     }
 
     #[test]
+    fn weak_api_tokens_warn() {
+        let warns = |token: &str| {
+            let server: ServerConfig = toml::from_str(&format!(
+                "name = \"x\"\napi.token = \"{token}\"\nupdate.type = \"manifest\"\n\
+                 update.manifest_url = \"https://example.com/m\""
+            ))
+            .unwrap();
+            server.warnings("k").iter().any(|w| w.contains("api.token"))
+        };
+        assert!(warns("Honk"));
+        assert!(warns("another-random-string"));
+        assert!(!warns("3f9c1e7a2b4d6f8091a3c5e7f9b1d3e5"));
+    }
+
+    #[test]
     fn plain_http_manifest_warns_unless_local() {
         let warns = |url: &str| {
             let server: ServerConfig = toml::from_str(&format!(
-                "name = \"x\"\napi.token = \"t\"\nupdate.type = \"manifest\"\n\
+                "name = \"x\"\napi.token = \"3f9c1e7a2b4d6f8091a3c5e7f9b1d3e5\"\nupdate.type = \"manifest\"\n\
                  update.manifest_url = \"{url}\""
             ))
             .unwrap();

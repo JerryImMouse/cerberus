@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Cerberus\n"
-"POT-Creation-Date: 2026-12-10T20:38:54+05:00\n"
+"POT-Creation-Date: 2026-12-10T21:00:20+05:00\n"
 "PO-Revision-Date: 2026-12-06T23:34:46+05:00\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -89,7 +89,7 @@ msgid "History and crash output"
 msgstr "История и вывод при падении"
 
 #: src/SUMMARY.md:27 src/monitoring/notifications.md:1
-#: src/appendix/security.md:35
+#: src/appendix/security.md:39
 msgid "Notifications"
 msgstr "Уведомления"
 
@@ -4852,10 +4852,12 @@ msgstr ""
 #: src/appendix/security.md:13
 msgid ""
 "`/health` and `/metrics` need no token. Metrics reveal your server keys, "
-"names, versions and states; keep them off the public internet too."
+"names, versions, states and player counts; keep them off the public internet "
+"too."
 msgstr ""
 "`/health` и `/metrics` не требуют токена. Метрики раскрывают ключи, имена, "
-"версии и состояния серверов, так что их тоже не стоит выставлять в интернет."
+"версии, состояния серверов и число игроков, так что их тоже не стоит "
+"выставлять в интернет."
 
 #: src/appendix/security.md:15
 msgid "The monitoring stack"
@@ -4881,14 +4883,16 @@ msgstr "Токены игровых серверов"
 #: src/appendix/security.md:21
 msgid ""
 "Each server's `api.token` lets whoever has it send heartbeats for that "
-"server and trigger its update. It reaches the server through its environment "
-"rather than its command line, so other users on the host can't read it from "
-"`ps`."
+"server, which can hide a hang, and trigger its update. It reaches the server "
+"through its environment rather than its command line, so other users on the "
+"host can't read it from `ps`. Cerberus warns about short tokens and the "
+"examples from these docs."
 msgstr ""
 "`api.token` сервера позволяет тому, у кого он есть, слать heartbeat за этот "
-"сервер и запускать его обновление. Сервер получает его через окружение, а не "
-"через командную строку, поэтому другие пользователи хоста не прочитают его в "
-"`ps`."
+"сервер, чем можно скрыть зависание, и запускать его обновление. Сервер "
+"получает его через окружение, а не через командную строку, поэтому другие "
+"пользователи хоста не прочитают его в `ps`. Cerberus предупреждает о "
+"коротких токенах и о примерах из этой документации."
 
 #: src/appendix/security.md:25
 msgid "A build is code cerberus will run, so where it comes from matters:"
@@ -4924,10 +4928,28 @@ msgstr ""
 "сборки."
 
 #: src/appendix/security.md:31
+msgid "Dumps"
+msgstr "Дампы"
+
+#: src/appendix/security.md:33
+msgid ""
+"A [dump of a hung server](../operating/supervision.md#dumps-of-hung-servers) "
+"holds its memory: its `api.token`, database passwords, players' IP addresses "
+"and chat. Only cerberus's user can read the files or list the `dumps/` "
+"directory. Treat a `heap` or `full` dump like the server's secrets, and hand "
+"others a `triage` dump instead."
+msgstr ""
+"[Дамп зависшего сервера](../operating/supervision.md#дампы-зависших-"
+"серверов) содержит его память: `api.token`, пароли от базы, IP-адреса "
+"игроков и чат. Читать файлы и смотреть содержимое папки `dumps/` может "
+"только пользователь cerberus. Обращайтесь с дампом `heap` или `full` как с "
+"секретами сервера, а другим людям отдавайте дамп `triage`."
+
+#: src/appendix/security.md:35
 msgid "Server output"
 msgstr "Вывод сервера"
 
-#: src/appendix/security.md:33
+#: src/appendix/security.md:37
 msgid ""
 "A game server's output can contain anything, including text from players. "
 "Cerberus treats it as untrusted wherever it reaches a terminal: `cerberus "
@@ -4939,7 +4961,7 @@ msgstr ""
 "недоверенным: `cerberus logs`, `cerberus history -o` и консольный лог "
 "экранируют управляющие символы, а не передают их дальше."
 
-#: src/appendix/security.md:37
+#: src/appendix/security.md:41
 msgid ""
 "Webhook URLs and bot tokens are secrets. Errors are logged without them, and "
 "Discord messages can't mention anyone."

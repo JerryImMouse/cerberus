@@ -1206,6 +1206,9 @@ async fn a_hung_server_is_dumped_before_it_is_killed() {
     assert!(alive, "dumped after the kill");
     assert_eq!(h.ended_by(), ["sigkill"]);
     assert_eq!(dumps_on_disk(&h).len(), 1);
+    use std::os::unix::fs::PermissionsExt;
+    let dir = std::fs::metadata(h.dir.path().join("instances/test/dumps")).unwrap();
+    assert_eq!(dir.permissions().mode() & 0o777, 0o700);
 
     let incident = last_incident(&h).await;
     assert_eq!(incident.kind, "heartbeat_lost");

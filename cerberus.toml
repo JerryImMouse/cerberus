@@ -29,7 +29,7 @@ labels = { service = "watchdog" }
 
 [servers.syndicate]
 name = "Syndicate Mothership"
-api.token = "Honk"
+api.token = "Honk"         # replace this too: `openssl rand -hex 32`
 api.port = 1212
 update.type = "manifest"
 update.manifest_url = "https://wizards.cdn.spacestation14.com/fork/wizards/manifest"
