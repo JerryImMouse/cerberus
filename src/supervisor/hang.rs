@@ -32,11 +32,13 @@ impl Inner {
         timeout_secs: u64,
     ) -> RunOutcome {
         let uptime = proc.started_at.elapsed();
+        proc.hung = true;
         self.set_state(InternalState::Stopping).await;
         let server = self.server();
         let Some(cfg) = DumpsConfig::active(server.dumps.as_ref()) else {
             proc.kill().await;
-            self.report_hang(proc, timeout_secs, Dump::Off).await;
+            self.report_hang(proc, uptime, timeout_secs, Dump::Off)
+                .await;
             return RunOutcome::HeartbeatLost { uptime };
         };
 
@@ -45,7 +47,7 @@ impl Inner {
             Err(e) => {
                 proc.kill().await;
                 let dump = Dump::Failed(format!("cannot create the dumps directory: {e}"));
-                self.report_hang(proc, timeout_secs, dump).await;
+                self.report_hang(proc, uptime, timeout_secs, dump).await;
                 return RunOutcome::HeartbeatLost { uptime };
             }
         };
@@ -74,7 +76,7 @@ impl Inner {
                         if let Some(outcome) = outcome {
                             let _ = tokio::fs::remove_file(&path).await;
                             let dump = Dump::Failed("cut short by a command".into());
-                            self.report_hang(proc, timeout_secs, dump).await;
+                            self.report_hang(proc, uptime, timeout_secs, dump).await;
                             return outcome;
                         }
                     }
@@ -98,12 +100,11 @@ impl Inner {
                 Dump::Failed(format!("not done after {}", human(DUMP_TIMEOUT)))
             }
         };
-        self.report_hang(proc, timeout_secs, dump).await;
+        self.report_hang(proc, uptime, timeout_secs, dump).await;
         RunOutcome::HeartbeatLost { uptime }
     }
 
-    async fn report_hang(&self, proc: &Process, timeout_secs: u64, dump: Dump) {
-        let uptime = proc.started_at.elapsed();
+    async fn report_hang(&self, proc: &Process, uptime: Duration, timeout_secs: u64, dump: Dump) {
         let mut detail = format!("uptime_s={}", uptime.as_secs());
         let mut text = format!(
             "No heartbeat for {timeout_secs}s; killed after {}.",
