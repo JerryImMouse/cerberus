@@ -22,7 +22,7 @@ Each `[notifications.<name>]` is one notifier; the name only shows up in logs an
 | Event | When | Includes |
 |---|---|---|
 | `crashed` | A server exited with an error. | the last lines it printed |
-| `heartbeat_lost` | A server stopped pinging and was killed. | the last lines it printed |
+| `heartbeat_lost` | A server stopped pinging and was killed. | the last lines it printed, and the path of its [dump](../operating/supervision.md#dumps-of-hung-servers) |
 | `start_failed` | A server couldn't be installed or started. | the reason |
 | `recovered` | A server that had been failing stayed up for `healthy_after_secs`. | |
 | `rolled_back` | A build was rolled back, by you or automatically. | from and to |

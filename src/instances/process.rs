@@ -15,7 +15,8 @@ use tokio::{
 };
 use tokio_util::sync::CancellationToken;
 
-use super::{IResult, InstanceHandle, InstanceProvider, InstanceSpec, OutputTail};
+use super::{IResult, InstanceHandle, InstanceProvider, InstanceSpec, OutputTail, dotnet};
+use crate::config::DumpType;
 
 const STOP_GRACE: Duration = Duration::from_secs(30);
 
@@ -95,6 +96,33 @@ impl ProcessInstanceProvider {
 
 #[async_trait::async_trait]
 impl InstanceProvider for ProcessInstanceProvider {
+    async fn dump(
+        &self,
+        pid: u32,
+        tmpdir: Option<&str>,
+        path: &Path,
+        kind: DumpType,
+    ) -> io::Result<()> {
+        let dir = dotnet::socket_dir(tmpdir);
+        let found = {
+            let dir = dir.clone();
+            tokio::task::spawn_blocking(move || dotnet::find_socket(&dir, pid))
+                .await
+                .map_err(io::Error::other)??
+        };
+        let Some(socket) = found else {
+            return Err(io::Error::other(format!(
+                "no .NET diagnostics socket for the server in {}; \
+                 is DOTNET_EnableDiagnostics set to 0?",
+                dir.display()
+            )));
+        };
+        let res = dotnet::collect_dump(&socket, path, kind).await;
+        // the server is killed next and a killed runtime leaves its socket behind
+        let _ = tokio::fs::remove_file(&socket).await;
+        res
+    }
+
     async fn spawn(&self, spec: InstanceSpec) -> IResult<InstanceHandle> {
         tokio::fs::create_dir_all(&spec.cwd).await?;
         let cwd = tokio::fs::canonicalize(&spec.cwd).await?;

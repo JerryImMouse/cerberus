@@ -34,6 +34,7 @@ daemon = [
     "tokio/sync",
     "tokio/time",
     "tokio/fs",
+    "tokio/net",
 ]
 
 [dependencies]

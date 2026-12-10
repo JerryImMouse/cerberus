@@ -219,6 +219,62 @@ pub struct ServerConfig {
     /// A cron expression, in the daemon's local time: when to restart at the end of the round.
     #[serde(default)]
     pub restart_schedule: Option<String>,
+
+    /// Dump a hung server's memory before killing it. Off unless set.
+    #[serde(default)]
+    pub dumps: Option<DumpsConfig>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct DumpsConfig {
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+    #[serde(rename = "type", default)]
+    pub dump_type: DumpType,
+    /// Dumps kept per server; older ones are deleted.
+    #[serde(default = "default_dumps_kept")]
+    pub keep: usize,
+}
+
+impl DumpsConfig {
+    /// The config when dumps are wanted, None when they're off.
+    pub fn active(cfg: Option<&Self>) -> Option<&Self> {
+        cfg.filter(|c| c.enabled && c.keep > 0)
+    }
+}
+
+/// What a dump holds, as the .NET runtime names its kinds.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DumpType {
+    /// Stacks and modules only; small.
+    Mini,
+    /// Stacks and the managed heap: enough to see what every thread waits on.
+    #[default]
+    Heap,
+    /// Like mini, with personal data stripped out.
+    Triage,
+    /// All of the process's memory.
+    Full,
+}
+
+impl DumpType {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Mini => "mini",
+            Self::Heap => "heap",
+            Self::Triage => "triage",
+            Self::Full => "full",
+        }
+    }
+}
+
+fn default_true() -> bool {
+    true
+}
+
+fn default_dumps_kept() -> usize {
+    3
 }
 
 impl WatchdogConfig {

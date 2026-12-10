@@ -54,6 +54,9 @@ Keys without a default are required.
 | `autostart` | `true` | Start the server when cerberus starts. |
 | `crash_output_lines` | `50` | Output lines kept with each crash. 0 turns it off. |
 | `restart_schedule` | none | Cron expression for restarts at the end of the round, in local time. Needs `api.port`. |
+| `dumps.enabled` | `true` | With the `dumps` table present: dump a hung server before killing it. Without the table, dumps are off. |
+| `dumps.type` | `"heap"` | `"heap"`, `"full"`, `"mini"` or `"triage"`. |
+| `dumps.keep` | `3` | Dumps kept per server. |
 
 ## `[notifications.<name>]`
 

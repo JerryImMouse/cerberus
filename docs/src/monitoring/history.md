@@ -21,7 +21,7 @@ Newest first, 50 entries by default, at most 1000. Times are UTC.
 | `start` | The server was started. |
 | `clean_exit` | It exited with status 0, for example after an in-game `shutdown`. |
 | `crashed` | It exited with any other status or a signal. |
-| `heartbeat_lost` | It stopped pinging and was killed. |
+| `heartbeat_lost` | It stopped pinging and was killed. With [hang dumps](../operating/supervision.md#dumps-of-hung-servers) on, `dump=` holds the dump's path, or `dump_failed=` why there is none. |
 | `spawn_failed` | It couldn't be started. |
 | `rollback` | It was rolled back, `by=operator` or `by=auto`. |
 | `admin` | A command: `start`, `stop`, `restart`, `update` and so on. |

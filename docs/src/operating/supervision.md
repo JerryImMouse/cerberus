@@ -35,6 +35,33 @@ A running server pings cerberus every few seconds. If no ping comes for `heartbe
 
 Heartbeats are checked every 5 seconds, and the timeout in effect is the one from when the server started: changing it with `reload` applies from the next start.
 
+## Dumps of hung servers
+
+A server that stops pinging is usually stuck: a deadlock, an endless loop, a thread waiting on something that never comes. Killing it brings it back but loses why it hung. Cerberus can first have the server write a dump of its memory, which `dotnet-dump analyze` or an IDE opens later to show what every thread was doing:
+
+```toml
+[servers.main.dumps]
+type = "heap"   # heap, full, mini or triage
+keep = 3        # dumps kept for this server
+```
+
+It's off unless the table is there; `enabled = false` turns it off and keeps the table. Only hangs are dumped, not crashes.
+
+When the heartbeat is lost, cerberus asks the .NET runtime inside the server for the dump through its diagnostics socket, the way `dotnet-dump collect` does, and kills the server once the dump is written. The dump goes to `instances/<key>/dumps/hang-<UTC time>.dmp`, and its path goes into the server's [history](../monitoring/history.md) and the [notification](../monitoring/notifications.md) about the hang. After a new dump only the newest `keep` stay; older ones are deleted.
+
+| `type` | What's in it |
+|---|---|
+| `heap` | Every thread's stack and the managed heap. Enough to see who holds which lock. The default. |
+| `full` | All of the process's memory. As big as the server's memory use. |
+| `mini` | Stacks and loaded modules only. Small, but most objects can't be inspected. |
+| `triage` | Like `mini`, with personal data stripped out: safe to hand to others. |
+
+A heap dump is roughly the size of the server's managed heap, so a busy server can leave a few gigabytes per dump; mind the disk. Writing one takes seconds, and cerberus gives up after 5 minutes. Commands are answered meanwhile: a `stop` or `kill` doesn't wait for the dump, it kills the server and drops the half-written file.
+
+It works in the cerberus Docker image as is: the runtime writes the dump itself, so the container needs no extra capabilities.
+
+The dump fails, and the server is killed as usual, when the runtime's diagnostics are turned off with `DOTNET_EnableDiagnostics=0`, or when the server has its own `TMPDIR` that cerberus doesn't know about: set it in the server's `environment`, not in a wrapper script. The reason goes into the history and the notification.
+
 ## Installing builds
 
 Before a start, cerberus makes sure the server has a build:

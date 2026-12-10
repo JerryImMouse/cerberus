@@ -27,8 +27,11 @@ const SCHEDULED_REASON: &str = "Scheduled restart";
 // a server up for less than this skips a scheduled restart: it just started anyway
 const SCHEDULED_MIN_UPTIME: Duration = Duration::from_secs(60 * 60);
 
-struct Process {
-    started_at: Instant,
+pub(super) struct Process {
+    pub(super) started_at: Instant,
+    pub(super) pid: u32,
+    // the TMPDIR it was started with, where its diagnostics socket is
+    pub(super) tmpdir: Option<String>,
     wait: JoinHandle<io::Result<ExitStatus>>,
     stop: CancellationToken,
     kill: CancellationToken,
@@ -36,14 +39,14 @@ struct Process {
 }
 
 impl Process {
-    fn last_output(&self) -> Option<String> {
+    pub(super) fn last_output(&self) -> Option<String> {
         let lines = self.output.snapshot();
         (!lines.is_empty()).then(|| lines.join("\n"))
     }
 }
 
 impl Process {
-    async fn kill(&mut self) {
+    pub(super) async fn kill(&mut self) {
         self.kill.cancel();
         let _ = (&mut self.wait).await;
     }
@@ -103,15 +106,7 @@ impl Inner {
                     }
                     let since_ping = self.last_ping.lock().await.map(|t| t.elapsed());
                     if heartbeat_missed(timeout_secs, proc.started_at.elapsed(), since_ping) {
-                        let uptime = proc.started_at.elapsed();
-                        self.set_state(InternalState::Stopping).await;
-                        proc.kill().await;
-                        let detail = format!("uptime_s={}", uptime.as_secs());
-                        let output = proc.last_output();
-                        self.record_with_output(Kind::HeartbeatLost, Some(&detail), output.as_deref()).await;
-                        let text = format!("No heartbeat for {timeout_secs}s; killed after {}.", human(uptime));
-                        self.notify_failure(EventKind::HeartbeatLost, text, output);
-                        return RunOutcome::HeartbeatLost { uptime };
+                        return self.hung(&mut proc, rx, timeout_secs).await;
                     }
                 }
             }
@@ -126,6 +121,7 @@ impl Inner {
         };
 
         let spec = self.build_spec(&version);
+        let tmpdir = spec.env.get("TMPDIR").cloned();
         let token = spec.env.get(spec::TOKEN_ENV).cloned();
         let port = self.server().api.port;
         let handle = match self.provider.spawn(spec).await {
@@ -164,6 +160,8 @@ impl Inner {
             .await;
         Ok(Process {
             started_at,
+            pid,
+            tmpdir,
             wait,
             stop,
             kill,
@@ -172,7 +170,11 @@ impl Inner {
     }
 
     // None keeps the server running
-    async fn handle_running_command(&self, cmd: Command, proc: &mut Process) -> Option<RunOutcome> {
+    pub(super) async fn handle_running_command(
+        &self,
+        cmd: Command,
+        proc: &mut Process,
+    ) -> Option<RunOutcome> {
         match cmd {
             Command::Start(rtx) => {
                 let _ = rtx.send(());
