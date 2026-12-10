@@ -52,6 +52,10 @@ pub fn find_socket(dir: &Path, leader: u32) -> io::Result<Option<PathBuf>> {
         if pid != leader && stat.group != leader {
             continue;
         }
+        // on a shared /tmp anyone can make a socket with a matching name
+        if !owned_by_process(&entry, pid) {
+            continue;
+        }
         // a killed runtime leaves its socket behind, and in a container the
         // next server often gets the same pid; the key is the start time of
         // the process that made the socket
@@ -66,6 +70,15 @@ pub fn find_socket(dir: &Path, leader: u32) -> io::Result<Option<PathBuf>> {
         }
     }
     Ok(best.map(|(.., path)| path))
+}
+
+fn owned_by_process(entry: &std::fs::DirEntry, pid: u32) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    let (Ok(socket), Ok(process)) = (entry.metadata(), std::fs::metadata(format!("/proc/{pid}")))
+    else {
+        return false;
+    };
+    socket.uid() == process.uid()
 }
 
 fn parse_socket_name(name: &str) -> Option<(u32, u64)> {

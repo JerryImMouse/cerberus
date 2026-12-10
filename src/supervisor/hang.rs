@@ -136,7 +136,12 @@ impl Inner {
     // absolute, since the server resolves it from its own working directory
     async fn new_dump_path(&self) -> std::io::Result<PathBuf> {
         let dir = std::path::absolute(self.dumps_dir())?;
-        tokio::fs::create_dir_all(&dir).await?;
+        let mut builder = tokio::fs::DirBuilder::new();
+        builder.recursive(true);
+        // the files are 0600 already; their names needn't show either
+        #[cfg(unix)]
+        builder.mode(0o700);
+        builder.create(&dir).await?;
         Ok(dir.join(dump_name(chrono::Utc::now())))
     }
 
